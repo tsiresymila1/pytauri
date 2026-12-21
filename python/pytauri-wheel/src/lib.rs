@@ -179,7 +179,7 @@ pub fn context_factory(
         ContextFactoryKwargs::from_kwargs(kwargs)?.unwrap_or_default();
     let tauri_config = tauri_config.0.unwrap_or_default();
 
-    let result: FactoryResult<TauriContext> = py.allow_threads(move || {
+    let result: FactoryResult<TauriContext> = py.detach(move || {
         let mut ctx = tauri_generate_context();
         let target = Target::current();
 

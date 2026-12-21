@@ -35,11 +35,11 @@ where
 
         let py_app_handle = context_manager
             .call_method0("__enter__")?
-            .downcast_into::<pytauri::ext_mod::AppHandle>()?;
+            .cast_into::<pytauri::ext_mod::AppHandle>()?;
 
         let app_handle_guard = py_app_handle.get();
 
-        let result = py.allow_threads(|| {
+        let result = py.detach(|| {
             let app_handle = app_handle_guard.0.inner_ref();
             f(&app_handle)
         });

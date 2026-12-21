@@ -16,7 +16,7 @@ pub(crate) type ConfigInto<'a> = PySerde<Cow<'a, tauri::Config>>;
 macro_rules! theme_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::Theme]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {
@@ -49,7 +49,7 @@ theme_impl!(Theme => : Light, Dark);
 macro_rules! user_attention_type_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::UserAttentionType]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {
@@ -79,7 +79,7 @@ user_attention_type_impl!(UserAttentionType => : Critical, Informational);
 macro_rules! cursor_icon_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::CursorIcon]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {

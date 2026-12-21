@@ -66,10 +66,10 @@ impl WebviewWindow {
         WebviewWindowBuilder::build(py, manager, label, url, kwargs)
     }
 
-    fn run_on_main_thread(&self, py: Python<'_>, handler: PyObject) -> PyResult<()> {
-        py.allow_threads(|| {
+    fn run_on_main_thread(&self, py: Python<'_>, handler: Py<PyAny>) -> PyResult<()> {
+        py.detach(|| {
             delegate_inner!(self, run_on_main_thread, move || {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let handler = handler.bind(py);
                     let result = handler.call0();
                     result.unwrap_unraisable_py_result(py, Some(handler), || {
@@ -86,10 +86,10 @@ impl WebviewWindow {
         PyString::intern(py, webview_window.label())
     }
 
-    fn on_window_event(&self, py: Python<'_>, handler: PyObject) {
-        py.allow_threads(|| {
+    fn on_window_event(&self, py: Python<'_>, handler: Py<PyAny>) {
+        py.detach(|| {
             self.0.inner_ref().on_window_event(move |window_event| {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let window_event: WindowEvent = WindowEvent::from_tauri(py, window_event)
                         // TODO: maybe we should only `write_unraisable` and log it instead of `panic` here?
                         .expect("Failed to convert `WindowEvent` to pyobject");
@@ -104,10 +104,10 @@ impl WebviewWindow {
         })
     }
 
-    fn on_webview_event(&self, py: Python<'_>, handler: PyObject) {
-        py.allow_threads(|| {
+    fn on_webview_event(&self, py: Python<'_>, handler: Py<PyAny>) {
+        py.detach(|| {
             self.0.inner_ref().on_webview_event(move |webview_event| {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let webview_event: WebviewEvent = WebviewEvent::from_tauri(py, webview_event)
                         // TODO: maybe we should only `write_unraisable` and log it instead of `panic` here?
                         .expect("Failed to convert `WebviewEvent` to pyobject");
@@ -122,17 +122,17 @@ impl WebviewWindow {
         })
     }
 
-    fn on_menu_event(slf: Py<Self>, py: Python<'_>, handler: PyObject) {
+    fn on_menu_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
-        py.allow_threads(|| {
+        py.detach(|| {
             slf.get()
                 .0
                 .inner_ref()
                 .on_menu_event(move |_window, menu_event| {
-                    Python::with_gil(|py| {
+                    Python::attach(|py| {
                         // See: <https://github.com/tauri-apps/tauri/blob/8e9339e8807338597132ffd8688fb9da00f4102b/crates/tauri/src/app.rs#L2168-L2184>,
                         // The `window` argument is always the `WebviewWindow` instance that calls this method,
-                        // so we can directly use the same PyObject.
+                        // so we can directly use the same Py<PyAny>.
                         let window: &Py<Self> = &moved_slf; // TODO, XXX, FIXME: return `Window` instead of `WebviewWindow`?
                         debug_assert_eq!(
                             &*window.get().0.inner_ref().as_ref().window_ref(),
@@ -152,11 +152,11 @@ impl WebviewWindow {
     }
 
     fn menu(&self, py: Python<'_>) -> Option<Menu> {
-        py.allow_threads(|| self.0.inner_ref().menu().map(Menu::new))
+        py.detach(|| self.0.inner_ref().menu().map(Menu::new))
     }
 
     fn set_menu(&self, py: Python<'_>, menu: Py<Menu>) -> PyResult<Option<Menu>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = menu.get().0.inner_ref().clone();
             let returned_menu = delegate_inner!(self, set_menu, menu)?;
             PyResult::Ok(returned_menu.map(Menu::new))
@@ -164,28 +164,26 @@ impl WebviewWindow {
     }
 
     fn remove_menu(&self, py: Python<'_>) -> PyResult<Option<Menu>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let returned_menu = delegate_inner!(self, remove_menu,)?;
             PyResult::Ok(returned_menu.map(Menu::new))
         })
     }
 
     fn hide_menu(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, hide_menu,))
+        py.detach(|| delegate_inner!(self, hide_menu,))
     }
 
     fn show_menu(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, show_menu,))
+        py.detach(|| delegate_inner!(self, show_menu,))
     }
 
     fn is_menu_visible(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_menu_visible,))
+        py.detach(|| delegate_inner!(self, is_menu_visible,))
     }
 
     fn popup_menu(&self, py: Python<'_>, menu: ImplContextMenu) -> PyResult<()> {
-        py.allow_threads(|| {
-            context_menu_impl!(&menu, |menu| delegate_inner!(self, popup_menu, menu))
-        })
+        py.detach(|| context_menu_impl!(&menu, |menu| delegate_inner!(self, popup_menu, menu)))
     }
 
     fn popup_menu_at(
@@ -195,7 +193,7 @@ impl WebviewWindow {
         position: Py<Position>,
     ) -> PyResult<()> {
         let position = position.get().to_tauri(py)?;
-        py.allow_threads(|| {
+        py.detach(|| {
             context_menu_impl!(&menu, |menu| delegate_inner!(
                 self,
                 popup_menu_at,
@@ -206,101 +204,101 @@ impl WebviewWindow {
     }
 
     fn scale_factor(&self, py: Python<'_>) -> PyResult<f64> {
-        py.allow_threads(|| delegate_inner!(self, scale_factor,))
+        py.detach(|| delegate_inner!(self, scale_factor,))
     }
 
     fn inner_position(&self, py: Python<'_>) -> PyResult<PhysicalPositionI32> {
-        let position = py.allow_threads(|| delegate_inner!(self, inner_position,))?;
+        let position = py.detach(|| delegate_inner!(self, inner_position,))?;
         PhysicalPositionI32::from_tauri(py, position)
     }
 
     fn outer_position(&self, py: Python<'_>) -> PyResult<PhysicalPositionI32> {
-        let position = py.allow_threads(|| delegate_inner!(self, outer_position,))?;
+        let position = py.detach(|| delegate_inner!(self, outer_position,))?;
         PhysicalPositionI32::from_tauri(py, position)
     }
 
     fn inner_size(&self, py: Python<'_>) -> PyResult<PhysicalSizeU32> {
-        let size = py.allow_threads(|| delegate_inner!(self, inner_size,))?;
+        let size = py.detach(|| delegate_inner!(self, inner_size,))?;
         PhysicalSizeU32::from_tauri(py, size)
     }
 
     fn outer_size(&self, py: Python<'_>) -> PyResult<PhysicalSizeU32> {
-        let size = py.allow_threads(|| delegate_inner!(self, outer_size,))?;
+        let size = py.detach(|| delegate_inner!(self, outer_size,))?;
         PhysicalSizeU32::from_tauri(py, size)
     }
 
     fn is_fullscreen(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_fullscreen,))
+        py.detach(|| delegate_inner!(self, is_fullscreen,))
     }
 
     fn is_minimized(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_minimized,))
+        py.detach(|| delegate_inner!(self, is_minimized,))
     }
 
     fn is_maximized(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_maximized,))
+        py.detach(|| delegate_inner!(self, is_maximized,))
     }
 
     fn is_focused(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_focused,))
+        py.detach(|| delegate_inner!(self, is_focused,))
     }
 
     fn is_decorated(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_decorated,))
+        py.detach(|| delegate_inner!(self, is_decorated,))
     }
 
     fn is_resizable(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_resizable,))
+        py.detach(|| delegate_inner!(self, is_resizable,))
     }
 
     fn is_enabled(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_enabled,))
+        py.detach(|| delegate_inner!(self, is_enabled,))
     }
 
     fn is_always_on_top(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_always_on_top,))
+        py.detach(|| delegate_inner!(self, is_always_on_top,))
     }
 
     fn is_maximizable(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_maximizable,))
+        py.detach(|| delegate_inner!(self, is_maximizable,))
     }
 
     fn is_minimizable(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_minimizable,))
+        py.detach(|| delegate_inner!(self, is_minimizable,))
     }
 
     fn is_closable(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_closable,))
+        py.detach(|| delegate_inner!(self, is_closable,))
     }
 
     fn is_visible(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| delegate_inner!(self, is_visible,))
+        py.detach(|| delegate_inner!(self, is_visible,))
     }
 
     fn title(&self, py: Python<'_>) -> PyResult<String> {
-        py.allow_threads(|| delegate_inner!(self, title,))
+        py.detach(|| delegate_inner!(self, title,))
     }
 
     fn current_monitor(&self, py: Python<'_>) -> PyResult<Option<Monitor>> {
-        let monitor = py.allow_threads(|| delegate_inner!(self, current_monitor,))?;
+        let monitor = py.detach(|| delegate_inner!(self, current_monitor,))?;
         let monitor = monitor.map(|m| Monitor::from_tauri(py, m)).transpose()?;
         Ok(monitor)
     }
 
     fn primary_monitor(&self, py: Python<'_>) -> PyResult<Option<Monitor>> {
-        let monitor = py.allow_threads(|| delegate_inner!(self, primary_monitor,))?;
+        let monitor = py.detach(|| delegate_inner!(self, primary_monitor,))?;
         let monitor = monitor.map(|m| Monitor::from_tauri(py, m)).transpose()?;
         Ok(monitor)
     }
 
     fn monitor_from_point(&self, py: Python<'_>, x: f64, y: f64) -> PyResult<Option<Monitor>> {
-        let monitor = py.allow_threads(|| delegate_inner!(self, monitor_from_point, x, y))?;
+        let monitor = py.detach(|| delegate_inner!(self, monitor_from_point, x, y))?;
         let monitor = monitor.map(|m| Monitor::from_tauri(py, m)).transpose()?;
         Ok(monitor)
     }
 
     fn available_monitors(&self, py: Python<'_>) -> PyResult<Vec<Monitor>> {
-        let monitors = py.allow_threads(|| delegate_inner!(self, available_monitors,))?;
+        let monitors = py.detach(|| delegate_inner!(self, available_monitors,))?;
         let monitors = monitors
             .into_iter()
             .map(|m| Monitor::from_tauri(py, m))
@@ -309,16 +307,16 @@ impl WebviewWindow {
     }
 
     fn theme(&self, py: Python<'_>) -> PyResult<Theme> {
-        py.allow_threads(|| delegate_inner!(self, theme,).map(Into::into))
+        py.detach(|| delegate_inner!(self, theme,).map(Into::into))
     }
 
     fn cursor_position(&self, py: Python<'_>) -> PyResult<PhysicalPositionF64> {
-        let position = py.allow_threads(|| delegate_inner!(self, cursor_position,))?;
+        let position = py.detach(|| delegate_inner!(self, cursor_position,))?;
         PhysicalPositionF64::from_tauri(py, position)
     }
 
     fn center(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, center,))
+        py.detach(|| delegate_inner!(self, center,))
     }
 
     fn request_user_attention(
@@ -326,88 +324,86 @@ impl WebviewWindow {
         py: Python<'_>,
         attention_type: Option<UserAttentionType>,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
-            delegate_inner!(self, request_user_attention, attention_type.map(Into::into))
-        })
+        py.detach(|| delegate_inner!(self, request_user_attention, attention_type.map(Into::into)))
     }
 
     fn set_resizable(&self, py: Python<'_>, resizable: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_resizable, resizable))
+        py.detach(|| delegate_inner!(self, set_resizable, resizable))
     }
 
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_enabled, enabled))
+        py.detach(|| delegate_inner!(self, set_enabled, enabled))
     }
 
     fn set_maximizable(&self, py: Python<'_>, maximizable: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_maximizable, maximizable))
+        py.detach(|| delegate_inner!(self, set_maximizable, maximizable))
     }
 
     fn set_minimizable(&self, py: Python<'_>, minimizable: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_minimizable, minimizable))
+        py.detach(|| delegate_inner!(self, set_minimizable, minimizable))
     }
 
     fn set_closable(&self, py: Python<'_>, closable: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_closable, closable))
+        py.detach(|| delegate_inner!(self, set_closable, closable))
     }
 
     fn set_title(&self, py: Python<'_>, title: &str) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_title, title))
+        py.detach(|| delegate_inner!(self, set_title, title))
     }
 
     fn maximize(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, maximize,))
+        py.detach(|| delegate_inner!(self, maximize,))
     }
 
     fn unmaximize(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, unmaximize,))
+        py.detach(|| delegate_inner!(self, unmaximize,))
     }
 
     fn minimize(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, minimize,))
+        py.detach(|| delegate_inner!(self, minimize,))
     }
 
     fn unminimize(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, unminimize,))
+        py.detach(|| delegate_inner!(self, unminimize,))
     }
 
     fn show(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, show,))
+        py.detach(|| delegate_inner!(self, show,))
     }
 
     fn hide(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, hide,))
+        py.detach(|| delegate_inner!(self, hide,))
     }
 
     fn close(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, close,))
+        py.detach(|| delegate_inner!(self, close,))
     }
 
     fn destroy(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, destroy,))
+        py.detach(|| delegate_inner!(self, destroy,))
     }
 
     fn set_decorations(&self, py: Python<'_>, decorations: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_decorations, decorations))
+        py.detach(|| delegate_inner!(self, set_decorations, decorations))
     }
 
     fn set_shadow(&self, py: Python<'_>, shadow: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_shadow, shadow))
+        py.detach(|| delegate_inner!(self, set_shadow, shadow))
     }
 
     fn set_effects(&self, py: Python<'_>, effects: Option<Effects>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let effects = effects.map(|e| e.into_tauri().build());
             delegate_inner!(self, set_effects, effects)
         })
     }
 
     fn set_always_on_bottom(&self, py: Python<'_>, always_on_bottom: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_always_on_bottom, always_on_bottom))
+        py.detach(|| delegate_inner!(self, set_always_on_bottom, always_on_bottom))
     }
 
     fn set_always_on_top(&self, py: Python<'_>, always_on_top: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_always_on_top, always_on_top))
+        py.detach(|| delegate_inner!(self, set_always_on_top, always_on_top))
     }
 
     fn set_visible_on_all_workspaces(
@@ -415,7 +411,7 @@ impl WebviewWindow {
         py: Python<'_>,
         visible_on_all_workspaces: bool,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             delegate_inner!(
                 self,
                 set_visible_on_all_workspaces,
@@ -425,22 +421,22 @@ impl WebviewWindow {
     }
 
     fn set_content_protected(&self, py: Python<'_>, protected: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_content_protected, protected))
+        py.detach(|| delegate_inner!(self, set_content_protected, protected))
     }
 
     fn set_size(&self, py: Python<'_>, size: Py<Size>) -> PyResult<()> {
         let size = size.get().to_tauri(py)?;
-        py.allow_threads(|| delegate_inner!(self, set_size, size))
+        py.detach(|| delegate_inner!(self, set_size, size))
     }
 
     fn set_min_size(&self, py: Python<'_>, size: Option<Py<Size>>) -> PyResult<()> {
         let size = size.map(|s| s.get().to_tauri(py)).transpose()?;
-        py.allow_threads(|| delegate_inner!(self, set_min_size, size))
+        py.detach(|| delegate_inner!(self, set_min_size, size))
     }
 
     fn set_max_size(&self, py: Python<'_>, size: Option<Py<Size>>) -> PyResult<()> {
         let size = size.map(|s| s.get().to_tauri(py)).transpose()?;
-        py.allow_threads(|| delegate_inner!(self, set_max_size, size))
+        py.detach(|| delegate_inner!(self, set_max_size, size))
     }
 
     // TODO: `set_size_constraints`, we need wait for tauri to expose `dpi::PixelUnit` first.
@@ -448,107 +444,107 @@ impl WebviewWindow {
 
     fn set_position(&self, py: Python<'_>, position: Py<Position>) -> PyResult<()> {
         let position = position.get().to_tauri(py)?;
-        py.allow_threads(|| delegate_inner!(self, set_position, position))
+        py.detach(|| delegate_inner!(self, set_position, position))
     }
 
     fn set_fullscreen(&self, py: Python<'_>, fullscreen: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_fullscreen, fullscreen))
+        py.detach(|| delegate_inner!(self, set_fullscreen, fullscreen))
     }
 
     fn set_focus(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_focus,))
+        py.detach(|| delegate_inner!(self, set_focus,))
     }
 
     fn set_icon(&self, py: Python<'_>, icon: Py<Image>) -> PyResult<()> {
         let icon = icon.get().to_tauri(py);
-        py.allow_threads(|| delegate_inner!(self, set_icon, icon))
+        py.detach(|| delegate_inner!(self, set_icon, icon))
     }
 
     fn set_background_color(&self, py: Python<'_>, color: Option<Color>) -> PyResult<()> {
         let color = color.map(|c| c.0);
-        py.allow_threads(|| delegate_inner!(self, set_background_color, color))
+        py.detach(|| delegate_inner!(self, set_background_color, color))
     }
 
     fn set_skip_taskbar(&self, py: Python<'_>, skip: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_skip_taskbar, skip))
+        py.detach(|| delegate_inner!(self, set_skip_taskbar, skip))
     }
 
     fn set_cursor_grab(&self, py: Python<'_>, grab: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_cursor_grab, grab))
+        py.detach(|| delegate_inner!(self, set_cursor_grab, grab))
     }
 
     fn set_cursor_visible(&self, py: Python<'_>, visible: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_cursor_visible, visible))
+        py.detach(|| delegate_inner!(self, set_cursor_visible, visible))
     }
 
     fn set_cursor_icon(&self, py: Python<'_>, icon: CursorIcon) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_cursor_icon, icon.into()))
+        py.detach(|| delegate_inner!(self, set_cursor_icon, icon.into()))
     }
 
     fn set_cursor_position(&self, py: Python<'_>, position: Py<Position>) -> PyResult<()> {
         let position = position.get().to_tauri(py)?;
-        py.allow_threads(|| delegate_inner!(self, set_cursor_position, position))
+        py.detach(|| delegate_inner!(self, set_cursor_position, position))
     }
 
     fn set_ignore_cursor_events(&self, py: Python<'_>, ignore: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_ignore_cursor_events, ignore))
+        py.detach(|| delegate_inner!(self, set_ignore_cursor_events, ignore))
     }
 
     fn start_dragging(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, start_dragging,))
+        py.detach(|| delegate_inner!(self, start_dragging,))
     }
 
     #[cfg(windows)]
     fn set_overlay_icon(&self, py: Python<'_>, icon: Option<Py<Image>>) -> PyResult<()> {
         let icon = icon.as_ref().map(|i| i.get().to_tauri(py));
-        py.allow_threads(|| delegate_inner!(self, set_overlay_icon, icon))
+        py.detach(|| delegate_inner!(self, set_overlay_icon, icon))
     }
 
     fn set_badge_count(&self, py: Python<'_>, count: Option<i64>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_badge_count, count))
+        py.detach(|| delegate_inner!(self, set_badge_count, count))
     }
 
     #[cfg(target_os = "macos")]
     fn set_badge_label(&self, py: Python<'_>, label: Option<String>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_badge_label, label))
+        py.detach(|| delegate_inner!(self, set_badge_label, label))
     }
 
     fn set_progress_bar(&self, py: Python<'_>, progress_state: ProgressBarState) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_progress_bar, progress_state.into_tauri()))
+        py.detach(|| delegate_inner!(self, set_progress_bar, progress_state.into_tauri()))
     }
 
     fn set_title_bar_style(&self, py: Python<'_>, style: TitleBarStyle) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_title_bar_style, style.into()))
+        py.detach(|| delegate_inner!(self, set_title_bar_style, style.into()))
     }
 
     fn set_theme(&self, py: Python<'_>, theme: Option<Theme>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_theme, theme.map(Into::into)))
+        py.detach(|| delegate_inner!(self, set_theme, theme.map(Into::into)))
     }
 
     fn print(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, print,))
+        py.detach(|| delegate_inner!(self, print,))
     }
 
     fn url(&self, py: Python<'_>) -> PyResult<Url<'_>> {
-        let url = py.allow_threads(|| delegate_inner!(self, url,))?;
+        let url = py.detach(|| delegate_inner!(self, url,))?;
         Ok(url.into())
     }
 
     fn navigate(&self, py: Python<'_>, url: Url<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, navigate, url.into()))
+        py.detach(|| delegate_inner!(self, navigate, url.into()))
     }
 
     fn reload(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, reload,))
+        py.detach(|| delegate_inner!(self, reload,))
     }
 
     fn eval(&self, py: Python<'_>, js: &str) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, eval, js))
+        py.detach(|| delegate_inner!(self, eval, js))
     }
 
     fn open_devtools(&self, py: Python<'_>) -> PyResult<()> {
         cfg_impl!(|any(debug_assertions, feature = "tauri-devtools")| -> () {
-            py.allow_threads(|| {
+            py.detach(|| {
                 self.0.inner_ref().open_devtools();
                 Ok(())
             })
@@ -557,7 +553,7 @@ impl WebviewWindow {
 
     fn close_devtools(&self, py: Python<'_>) -> PyResult<()> {
         cfg_impl!(|any(debug_assertions, feature = "tauri-devtools")| -> () {
-            py.allow_threads(|| {
+            py.detach(|| {
                 self.0.inner_ref().close_devtools();
                 Ok(())
             })
@@ -566,22 +562,22 @@ impl WebviewWindow {
 
     fn is_devtools_open(&self, py: Python<'_>) -> PyResult<bool> {
         cfg_impl!(|any(debug_assertions, feature = "tauri-devtools")| -> bool {
-            py.allow_threads(|| {
+            py.detach(|| {
                 Ok(self.0.inner_ref().is_devtools_open())
             })
         })
     }
 
     fn set_zoom(&self, py: Python<'_>, scale_factor: f64) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_zoom, scale_factor))
+        py.detach(|| delegate_inner!(self, set_zoom, scale_factor))
     }
 
     fn clear_all_browsing_data(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, clear_all_browsing_data,))
+        py.detach(|| delegate_inner!(self, clear_all_browsing_data,))
     }
 
     fn cookies_for_url(&self, py: Python<'_>, url: Url<'_>) -> PyResult<Vec<Cookie>> {
-        let cookies = py.allow_threads(|| delegate_inner!(self, cookies_for_url, url.into()))?;
+        let cookies = py.detach(|| delegate_inner!(self, cookies_for_url, url.into()))?;
         let cookies = cookies
             .into_iter()
             .map(|c| Cookie::from_tauri(py, &c))
@@ -590,7 +586,7 @@ impl WebviewWindow {
     }
 
     fn cookies(&self, py: Python<'_>) -> PyResult<Vec<Cookie>> {
-        let cookies = py.allow_threads(|| delegate_inner!(self, cookies,))?;
+        let cookies = py.detach(|| delegate_inner!(self, cookies,))?;
         let cookies = cookies
             .into_iter()
             .map(|c| Cookie::from_tauri(py, &c))
@@ -600,12 +596,12 @@ impl WebviewWindow {
 
     fn set_cookie(&self, py: Python<'_>, cookie: Cookie) -> PyResult<()> {
         let cookie = cookie.to_tauri(py)?;
-        py.allow_threads(|| delegate_inner!(self, set_cookie, cookie))
+        py.detach(|| delegate_inner!(self, set_cookie, cookie))
     }
 
     fn delete_cookie(&self, py: Python<'_>, cookie: Cookie) -> PyResult<()> {
         let cookie = cookie.to_tauri(py)?;
-        py.allow_threads(|| delegate_inner!(self, delete_cookie, cookie))
+        py.detach(|| delegate_inner!(self, delete_cookie, cookie))
     }
 
     /// See also: [tauri::webview::WebviewWindow::as_ref]
@@ -641,8 +637,11 @@ impl Webview {
 /// `(r, g, b, a)`
 pub struct Color(pub(crate) webview::Color);
 
-impl<'py> FromPyObject<'py> for Color {
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
+impl<'py> FromPyObject<'_, 'py> for Color {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        let ob = &*ob;
         let (r, g, b, a): (u8, u8, u8, u8) = ob.extract()?;
         Ok(Self(webview::Color(r, g, b, a)))
     }
@@ -651,7 +650,7 @@ impl<'py> FromPyObject<'py> for Color {
 macro_rules! same_site_impl {
     ($ident:ident => : $( $(#[$meta:meta])* $variant:ident ),*) => {
         /// See also: [cookie::SameSite]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {
@@ -735,9 +734,12 @@ derive_from_py_dict!(Cookie {
     partitioned,
 });
 
-impl<'py> FromPyObject<'py> for Cookie {
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
-        let dict = ob.downcast::<PyDict>()?;
+impl<'py> FromPyObject<'_, 'py> for Cookie {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        let ob = &*ob;
+        let dict = ob.cast::<PyDict>()?;
         Self::from_py_dict(dict)
     }
 }
@@ -818,15 +820,15 @@ impl Cookie {
 /// See also: [tauri::webview::WebviewWindowBuilder]
 #[non_exhaustive]
 pub struct WebviewWindowBuilderArgs {
-    // TODO, FIXME: on_menu_event: NotRequired<PyObject>,
+    // TODO, FIXME: on_menu_event: NotRequired<Py<PyAny>>,
     // `on_menu_event` passes `Window` instead of `WebviewWindow`,
     // we need to submit a PR to tauri to modify the signature,
     // or add a method to get `WebviewWindow` from `Window`
 
     // TODO: on_web_resource_request
-    on_navigation: NotRequired<PyObject>,
+    on_navigation: NotRequired<Py<PyAny>>,
     // TODO: on_new_window
-    on_document_title_changed: NotRequired<PyObject>,
+    on_document_title_changed: NotRequired<Py<PyAny>>,
     // TODO: on_download, on_page_load
     menu: NotRequired<Py<Menu>>,
     center: NotRequired<bool>,
@@ -1132,7 +1134,7 @@ impl WebviewWindowBuilderArgs {
 
         if let Some(on_navigation) = on_navigation.0 {
             builder = builder.on_navigation(move |url| {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let url = Url::from(url);
 
                     let handler = on_navigation.bind(py);
@@ -1150,7 +1152,7 @@ impl WebviewWindowBuilderArgs {
         };
         if let Some(on_document_title_changed) = on_document_title_changed.0 {
             builder = builder.on_document_title_changed(move |webview_window, title| {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let webview_window = WebviewWindow::new(webview_window);
 
                     let handler = on_document_title_changed.bind(py);

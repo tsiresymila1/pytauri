@@ -17,9 +17,9 @@ pub type ImplListener = ImplManager;
 pub struct Listener;
 
 impl Listener {
-    fn pyobj_to_handler(pyobj: PyObject) -> impl Fn(tauri::Event) + Send + 'static {
+    fn pyobj_to_handler(pyobj: Py<PyAny>) -> impl Fn(tauri::Event) + Send + 'static {
         move |event| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let event = Event {
                     id: event.id(),
                     payload: PyString::new(py, event.payload()).unbind(),
@@ -41,7 +41,7 @@ impl Listener {
         py: Python<'_>,
         slf: ImplListener,
         event: Cow<'_, str>,
-        handler: PyObject,
+        handler: Py<PyAny>,
     ) -> PyResult<EventId> {
         manager_method_impl!(py, &slf, [ungil], |manager| manager
             .listen(event, Self::pyobj_to_handler(handler)))
@@ -52,7 +52,7 @@ impl Listener {
         py: Python<'_>,
         slf: ImplListener,
         event: Cow<'_, str>,
-        handler: PyObject,
+        handler: Py<PyAny>,
     ) -> PyResult<EventId> {
         manager_method_impl!(py, &slf, [ungil], |manager| manager
             .once(event, Self::pyobj_to_handler(handler)))
@@ -68,7 +68,7 @@ impl Listener {
         py: Python<'_>,
         slf: ImplListener,
         event: Cow<'_, str>,
-        handler: PyObject,
+        handler: Py<PyAny>,
     ) -> PyResult<EventId> {
         manager_method_impl!(py, &slf, [ungil], |manager| manager
             .listen_any(event, Self::pyobj_to_handler(handler)))
@@ -79,7 +79,7 @@ impl Listener {
         py: Python<'_>,
         slf: ImplListener,
         event: Cow<'_, str>,
-        handler: PyObject,
+        handler: Py<PyAny>,
     ) -> PyResult<EventId> {
         manager_method_impl!(py, &slf, [ungil], |manager| manager
             .once_any(event, Self::pyobj_to_handler(handler)))

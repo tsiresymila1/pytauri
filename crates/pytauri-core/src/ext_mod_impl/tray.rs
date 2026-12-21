@@ -81,7 +81,7 @@ impl TrayIcon {
         app_handle
     }
 
-    fn on_menu_event(&self, py: Python<'_>, handler: PyObject) {
+    fn on_menu_event(&self, py: Python<'_>, handler: Py<PyAny>) {
         // Delegate to [ext_mod::AppHandle::on_menu_event] as their implementation is the same:
         // - <https://docs.rs/tauri/2.2.5/tauri/tray/struct.TrayIcon.html#method.on_menu_event>
         // - <https://docs.rs/tauri/2.2.5/tauri/struct.AppHandle.html#method.on_menu_event>
@@ -89,17 +89,17 @@ impl TrayIcon {
         ext_mod::AppHandle::on_menu_event(app_handle, py, handler);
     }
 
-    fn on_tray_icon_event(slf: Py<Self>, py: Python<'_>, handler: PyObject) {
+    fn on_tray_icon_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
-        py.allow_threads(|| {
+        py.detach(|| {
             slf.get()
                 .0
                 .inner_ref()
                 .on_tray_icon_event(move |_tray_icon, tray_icon_event| {
-                    Python::with_gil(|py| {
+                    Python::attach(|py| {
                         // See: <https://github.com/tauri-apps/tauri/blob/8e9339e8807338597132ffd8688fb9da00f4102b/crates/tauri/src/app.rs#L2185-L2205>,
                         // The `tray_icon` argument is always the `TrayIcon` instance that calls this method,
-                        // so we can directly use the same PyObject.
+                        // so we can directly use the same Py<PyAny>.
                         let tray_icon: &Py<Self> = &moved_slf;
                         debug_assert_eq!(tray_icon.get().0.inner_ref().id(), _tray_icon.id());
                         let tray_icon_event: TrayIconEvent =
@@ -125,12 +125,12 @@ impl TrayIcon {
     #[pyo3(signature = (icon))]
     fn set_icon(&self, py: Python<'_>, icon: Option<Py<ext_mod::image::Image>>) -> PyResult<()> {
         let icon = icon.as_ref().map(|icon| icon.get().to_tauri(py));
-        py.allow_threads(|| delegate_inner!(self, set_icon, icon))
+        py.detach(|| delegate_inner!(self, set_icon, icon))
     }
 
     #[pyo3(signature = (menu))]
     fn set_menu(&self, py: Python<'_>, menu: Option<ImplContextMenu>) -> PyResult<()> {
-        py.allow_threads(|| match menu {
+        py.detach(|| match menu {
             Some(menu) => context_menu_impl!(&menu, |menu| {
                 delegate_inner!(self, set_menu, Some(menu.to_owned()))
             }),
@@ -140,35 +140,35 @@ impl TrayIcon {
 
     #[pyo3(signature = (tooltip))]
     fn set_tooltip(&self, py: Python<'_>, tooltip: Option<&str>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_tooltip, tooltip))
+        py.detach(|| delegate_inner!(self, set_tooltip, tooltip))
     }
 
     #[pyo3(signature = (title))]
     fn set_title(&self, py: Python<'_>, title: Option<&str>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_title, title))
+        py.detach(|| delegate_inner!(self, set_title, title))
     }
 
     fn set_visible(&self, py: Python<'_>, visible: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_visible, visible))
+        py.detach(|| delegate_inner!(self, set_visible, visible))
     }
 
     // TODO, PERF: `pyo3` didn't implement `FromPyObject` for `&path`,
     // see: <https://github.com/PyO3/pyo3/blob/2c732a7ab42af4b11c2a9a8da9f838b592712d95/src/conversions/std/path.rs#L22>
     #[pyo3(signature = (path))]
     fn set_temp_dir_path(&self, py: Python<'_>, path: Option<PathBuf>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_temp_dir_path, path))
+        py.detach(|| delegate_inner!(self, set_temp_dir_path, path))
     }
 
     fn set_icon_as_template(&self, py: Python<'_>, is_template: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_icon_as_template, is_template))
+        py.detach(|| delegate_inner!(self, set_icon_as_template, is_template))
     }
 
     fn set_show_menu_on_left_click(&self, py: Python<'_>, enable: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_show_menu_on_left_click, enable))
+        py.detach(|| delegate_inner!(self, set_show_menu_on_left_click, enable))
     }
 
     fn rect(&self, py: Python<'_>) -> PyResult<Option<Rect>> {
-        let rect = py.allow_threads(|| delegate_inner!(self, rect,))?;
+        let rect = py.detach(|| delegate_inner!(self, rect,))?;
         match rect {
             Some(rect) => Ok(Some(Rect::from_tauri(py, rect)?)),
             None => Ok(None),
@@ -293,7 +293,7 @@ impl TrayIconEvent {
 macro_rules! mouse_button_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::tray::MouseButton]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         pub enum $ident {
             $($variant,)*
@@ -327,7 +327,7 @@ mouse_button_impl! {
 macro_rules! mouse_button_state_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::tray::MouseButtonState]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         pub enum $ident {
             $($variant,)*

@@ -352,8 +352,7 @@ impl PythonInterpreterEnv<'_> {
         //     - On Windows, they are always the same: <https://github.com/python/cpython/blob/eed7865ceea83f56e46307c9dc78cb53526071f6/Modules/getpath.py#L608-L612>
         //     - On unix, the `python-build-standalone` has the [{prefix/}{PLATSTDLIB_LANDMARK}](https://github.com/python/cpython/blob/eed7865ceea83f56e46307c9dc78cb53526071f6/Modules/getpath.py#L617C9-L617C85),
         //       which indicates that `prefix` and `exec_prefix` are the same.
-        let home;
-        match self {
+        let home = match self {
             PythonInterpreterEnv::Venv(dir) => {
                 executable = if cfg!(windows) {
                     dir.join(r"Scripts\python.exe")
@@ -361,7 +360,7 @@ impl PythonInterpreterEnv<'_> {
                     dir.join("bin/python3")
                 };
 
-                home = None;
+                None
             }
             PythonInterpreterEnv::Standalone(dir) => {
                 executable = if cfg!(windows) {
@@ -370,9 +369,9 @@ impl PythonInterpreterEnv<'_> {
                     dir.join("bin/python3")
                 };
 
-                home = Some(dir);
+                Some(dir)
             }
-        }
+        };
 
         config.set_executable(&executable)?;
         if let Some(home) = home {
@@ -526,7 +525,7 @@ where
 /// If a Python C API is called after interpreter finalization, a segfault can
 /// occur.
 ///
-/// If you use pyo3 APIs like [Python::with_gil()] directly, you may
+/// If you use pyo3 APIs like [Python::attach()] directly, you may
 /// inadvertently attempt to operate on a finalized interpreter. Therefore
 /// it is recommended to always go through a method on an [PythonInterpreter]
 /// instance in order to interact with the Python interpreter.
@@ -568,9 +567,9 @@ impl PythonInterpreter {
         }
     }
 
-    /// Proxy for [pyo3::Python::with_gil()].
+    /// Proxy for [pyo3::Python::attach()].
     ///
-    /// This function is just a wrapper around [pyo3::Python::with_gil()].
+    /// This function is just a wrapper around [pyo3::Python::attach()].
     /// But since the function holds a reference to self,
     /// it prevents MainPythonInterpreter from being dropped prematurely.
     ///
@@ -581,7 +580,7 @@ impl PythonInterpreter {
     where
         F: for<'py> FnOnce(Python<'py>) -> R,
     {
-        Python::with_gil(f)
+        Python::attach(f)
     }
 }
 

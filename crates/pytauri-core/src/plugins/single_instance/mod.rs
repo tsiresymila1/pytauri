@@ -10,11 +10,11 @@ use crate::{
 /// See also: [tauri_plugin_single_instance::init]
 #[pyfunction]
 #[pyo3(signature = (callback, /))]
-pub fn init(callback: Option<PyObject>) -> PyResult<Plugin> {
+pub fn init(callback: Option<Py<PyAny>>) -> PyResult<Plugin> {
     let plugin = Plugin::new(Box::new(move || {
         Box::new(match callback {
             Some(callback) => plugin::init::<Runtime, _>(move |app_handle, args, cwd| {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let callback = callback.bind(py);
                     let result = callback.call1((app_handle.py_app_handle(), args, cwd));
                     result.unwrap_unraisable_py_result(py, Some(callback), || {

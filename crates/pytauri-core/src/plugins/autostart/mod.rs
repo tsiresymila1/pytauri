@@ -37,7 +37,7 @@ impl From<plugin::Error> for PluginError {
 macro_rules! macos_launcher_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri_plugin_autostart::MacosLauncher]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         pub enum $ident {
             $($variant,)*

@@ -28,7 +28,7 @@ impl Iterator for PyAssetsIter {
     type Item = (String, Vec<u8>);
 
     fn next(&mut self) -> Option<Self::Item> {
-        let item: Option<Self::Item> = Python::with_gil(|py| {
+        let item: Option<Self::Item> = Python::attach(|py| {
             let mut slf = self
                 .0
                 // TODO, PERF, XXX: we can't iterate on [pyo3::Borrowed], so we have to convert into [Bound],
@@ -59,13 +59,13 @@ impl Iterator for PyAssetsIter {
     }
 }
 
-pub(crate) struct PyAssets(pub(crate) PyObject);
+pub(crate) struct PyAssets(pub(crate) Py<PyAny>);
 
 impl Assets<Runtime> for PyAssets {
     fn get(&self, key: &TauriAssetKey) -> Option<Cow<'_, [u8]>> {
         const METHOD_NAME: &str = "get";
 
-        let result = Python::with_gil(|py| {
+        let result = Python::attach(|py| {
             let key: Bound<AssetKey> = AssetKey::new(py, key.as_ref()); // intern it?
             let slf = self.0.bind(py);
 
@@ -74,7 +74,7 @@ impl Assets<Runtime> for PyAssets {
                 if ret.is_none() {
                     return Ok(None);
                 }
-                let ret_py_bytes = ret.downcast_into::<PyBytes>()?.unbind();
+                let ret_py_bytes = ret.cast_into::<PyBytes>()?.unbind();
                 let ret_bytes = ret_py_bytes.as_bytes(py);
 
                 // TODO, PERF: how to avoid copy?
@@ -91,7 +91,7 @@ impl Assets<Runtime> for PyAssets {
     fn iter(&self) -> Box<AssetsIter<'_>> {
         const METHOD_NAME: &str = "iter";
 
-        let assets_iter = Python::with_gil(|py| {
+        let assets_iter = Python::attach(|py| {
             let slf = self.0.bind(py);
             let result = (|| {
                 let ret = slf.call_method0(intern!(py, METHOD_NAME))?;
@@ -118,7 +118,7 @@ impl Assets<Runtime> for PyAssets {
         const METHOD_NAME: &str = "setup";
 
         let app_handle = app.py_app_handle();
-        Python::with_gil(|py| {
+        Python::attach(|py| {
             let slf = self.0.bind(py);
             let result = slf.call_method1(intern!(py, METHOD_NAME), (app_handle,));
             result.unwrap_unraisable_py_result(py, Some(slf), || {

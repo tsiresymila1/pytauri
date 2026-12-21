@@ -27,14 +27,14 @@ impl App {
     }
 
     fn py_cb_to_rs_cb(
-        callback: PyObject,
+        callback: Py<PyAny>,
         app_handle: Py<AppHandle>,
     ) -> impl FnMut(&TauriAppHandle, tauri::RunEvent) {
         move |_app_handle, run_event| {
             let py_app_handle: &Py<AppHandle> = &app_handle;
             debug_assert_app_handle_py_is_rs(&app_handle, _app_handle);
 
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let py_run_event: RunEvent = RunEvent::from_tauri(py, run_event)
                     // TODO: maybe we should only `write_unraisable` and log it instead of `panic` here?
                     .expect("Failed to convert rust `RunEvent` to pyobject");
@@ -56,7 +56,7 @@ impl App {
 
 #[pymethods]
 impl App {
-    fn run_on_main_thread(&self, py: Python<'_>, handler: PyObject) -> PyResult<()> {
+    fn run_on_main_thread(&self, py: Python<'_>, handler: Py<PyAny>) -> PyResult<()> {
         unsafe {
             // TODO, PREF: do we really need to release the GIL here?
             // It seems that `App::run_on_main_thread` will be called immediately.
@@ -65,7 +65,7 @@ impl App {
             py.allow_threads_unsend(self, |slf| {
                 let app = slf.0.try_lock_inner_ref()??;
                 app.run_on_main_thread(move || {
-                    Python::with_gil(|py| {
+                    Python::attach(|py| {
                         let handler = handler.bind(py);
                         let result = handler.call0();
                         result.unwrap_unraisable_py_result(py, Some(handler), || {
@@ -87,7 +87,7 @@ impl App {
     }
 
     #[pyo3(signature = (callback = None, /))]
-    fn run(&self, py: Python<'_>, callback: Option<PyObject>) -> PyResult<()> {
+    fn run(&self, py: Python<'_>, callback: Option<Py<PyAny>>) -> PyResult<()> {
         let app = self.0.try_take_inner()??;
         let py_app_handle = app.py_app_handle().clone_ref(py);
         unsafe {
@@ -103,7 +103,7 @@ impl App {
     }
 
     #[pyo3(signature = (callback = None, /))]
-    fn run_return(&self, py: Python<'_>, callback: Option<PyObject>) -> PyResult<i32> {
+    fn run_return(&self, py: Python<'_>, callback: Option<Py<PyAny>>) -> PyResult<i32> {
         let app = self.0.try_take_inner()??;
         let py_app_handle = app.py_app_handle().clone_ref(py);
         unsafe {
@@ -120,7 +120,7 @@ impl App {
 
     #[expect(deprecated)]
     #[pyo3(signature = (callback = None, /))]
-    fn run_iteration(&self, py: Python<'_>, callback: Option<PyObject>) -> PyResult<()> {
+    fn run_iteration(&self, py: Python<'_>, callback: Option<Py<PyAny>>) -> PyResult<()> {
         let app = self.0.try_lock_inner_mut()??;
         let py_app_handle = app.py_app_handle().clone_ref(py);
         unsafe {

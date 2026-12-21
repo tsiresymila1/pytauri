@@ -58,10 +58,10 @@ impl AppHandle {
 impl AppHandle {
     // TODO: fetch_data_store_identifiers, remove_data_store
 
-    fn run_on_main_thread(&self, py: Python<'_>, handler: PyObject) -> PyResult<()> {
-        py.allow_threads(|| {
+    fn run_on_main_thread(&self, py: Python<'_>, handler: Py<PyAny>) -> PyResult<()> {
+        py.detach(|| {
             delegate_inner!(self, run_on_main_thread, move || {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     let handler = handler.bind(py);
                     let result = handler.call0();
                     result.unwrap_unraisable_py_result(py, Some(handler), || {
@@ -73,7 +73,7 @@ impl AppHandle {
     }
 
     fn plugin(&self, py: Python<'_>, plugin: Py<Plugin>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let plugin = plugin.get().into_tauri()??;
             delegate_inner!(self, plugin_boxed, plugin)
         })
@@ -81,40 +81,41 @@ impl AppHandle {
 
     // TODO, PERF: once we drop py39 support, we can use [PyStringMethods::to_str] directly.
     fn remove_plugin(&self, py: Python<'_>, plugin: Cow<'_, str>) -> bool {
-        py.allow_threads(|| self.0.inner_ref().remove_plugin(&plugin))
+        py.detach(|| self.0.inner_ref().remove_plugin(&plugin))
     }
 
     fn exit(&self, py: Python<'_>, exit_code: i32) {
-        py.allow_threads(|| self.0.inner_ref().exit(exit_code))
+        py.detach(|| self.0.inner_ref().exit(exit_code))
     }
 
     /// NoReturn
     // TODO, FIXME: submit a PR to pyo3 to `impl IntoPyObject for Infallible`.
+    #[expect(clippy::diverging_sub_expression)]
     fn restart(&self, py: Python<'_>) {
-        let _: Infallible = py.allow_threads(|| self.0.inner_ref().restart());
+        let _: Infallible = py.detach(|| self.0.inner_ref().restart());
     }
 
     fn request_restart(&self, py: Python<'_>) {
-        py.allow_threads(|| self.0.inner_ref().request_restart())
+        py.detach(|| self.0.inner_ref().request_restart())
     }
 
     // TODO: set_activation_policy
 
     #[cfg(target_os = "macos")]
     fn set_dock_visibility(&self, py: Python<'_>, visible: bool) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, set_dock_visibility, visible))
+        py.detach(|| delegate_inner!(self, set_dock_visibility, visible))
     }
 
     // TODO: set_device_event_filter, see <https://github.com/tauri-apps/tauri/pull/14008>
 
-    pub(crate) fn on_menu_event(slf: Py<Self>, py: Python<'_>, handler: PyObject) {
+    pub(crate) fn on_menu_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
-        py.allow_threads(|| {
+        py.detach(|| {
             slf.get()
                 .0
                 .inner_ref()
                 .on_menu_event(move |_app_handle, menu_event| {
-                    Python::with_gil(|py| {
+                    Python::attach(|py| {
                         let app_handle: &Py<Self> = &moved_slf;
                         debug_assert_app_handle_py_is_rs(app_handle, _app_handle);
                         let menu_event: Bound<'_, MenuEvent> =
@@ -130,14 +131,14 @@ impl AppHandle {
         })
     }
 
-    fn on_tray_icon_event(slf: Py<Self>, py: Python<'_>, handler: PyObject) {
+    fn on_tray_icon_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
-        py.allow_threads(|| {
+        py.detach(|| {
             slf.get()
                 .0
                 .inner_ref()
                 .on_tray_icon_event(move |_app_handle, tray_icon_event| {
-                    Python::with_gil(|py| {
+                    Python::attach(|py| {
                         let app_handle: &Py<Self> = &moved_slf;
                         debug_assert_app_handle_py_is_rs(app_handle, _app_handle);
                         let tray_icon_event: TrayIconEvent =
@@ -156,11 +157,11 @@ impl AppHandle {
     }
 
     fn tray_by_id(&self, py: Python<'_>, id: &str) -> Option<TrayIcon> {
-        py.allow_threads(|| self.0.inner_ref().tray_by_id(id).map(TrayIcon::new))
+        py.detach(|| self.0.inner_ref().tray_by_id(id).map(TrayIcon::new))
     }
 
     fn remove_tray_by_id(&self, py: Python<'_>, id: &str) -> Option<TrayIcon> {
-        py.allow_threads(|| self.0.inner_ref().remove_tray_by_id(id).map(TrayIcon::new))
+        py.detach(|| self.0.inner_ref().remove_tray_by_id(id).map(TrayIcon::new))
     }
 
     // TODO: use `PySerde<&tauri::Config>` as return type signature,
@@ -173,19 +174,19 @@ impl AppHandle {
     // TODO: package_info
 
     fn primary_monitor(&self, py: Python<'_>) -> PyResult<Option<Monitor>> {
-        let monitor = py.allow_threads(|| delegate_inner!(self, primary_monitor,))?;
+        let monitor = py.detach(|| delegate_inner!(self, primary_monitor,))?;
         let monitor = monitor.map(|m| Monitor::from_tauri(py, m)).transpose()?;
         Ok(monitor)
     }
 
     fn monitor_from_point(&self, py: Python<'_>, x: f64, y: f64) -> PyResult<Option<Monitor>> {
-        let monitor = py.allow_threads(|| delegate_inner!(self, monitor_from_point, x, y))?;
+        let monitor = py.detach(|| delegate_inner!(self, monitor_from_point, x, y))?;
         let monitor = monitor.map(|m| Monitor::from_tauri(py, m)).transpose()?;
         Ok(monitor)
     }
 
     fn available_monitors(&self, py: Python<'_>) -> PyResult<Vec<Monitor>> {
-        let monitors = py.allow_threads(|| delegate_inner!(self, available_monitors,))?;
+        let monitors = py.detach(|| delegate_inner!(self, available_monitors,))?;
         let monitors = monitors
             .into_iter()
             .map(|m| Monitor::from_tauri(py, m))
@@ -194,12 +195,12 @@ impl AppHandle {
     }
 
     fn cursor_position(&self, py: Python<'_>) -> PyResult<PhysicalPositionF64> {
-        let position = py.allow_threads(|| delegate_inner!(self, cursor_position,))?;
+        let position = py.detach(|| delegate_inner!(self, cursor_position,))?;
         PhysicalPositionF64::from_tauri(py, position)
     }
 
     fn set_theme(&self, py: Python<'_>, theme: Option<Theme>) {
-        py.allow_threads(|| self.0.inner_ref().set_theme(theme.map(Into::into)))
+        py.detach(|| self.0.inner_ref().set_theme(theme.map(Into::into)))
     }
 
     fn default_window_icon(&self, py: Python<'_>) -> Option<Image> {
@@ -211,11 +212,11 @@ impl AppHandle {
     }
 
     fn menu(&self, py: Python<'_>) -> Option<Menu> {
-        py.allow_threads(|| self.0.inner_ref().menu().map(Menu::new))
+        py.detach(|| self.0.inner_ref().menu().map(Menu::new))
     }
 
     fn set_menu(&self, py: Python<'_>, menu: Py<Menu>) -> PyResult<Option<Menu>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = menu.get().0.inner_ref().clone();
             let returned_menu = delegate_inner!(self, set_menu, menu)?;
             PyResult::Ok(returned_menu.map(Menu::new))
@@ -223,22 +224,22 @@ impl AppHandle {
     }
 
     fn remove_menu(&self, py: Python<'_>) -> PyResult<Option<Menu>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let returned_menu = delegate_inner!(self, remove_menu,)?;
             PyResult::Ok(returned_menu.map(Menu::new))
         })
     }
 
     fn hide_menu(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, hide_menu,))
+        py.detach(|| delegate_inner!(self, hide_menu,))
     }
 
     fn show_menu(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| delegate_inner!(self, show_menu,))
+        py.detach(|| delegate_inner!(self, show_menu,))
     }
 
     fn cleanup_before_exit(&self, py: Python<'_>) {
-        py.allow_threads(|| self.0.inner_ref().cleanup_before_exit())
+        py.detach(|| self.0.inner_ref().cleanup_before_exit())
     }
 
     fn invoke_key<'py>(&self, py: Python<'py>) -> Bound<'py, PyString> {

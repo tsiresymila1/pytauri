@@ -272,7 +272,7 @@ impl Menu {
 
     #[staticmethod]
     fn default(py: Python<'_>, app_handle: Py<ext_mod::AppHandle>) -> PyResult<Self> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let app_handle = app_handle.get().0.inner_ref();
             let menu = TauriMenu::default(app_handle.deref()).map_err(TauriError::from)?;
             Ok(Menu::new(menu))
@@ -292,7 +292,7 @@ impl Menu {
     }
 
     fn append(&self, py: Python<'_>, item: MenuItemKind) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.append_to_menu(menu.deref())
                 .map_err(TauriError::from)?;
@@ -301,7 +301,7 @@ impl Menu {
     }
 
     fn append_items(&self, py: Python<'_>, items: Vec<MenuItemKind>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             MenuItemKind::append_items_to_menu(items.iter(), menu.deref())
                 .map_err(TauriError::from)?;
@@ -310,7 +310,7 @@ impl Menu {
     }
 
     fn prepend(&self, py: Python<'_>, item: MenuItemKind) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.prepend_to_menu(menu.deref())
                 .map_err(TauriError::from)?;
@@ -319,7 +319,7 @@ impl Menu {
     }
 
     fn prepend_items(&self, py: Python<'_>, items: Vec<MenuItemKind>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             MenuItemKind::prepend_items_to_menu(items.iter(), menu.deref())
                 .map_err(TauriError::from)?;
@@ -328,7 +328,7 @@ impl Menu {
     }
 
     fn insert(&self, py: Python<'_>, item: MenuItemKind, position: usize) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.insert_to_menu(menu.deref(), position)
                 .map_err(TauriError::from)?;
@@ -342,7 +342,7 @@ impl Menu {
         items: Vec<MenuItemKind>,
         position: usize,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             MenuItemKind::insert_items_to_menu(items.iter(), menu.deref(), position)
                 .map_err(TauriError::from)?;
@@ -351,7 +351,7 @@ impl Menu {
     }
 
     fn remove(&self, py: Python<'_>, item: MenuItemKind) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.remove_from_menu(menu.deref())
                 .map_err(TauriError::from)?;
@@ -360,7 +360,7 @@ impl Menu {
     }
 
     fn remove_at(&self, py: Python<'_>, position: usize) -> PyResult<Option<MenuItemKind>> {
-        let item_kind = py.allow_threads(|| {
+        let item_kind = py.detach(|| {
             let menu = self.0.inner_ref();
             menu.remove_at(position)
                 .map_err(TauriError::from)
@@ -376,7 +376,7 @@ impl Menu {
     }
 
     fn get(&self, py: Python<'_>, id: &str) -> PyResult<Option<MenuItemKind>> {
-        let item_kind = py.allow_threads(|| {
+        let item_kind = py.detach(|| {
             let menu = self.0.inner_ref();
             menu.get(id)
         });
@@ -390,7 +390,7 @@ impl Menu {
     }
 
     fn items(&self, py: Python<'_>) -> PyResult<Vec<MenuItemKind>> {
-        let items = py.allow_threads(|| {
+        let items = py.detach(|| {
             let menu = self.0.inner_ref();
             menu.items().map_err(TauriError::from)
         })?;
@@ -403,7 +403,7 @@ impl Menu {
     }
 
     fn set_as_app_menu(&self, py: Python<'_>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_as_app_menu().map_err(TauriError::from)?;
             Ok(())
@@ -415,7 +415,7 @@ impl Menu {
         py: Python<'_>,
         window: Py<ext_mod::window::Window>,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let window = window.get().0.inner_ref();
             menu.set_as_window_menu(window.deref())
@@ -546,7 +546,7 @@ impl Submenu {
     }
 
     fn append(&self, py: Python<'_>, item: MenuItemKind) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.append_to_menu(menu.deref())
                 .map_err(TauriError::from)?;
@@ -555,7 +555,7 @@ impl Submenu {
     }
 
     fn append_items(&self, py: Python<'_>, items: Vec<MenuItemKind>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             MenuItemKind::append_items_to_menu(items.iter(), menu.deref())
                 .map_err(TauriError::from)?;
@@ -564,7 +564,7 @@ impl Submenu {
     }
 
     fn prepend(&self, py: Python<'_>, item: MenuItemKind) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.prepend_to_menu(menu.deref())
                 .map_err(TauriError::from)?;
@@ -573,7 +573,7 @@ impl Submenu {
     }
 
     fn prepend_items(&self, py: Python<'_>, items: Vec<MenuItemKind>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             MenuItemKind::prepend_items_to_menu(items.iter(), menu.deref())
                 .map_err(TauriError::from)?;
@@ -582,7 +582,7 @@ impl Submenu {
     }
 
     fn insert(&self, py: Python<'_>, item: MenuItemKind, position: usize) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.insert_to_menu(menu.deref(), position)
                 .map_err(TauriError::from)?;
@@ -596,7 +596,7 @@ impl Submenu {
         items: Vec<MenuItemKind>,
         position: usize,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             MenuItemKind::insert_items_to_menu(items.iter(), menu.deref(), position)
                 .map_err(TauriError::from)?;
@@ -605,7 +605,7 @@ impl Submenu {
     }
 
     fn remove(&self, py: Python<'_>, item: MenuItemKind) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             item.remove_from_menu(menu.deref())
                 .map_err(TauriError::from)?;
@@ -614,7 +614,7 @@ impl Submenu {
     }
 
     fn remove_at(&self, py: Python<'_>, position: usize) -> PyResult<Option<MenuItemKind>> {
-        let item_kind = py.allow_threads(|| {
+        let item_kind = py.detach(|| {
             let menu = self.0.inner_ref();
             menu.remove_at(position)
                 .map_err(TauriError::from)
@@ -630,7 +630,7 @@ impl Submenu {
     }
 
     fn get(&self, py: Python<'_>, id: &str) -> PyResult<Option<MenuItemKind>> {
-        let item_kind = py.allow_threads(|| {
+        let item_kind = py.detach(|| {
             let menu = self.0.inner_ref();
             menu.get(id)
         });
@@ -644,7 +644,7 @@ impl Submenu {
     }
 
     fn items(&self, py: Python<'_>) -> PyResult<Vec<MenuItemKind>> {
-        let items = py.allow_threads(|| {
+        let items = py.detach(|| {
             let menu = self.0.inner_ref();
             menu.items().map_err(TauriError::from)
         })?;
@@ -657,7 +657,7 @@ impl Submenu {
     }
 
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let text = menu.text().map_err(TauriError::from)?;
             Ok(text)
@@ -665,7 +665,7 @@ impl Submenu {
     }
 
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_text(text).map_err(TauriError::from)?;
             Ok(())
@@ -673,7 +673,7 @@ impl Submenu {
     }
 
     fn is_enabled(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let enabled = menu.is_enabled().map_err(TauriError::from)?;
             Ok(enabled)
@@ -681,7 +681,7 @@ impl Submenu {
     }
 
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_enabled(enabled).map_err(TauriError::from)?;
             Ok(())
@@ -778,7 +778,7 @@ impl MenuItem {
     }
 
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let text = menu.text().map_err(TauriError::from)?;
             Ok(text)
@@ -786,7 +786,7 @@ impl MenuItem {
     }
 
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_text(text).map_err(TauriError::from)?;
             Ok(())
@@ -794,7 +794,7 @@ impl MenuItem {
     }
 
     fn is_enabled(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let enabled = menu.is_enabled().map_err(TauriError::from)?;
             Ok(enabled)
@@ -802,7 +802,7 @@ impl MenuItem {
     }
 
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_enabled(enabled).map_err(TauriError::from)?;
             Ok(())
@@ -811,7 +811,7 @@ impl MenuItem {
 
     #[pyo3(signature = (accelerator))]
     fn set_accelerator(&self, py: Python<'_>, accelerator: Option<&str>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_accelerator(accelerator)
                 .map_err(TauriError::from)?;
@@ -1041,7 +1041,7 @@ impl PredefinedMenuItem {
     }
 
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let text = menu.text().map_err(TauriError::from)?;
             Ok(text)
@@ -1049,7 +1049,7 @@ impl PredefinedMenuItem {
     }
 
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_text(text).map_err(TauriError::from)?;
             Ok(())
@@ -1151,7 +1151,7 @@ impl CheckMenuItem {
     }
 
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let text = menu.text().map_err(TauriError::from)?;
             Ok(text)
@@ -1159,7 +1159,7 @@ impl CheckMenuItem {
     }
 
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_text(text).map_err(TauriError::from)?;
             Ok(())
@@ -1167,7 +1167,7 @@ impl CheckMenuItem {
     }
 
     fn is_enabled(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let enabled = menu.is_enabled().map_err(TauriError::from)?;
             Ok(enabled)
@@ -1175,7 +1175,7 @@ impl CheckMenuItem {
     }
 
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_enabled(enabled).map_err(TauriError::from)?;
             Ok(())
@@ -1184,7 +1184,7 @@ impl CheckMenuItem {
 
     #[pyo3(signature = (accelerator))]
     fn set_accelerator(&self, py: Python<'_>, accelerator: Option<&str>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_accelerator(accelerator)
                 .map_err(TauriError::from)?;
@@ -1193,7 +1193,7 @@ impl CheckMenuItem {
     }
 
     fn is_checked(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let checked = menu.is_checked().map_err(TauriError::from)?;
             Ok(checked)
@@ -1201,7 +1201,7 @@ impl CheckMenuItem {
     }
 
     fn set_checked(&self, py: Python<'_>, checked: bool) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_checked(checked).map_err(TauriError::from)?;
             Ok(())
@@ -1515,7 +1515,7 @@ impl IconMenuItem {
     }
 
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let text = menu.text().map_err(TauriError::from)?;
             Ok(text)
@@ -1523,7 +1523,7 @@ impl IconMenuItem {
     }
 
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_text(text).map_err(TauriError::from)?;
             Ok(())
@@ -1531,7 +1531,7 @@ impl IconMenuItem {
     }
 
     fn is_enabled(&self, py: Python<'_>) -> PyResult<bool> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             let enabled = menu.is_enabled().map_err(TauriError::from)?;
             Ok(enabled)
@@ -1539,7 +1539,7 @@ impl IconMenuItem {
     }
 
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_enabled(enabled).map_err(TauriError::from)?;
             Ok(())
@@ -1548,7 +1548,7 @@ impl IconMenuItem {
 
     #[pyo3(signature = (accelerator))]
     fn set_accelerator(&self, py: Python<'_>, accelerator: Option<&str>) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_accelerator(accelerator)
                 .map_err(TauriError::from)?;
@@ -1559,7 +1559,7 @@ impl IconMenuItem {
     #[pyo3(signature = (icon))]
     fn set_icon(&self, py: Python<'_>, icon: Option<Py<ext_mod::image::Image>>) -> PyResult<()> {
         let icon = icon.as_ref().map(|icon| icon.get().to_tauri(py));
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_icon(icon).map_err(TauriError::from)?;
             Ok(())
@@ -1569,7 +1569,7 @@ impl IconMenuItem {
     #[pyo3(signature = (native_icon))]
     fn set_native_icon(&self, py: Python<'_>, native_icon: Option<NativeIcon>) -> PyResult<()> {
         let native_icon = native_icon.map(|native_icon| native_icon.into());
-        py.allow_threads(|| {
+        py.detach(|| {
             let menu = self.0.inner_ref();
             menu.set_native_icon(native_icon)
                 .map_err(TauriError::from)?;
@@ -1581,7 +1581,7 @@ impl IconMenuItem {
 macro_rules! native_icon_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::menu::NativeIcon]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         pub enum $ident {
             $($variant,)*
@@ -1721,7 +1721,7 @@ impl ContextMenu {
         slf: ImplContextMenu,
         window: Py<ext_mod::window::Window>,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let window = window.get().0.inner_ref().to_owned();
             context_menu_impl!(&slf, |menu| {
                 menu.popup(window)
@@ -1739,7 +1739,7 @@ impl ContextMenu {
         position: Py<ext_mod::Position>,
     ) -> PyResult<()> {
         let position = position.get().to_tauri(py)?;
-        py.allow_threads(|| {
+        py.detach(|| {
             let window = window.get().0.inner_ref().to_owned();
             context_menu_impl!(&slf, |menu| {
                 menu.popup_at(window, position)

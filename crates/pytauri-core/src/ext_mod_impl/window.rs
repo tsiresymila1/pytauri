@@ -63,7 +63,7 @@ impl Monitor {
 macro_rules! effect_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::window::Effect]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {
@@ -124,7 +124,7 @@ effect_impl!(
 macro_rules! effect_state_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::window::EffectState]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {
@@ -170,9 +170,12 @@ derive_from_py_dict!(Effects {
     color,
 });
 
-impl<'py> FromPyObject<'py> for Effects {
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
-        let dict = ob.downcast::<PyDict>()?;
+impl<'py> FromPyObject<'_, 'py> for Effects {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        let ob = &*ob;
+        let dict = ob.cast::<PyDict>()?;
         Self::from_py_dict(dict)
     }
 }
@@ -209,7 +212,7 @@ impl Effects {
 macro_rules! progress_bar_status_impl {
     ($ident:ident => : $( $(#[$meta:meta])* $variant:ident ),*) => {
         /// See also: [tauri::window::ProgressBarStatus]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {
@@ -261,9 +264,12 @@ derive_from_py_dict!(ProgressBarState {
     progress,
 });
 
-impl<'py> FromPyObject<'py> for ProgressBarState {
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
-        let dict = ob.downcast::<PyDict>()?;
+impl<'py> FromPyObject<'_, 'py> for ProgressBarState {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        let ob = &*ob;
+        let dict = ob.cast::<PyDict>()?;
         Self::from_py_dict(dict)
     }
 }
@@ -282,7 +288,7 @@ impl ProgressBarState {
 macro_rules! title_bar_style_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri::TitleBarStyle]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         #[non_exhaustive]
         pub enum $ident {

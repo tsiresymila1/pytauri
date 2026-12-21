@@ -69,7 +69,7 @@ impl InvokeResolver {
 impl InvokeResolver {
     fn resolve(&self, py: Python<'_>, value: InvokeResponseBody) -> PyResult<()> {
         // NOTE: This function implementation must not block
-        py.allow_threads(|| {
+        py.detach(|| {
             let resolver = self.inner.try_take_inner()??;
             resolver.resolve(TauriInvokeResponseBody::from(value));
             Ok(())
@@ -82,7 +82,7 @@ impl InvokeResolver {
     // TODO, PERF: once we drop py39, we can use `value: &str` instead of `Cow<'_, str>`.
     fn reject(&self, py: Python<'_>, value: Cow<'_, str>) -> PyResult<()> {
         // NOTE: This function implementation must not block
-        py.allow_threads(|| {
+        py.detach(|| {
             let resolver = self.inner.try_take_inner()??;
             resolver.reject(value);
             Ok(())
@@ -250,14 +250,14 @@ impl Invoke {
 
         let states_key = intern!(py, Invoke::STATES_KEY);
         if let Some(states_params) = parameters.get_item(states_key)? {
-            let states_params = states_params.downcast_into::<PyDict>()?;
+            let states_params = states_params.cast_into::<PyDict>()?;
             // TODO, PERF: benchmark `PyDict::copy` vs `PyDict::new` vs `PyDict::from_sequence`.
             let states_args = PyDict::new(py);
             let state_manager = StateManager::get_or_init(py, message.webview_ref());
 
             // TODO, PERF: use `BorrowedDictIterator` in the future (not implemented in pyo3 yet).
             for (key, value) in states_params.into_iter() {
-                let state_type = value.downcast::<PyType>()?;
+                let state_type = value.cast::<PyType>()?;
                 if let Some(state) = state_manager.try_state(py, state_type)? {
                     states_args.set_item(key, state)?;
                 } else {
@@ -277,7 +277,7 @@ impl Invoke {
     fn resolve(&self, py: Python<'_>, value: InvokeResponseBody) -> PyResult<()> {
         // NOTE: This function implementation must not block
 
-        py.allow_threads(|| {
+        py.detach(|| {
             let resolver = self.inner.try_take_inner()??.resolver;
             resolver.resolve(TauriInvokeResponseBody::from(value));
             Ok(())
@@ -291,7 +291,7 @@ impl Invoke {
     fn reject(&self, py: Python<'_>, value: Cow<'_, str>) -> PyResult<()> {
         // NOTE: This function implementation must not block
 
-        py.allow_threads(|| {
+        py.detach(|| {
             let resolver = self.inner.try_take_inner()??.resolver;
             resolver.reject(value);
             Ok(())
@@ -331,7 +331,7 @@ impl JavaScriptChannelId {
     /// PERF, TODO: maybe we should accept `Union[Webview, WebviewWindow]`,
     /// so that user dont need create new `Webview` pyobject for `WebviewWindow`.
     fn channel_on(&self, py: Python<'_>, webview: Py<Webview>) -> Channel {
-        py.allow_threads(|| {
+        py.detach(|| {
             let js_channel_id = self.0.inner_ref();
             let webview = webview.get().0.inner_ref().clone();
             // TODO, FIXME, PERF:
@@ -363,7 +363,7 @@ impl Channel {
     fn send(&self, py: Python<'_>, data: InvokeResponseBody) -> PyResult<()> {
         // [tauri::ipc::Channel::send] is not a very fast operation,
         // so we need to release the GIL
-        py.allow_threads(|| {
+        py.detach(|| {
             self.0
                 .inner_ref()
                 .send(TauriInvokeResponseBody::from(data))

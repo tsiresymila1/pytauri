@@ -65,9 +65,9 @@ where
     }
 
     pub fn extract<'py>(ob: &'de Bound<'py, PyAny>) -> PyResult<Self> {
-        if let Ok(v) = ob.downcast::<PyBytes>() {
+        if let Ok(v) = ob.cast::<PyBytes>() {
             Self::from_json_bytes(v)
-        } else if let Ok(v) = ob.downcast::<PyString>() {
+        } else if let Ok(v) = ob.cast::<PyString>() {
             Self::from_json_str(v)
         } else {
             Self::from_object(ob)
@@ -75,18 +75,19 @@ where
     }
 }
 
-impl<'py, T> FromPyObject<'py> for PySerde<T>
+impl<'py, T> FromPyObject<'_, 'py> for PySerde<T>
 where
     T: DeserializeOwned,
 {
-    /// TODO: We have to use [DeserializeOwned] because in `pyo3 v0.25` it cannot borrow data from the object.
-    /// We need to wait for [pyo3::conversion::FromPyObjectBound].
-    /// See: <https://github.com/PyO3/pyo3/pull/4390>.
+    type Error = PyErr;
+
+    /// TODO: pyo3 >= 0.27 allows borrowing from the input via `Borrowed<'a, 'py, PyAny>`,
+    /// so we could relax [DeserializeOwned] to `Deserialize<'a>` in the future.
     ///
-    /// Use [PySerde::extract] as a workaround for now.
+    /// Use [PySerde::extract] if you need to borrow data from the object.
     #[inline]
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
-        Self::extract(ob)
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        Self::extract(&ob)
     }
 }
 

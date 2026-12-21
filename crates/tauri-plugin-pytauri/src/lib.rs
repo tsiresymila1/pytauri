@@ -18,7 +18,7 @@ use crate::commands::invoke_handler;
 
 const PLUGIN_NAME: &str = "pytauri";
 
-type PyInvokeHandlerType = PyObject;
+type PyInvokeHandlerType = Py<PyAny>;
 
 struct PyInvokeHandler(PyInvokeHandlerType);
 

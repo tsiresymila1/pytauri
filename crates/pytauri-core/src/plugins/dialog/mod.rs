@@ -109,7 +109,7 @@ impl MessageDialogButtons {
 macro_rules! message_dialog_kind_impl {
     ($ident:ident => : $($variant:ident),*) => {
         /// See also: [tauri_plugin_dialog::MessageDialogKind]
-        #[pyclass(frozen, eq, eq_int)]
+        #[pyclass(frozen, eq, eq_int, from_py_object)]
         #[derive(PartialEq, Clone, Copy)]
         pub enum $ident {
             $($variant,)*
@@ -216,7 +216,7 @@ impl MessageDialogBuilder {
             builder = args.apply_to_builder(py, builder)?;
         }
 
-        let ret = py.allow_threads(|| builder.blocking_show());
+        let ret = py.detach(|| builder.blocking_show());
         Ok(ret)
     }
 
@@ -224,7 +224,7 @@ impl MessageDialogBuilder {
     fn show(
         &self,
         py: Python<'_>,
-        handler: PyObject,
+        handler: Py<PyAny>,
         kwargs: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<()> {
         let args = MessageDialogBuilderArgs::from_kwargs(kwargs)?;
@@ -236,7 +236,7 @@ impl MessageDialogBuilder {
 
         // PERF: it's short enough, so we don't release the GIL
         builder.show(move |is_ok| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let handler = handler.bind(py);
                 let result = handler.call1((is_ok,));
                 result.unwrap_unraisable_py_result(py, Some(handler), || {
@@ -392,7 +392,7 @@ impl FileDialogBuilder {
 #[pymethods]
 impl FileDialogBuilder {
     #[pyo3(signature = (handler, /, **kwargs))]
-    fn pick_file(&self, handler: PyObject, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+    fn pick_file(&self, handler: Py<PyAny>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
         let args = FileDialogBuilderArgs::from_kwargs(kwargs)?;
 
         let mut builder = self.to_tauri();
@@ -402,7 +402,7 @@ impl FileDialogBuilder {
 
         // PERF: it's short enough, so we don't release the GIL
         builder.pick_file(move |file_path| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let file_path = file_path.map(FilePath::from);
 
                 let handler = handler.bind(py);
@@ -429,12 +429,12 @@ impl FileDialogBuilder {
             builder = args.apply_to_builder(builder);
         }
 
-        let ret = py.allow_threads(|| builder.blocking_pick_file().map(Into::into));
+        let ret = py.detach(|| builder.blocking_pick_file().map(Into::into));
         Ok(ret)
     }
 
     #[pyo3(signature = (handler, / ,**kwargs))]
-    fn pick_files(&self, handler: PyObject, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+    fn pick_files(&self, handler: Py<PyAny>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
         let args = FileDialogBuilderArgs::from_kwargs(kwargs)?;
 
         let mut builder = self.to_tauri();
@@ -444,7 +444,7 @@ impl FileDialogBuilder {
 
         // PERF: it's short enough, so we don't release the GIL
         builder.pick_files(move |file_paths| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let file_paths = file_paths
                     // TODO, PERF: avoid `Vec`, use `PyList` instead
                     .map(|files| files.into_iter().map(FilePath::from).collect::<Vec<_>>());
@@ -473,7 +473,7 @@ impl FileDialogBuilder {
             builder = args.apply_to_builder(builder);
         }
 
-        let ret = py.allow_threads(|| {
+        let ret = py.detach(|| {
             builder
                 .blocking_pick_files()
                 // TODO, PERF: avoid `Vec`, use `PyList` instead
@@ -483,7 +483,7 @@ impl FileDialogBuilder {
     }
 
     #[pyo3(signature = (handler, / ,**kwargs))]
-    fn pick_folder(&self, handler: PyObject, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+    fn pick_folder(&self, handler: Py<PyAny>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
         let args = FileDialogBuilderArgs::from_kwargs(kwargs)?;
 
         let mut builder = self.to_tauri();
@@ -493,7 +493,7 @@ impl FileDialogBuilder {
 
         // PERF: it's short enough, so we don't release the GIL
         builder.pick_folder(move |file_path| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let file_path = file_path.map(FilePath::from);
 
                 let handler = handler.bind(py);
@@ -520,12 +520,12 @@ impl FileDialogBuilder {
             builder = args.apply_to_builder(builder);
         }
 
-        let ret = py.allow_threads(|| builder.blocking_pick_folder().map(Into::into));
+        let ret = py.detach(|| builder.blocking_pick_folder().map(Into::into));
         Ok(ret)
     }
 
     #[pyo3(signature = (handler, / ,**kwargs))]
-    fn pick_folders(&self, handler: PyObject, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+    fn pick_folders(&self, handler: Py<PyAny>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
         let args = FileDialogBuilderArgs::from_kwargs(kwargs)?;
 
         let mut builder = self.to_tauri();
@@ -535,7 +535,7 @@ impl FileDialogBuilder {
 
         // PERF: it's short enough, so we don't release the GIL
         builder.pick_folders(move |file_paths| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let file_paths = file_paths
                     // TODO, PERF: avoid `Vec`, use `PyList` instead
                     .map(|files| files.into_iter().map(FilePath::from).collect::<Vec<_>>());
@@ -564,7 +564,7 @@ impl FileDialogBuilder {
             builder = args.apply_to_builder(builder);
         }
 
-        let ret = py.allow_threads(|| {
+        let ret = py.detach(|| {
             builder
                 .blocking_pick_folders()
                 // TODO, PERF: avoid `Vec`, use `PyList` instead
@@ -574,7 +574,7 @@ impl FileDialogBuilder {
     }
 
     #[pyo3(signature = (handler, / ,**kwargs))]
-    fn save_file(&self, handler: PyObject, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+    fn save_file(&self, handler: Py<PyAny>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
         let args = FileDialogBuilderArgs::from_kwargs(kwargs)?;
 
         let mut builder = self.to_tauri();
@@ -584,7 +584,7 @@ impl FileDialogBuilder {
 
         // PERF: it's short enough, so we don't release the GIL
         builder.save_file(move |file_path| {
-            Python::with_gil(|py| {
+            Python::attach(|py| {
                 let file_path = file_path.map(FilePath::from);
 
                 let handler = handler.bind(py);
@@ -611,7 +611,7 @@ impl FileDialogBuilder {
             builder = args.apply_to_builder(builder);
         }
 
-        let ret = py.allow_threads(|| builder.blocking_save_file().map(Into::into));
+        let ret = py.detach(|| builder.blocking_save_file().map(Into::into));
         Ok(ret)
     }
 }

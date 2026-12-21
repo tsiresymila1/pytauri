@@ -45,6 +45,6 @@ where
     F: for<'py> FnOnce(Python<'py>) -> R + Send + 'static,
     R: Send + 'static,
 {
-    let future = async move { Python::with_gil(f) };
+    let future = async move { Python::attach(f) };
     GIL_RUNTIME.spawn(future)
 }

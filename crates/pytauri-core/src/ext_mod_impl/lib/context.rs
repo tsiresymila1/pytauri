@@ -18,8 +18,8 @@ impl Context {
 
 #[pymethods]
 impl Context {
-    fn set_assets(&self, py: Python<'_>, assets: PyObject) -> PyResult<()> {
-        py.allow_threads(|| {
+    fn set_assets(&self, py: Python<'_>, assets: Py<PyAny>) -> PyResult<()> {
+        py.detach(|| {
             let mut context = self.0.try_lock_inner_mut()??;
             context.set_assets(Box::new(PyAssets(assets)));
             Ok(())

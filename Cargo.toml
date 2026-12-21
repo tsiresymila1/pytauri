@@ -20,9 +20,9 @@ authors = ["Sean Wang <126865849+WSH032@users.noreply.github.com>"]
 
 
 [workspace.dependencies]
-pyo3 = { version = "0.25" }
-pyo3-build-config = { version = "0.25" }
-pythonize = { version = "0.25" }
+pyo3 = { version = "0.29" }
+pyo3-build-config = { version = "0.29" }
+pythonize = { version = "0.29" }
 
 tauri = { version = "2.8" }
 tauri-build = { version = "2.4" }

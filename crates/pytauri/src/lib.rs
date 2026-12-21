@@ -35,9 +35,9 @@ type TauriContext = tauri::Context<Runtime>;
 #[non_exhaustive]
 pub struct BuilderArgs {
     /// see [`tauri_plugin_pytauri::init`] for `invoke_handler`.
-    invoke_handler: Option<PyObject>,
+    invoke_handler: Option<Py<PyAny>>,
     /// see [tauri::Builder::setup] and python side type hint.
-    setup: NotRequired<PyObject>,
+    setup: NotRequired<Py<PyAny>>,
     /// see [tauri::Builder::plugin]
     plugins: NotRequired<Vec<Py<ext_mod::plugin::Plugin>>>,
 }
@@ -76,7 +76,7 @@ impl BuilderArgs {
         }
         if let Some(setup) = setup.0 {
             builder = builder.setup(move |app| {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     // we haven't called [ext_mod::App::try_build], so we need init the [PyAppHandle] before get it.
                     let app_handle = app.get_or_init_py_app_handle(py)?;
                     setup.call1(py, (app_handle,))?;
@@ -165,9 +165,11 @@ pub fn pymodule_export(
     // TODO: make `context_factory` optional and get `Context` from python side
     context_factory: impl Fn(&Bound<'_, PyTuple>, Option<&Bound<'_, PyDict>>) -> PyResult<TauriContext>
         + Send
+        + Sync
         + 'static,
     builder_factory: impl Fn(&Bound<'_, PyTuple>, Option<&Bound<'_, PyDict>>) -> PyResult<TauriBuilder>
         + Send
+        + Sync
         + 'static,
 ) -> PyResult<()> {
     let py = parent_module.py();

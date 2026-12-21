@@ -26,7 +26,7 @@ macro_rules! impl_path_resolver_method {
             $(
                 fn $fn_name(&self, py: Python<'_>) -> PyResult<PathBuf> {
                     // TODO, PERF: do we really need to release the GIL here?
-                    py.allow_threads(|| delegate_inner!(self, $fn_name,))
+                    py.detach(|| delegate_inner!(self, $fn_name,))
                 }
             )*
         }

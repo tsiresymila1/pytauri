@@ -32,8 +32,11 @@ impl AsRef<TauriUrl> for Url<'_> {
     }
 }
 
-impl<'py> FromPyObject<'py> for Url<'_> {
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
+impl<'py> FromPyObject<'_, 'py> for Url<'_> {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        let ob = &*ob;
         // TODO, PERF: once we drop py39, we can use `&str` directly
         let url: Cow<'_, str> = ob.extract()?;
         // TODO: unify this error type
