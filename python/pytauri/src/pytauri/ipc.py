@@ -4,7 +4,7 @@ import sys
 from collections import UserDict
 from collections.abc import Awaitable
 from functools import cache, partial, wraps
-from inspect import Parameter, Signature, signature
+from inspect import Parameter, Signature, isawaitable, iscoroutinefunction, signature
 from logging import getLogger
 from os import PathLike
 from typing import (
@@ -18,7 +18,7 @@ from typing import (
 )
 from warnings import warn
 
-from anyio import current_time
+from anyio import current_time, to_thread
 from anyio.from_thread import BlockingPortal
 from pydantic import (
     BaseModel,
@@ -73,7 +73,29 @@ _logger = getLogger(__name__)
 
 _PyHandlerType = Callable[..., Awaitable[_InvokeResponseBody]]
 
-_WrappablePyHandlerType = Callable[..., Awaitable[Union[bytes, BaseModel, Any]]]
+_WrappablePyHandlerType = Union[
+    Callable[..., Awaitable[Union[bytes, BaseModel, Any]]],
+    Callable[..., Union[bytes, BaseModel, Any]],
+]
+
+
+def _ensure_async(
+    pyfunc: _WrappablePyHandlerType,
+) -> Callable[..., Awaitable[Union[bytes, BaseModel, Any]]]:
+    """Run sync (`def`) commands in a worker thread so they don't block the event loop."""
+    if iscoroutinefunction(pyfunc):
+        return pyfunc
+
+    @wraps(pyfunc)
+    async def async_pyfunc(*args: Any, **kwargs: Any) -> Union[bytes, BaseModel, Any]:
+        resp = await to_thread.run_sync(partial(pyfunc, *args, **kwargs))
+        # e.g. a callable object with `async def __call__`, which `iscoroutinefunction` can't detect
+        if isawaitable(resp):
+            resp = await resp
+        return resp
+
+    return async_pyfunc
+
 
 _WrappablePyHandlerTypeVar = TypeVar(
     "_WrappablePyHandlerTypeVar", bound=_WrappablePyHandlerType, infer_variance=True
@@ -289,10 +311,14 @@ class Commands(UserDict[str, _PyInvokHandleData]):
                 wrap this callable as a new function with `return: str` value.
             - Otherwise:
                 try to convert it to a `BaseModel`/`TypeAdapter`, and proceed as in the `BaseModel` branch.
+        - If `pyfunc` is a sync (`def`) function, it will be run in a worker thread
+            via [anyio.to_thread.run_sync][], so it won't block the event loop.
+            NOTE: this is not suitable for CPU-bound tasks because of the GIL.
         - If no wrapping is needed, the original `pyfunc` will be returned.
 
         The `pyfunc` will be decorated using [functools.wraps][], and its `__signature__` will also be updated.
         """
+        pyfunc = _ensure_async(pyfunc)
         serializer: Optional[_Serializer[Union[BaseModel, Any]]] = None
         deserializer: Optional[_Deserializer[Union[BaseModel, Any]]] = None
         input_type = NoneType

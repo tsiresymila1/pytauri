@@ -135,6 +135,10 @@ fn test_ipc() -> Result<(), Box<dyn Error>> {
         let resp: String = get_pytauri_ipc_response(&webview, "command".into(), &body);
         assert_eq!(resp, "pong");
 
+        // sync (`def`) command, run in a worker thread
+        let resp: String = get_pytauri_ipc_response(&webview, "sync_command".into(), &body);
+        assert_eq!(resp, "pong");
+
         Ok(())
     })?;
     Ok(())
