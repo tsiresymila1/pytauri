@@ -352,8 +352,7 @@ impl PythonInterpreterEnv<'_> {
         //     - On Windows, they are always the same: <https://github.com/python/cpython/blob/eed7865ceea83f56e46307c9dc78cb53526071f6/Modules/getpath.py#L608-L612>
         //     - On unix, the `python-build-standalone` has the [{prefix/}{PLATSTDLIB_LANDMARK}](https://github.com/python/cpython/blob/eed7865ceea83f56e46307c9dc78cb53526071f6/Modules/getpath.py#L617C9-L617C85),
         //       which indicates that `prefix` and `exec_prefix` are the same.
-        let home;
-        match self {
+        let home = match self {
             PythonInterpreterEnv::Venv(dir) => {
                 executable = if cfg!(windows) {
                     dir.join(r"Scripts\python.exe")
@@ -361,7 +360,7 @@ impl PythonInterpreterEnv<'_> {
                     dir.join("bin/python3")
                 };
 
-                home = None;
+                None
             }
             PythonInterpreterEnv::Standalone(dir) => {
                 executable = if cfg!(windows) {
@@ -370,9 +369,9 @@ impl PythonInterpreterEnv<'_> {
                     dir.join("bin/python3")
                 };
 
-                home = Some(dir);
+                Some(dir)
             }
-        }
+        };
 
         config.set_executable(&executable)?;
         if let Some(home) = home {
