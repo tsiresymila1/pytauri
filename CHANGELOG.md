@@ -32,6 +32,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Highlights
+
+#### Sync (`def`) commands
+
+> - [#273](https://github.com/pytauri/pytauri/pull/273) - feat(pytauri/ipc): support sync (`def`) commands.
+
+Commands no longer need to be `async def`. A plain `def` command is run in a worker thread
+(via `anyio.to_thread.run_sync`), so it won't block the event loop:
+
+```python
+@commands.command()
+def greet(body: str) -> str:
+    return f"Hello, {body}!"
+```
+
+!!! warning
+    Because of the GIL, worker threads are not suitable for CPU-bound Python code.
+
+### Security
+
+- Bump `pyo3` to `0.29` to fix [GHSA-36hh-v3qg-5jq4](https://github.com/advisories/GHSA-36hh-v3qg-5jq4) (out-of-bounds read in `PyList`/`PyTuple` iterators).
+- Bump `vite`, `rollup` and `@rollup/plugin-terser` to fix JS dev-dependency advisories.
+
+### BREAKING
+
+- `pytauri::pymodule_export` now requires `context_factory` and `builder_factory` to be `Sync`.
+  Closures like `|_args, _kwargs| Ok(tauri::generate_context!())` are already `Sync`, so most users need no change.
+- `pyo3-utils`: `FromPyObject` impls follow the new `pyo3 0.27+` trait (`FromPyObject<'a, 'py>`).
+
 ### Internal
 
 - [#275](https://github.com/pytauri/pytauri/pull/275) - ci(pre-commit): some hooks are not executed in CI (`manual` stage).

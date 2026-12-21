@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### BREAKING
+
+- chore(deps)!: bump `pyo3` to `0.29`. `NotRequired<T>` and `PySerde<T>` now implement the new two-lifetime `FromPyObject<'a, 'py>` trait; the `from_py_dict` helpers require `T: FromPyObjectOwned<'py>`.
+
 ## [0.4.0]
 
 ### BREAKING
@@ -79,6 +85,7 @@
 ## [0.1.0-beta.0]
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
+[0.5.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.5.0
 [0.4.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.4.0
 [0.3.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.3.0
 [0.2.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.2.0

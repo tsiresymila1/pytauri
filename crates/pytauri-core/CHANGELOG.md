@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Changed
+
+- chore(deps): bump `pyo3` to `0.29` (fixes GHSA-36hh-v3qg-5jq4). `#[pyclass]` enums now opt in to `from_py_object` explicitly.
+
 ## [0.8.0]
 
 ### Added
@@ -203,6 +209,7 @@
 ## [0.1.0-beta.0]
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
+[0.9.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pytauri-core/v0.9.0
 [0.8.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pytauri-core/v0.8.0
 [0.7.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pytauri-core/v0.7.0
 [0.6.1]: https://github.com/pytauri/pytauri/releases/tag/rs/pytauri-core/v0.6.1

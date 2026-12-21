@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0]
+
 ### Added
 
 - [#273](https://github.com/pytauri/pytauri/pull/273) - feat(pytauri/ipc): support sync (`def`) commands. They are run in a worker thread via `anyio.to_thread.run_sync`, so they don't block the event loop (not suitable for CPU-bound tasks because of the GIL).
@@ -277,6 +279,7 @@
 ## [0.1.0-beta.0]
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
+[0.9.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.9.0
 [0.8.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.8.0
 [0.7.2]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.7.2
 [0.7.1]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.7.1
