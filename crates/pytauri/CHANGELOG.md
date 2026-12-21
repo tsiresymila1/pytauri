@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### BREAKING
+
+- chore(deps)!: bump `pyo3` to `0.29`. `pymodule_export` now requires `context_factory` and `builder_factory` to be `Sync` (pyo3 >= 0.28 requires `Send + Sync` closures for free-threaded Python support).
+
+### Security
+
+- Bump `pyo3` to `0.29` to fix [GHSA-36hh-v3qg-5jq4](https://github.com/advisories/GHSA-36hh-v3qg-5jq4) (out-of-bounds read in `PyList`/`PyTuple` iterators).
+
 ## [0.8.0]
 
 ### Added
