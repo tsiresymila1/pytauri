@@ -90,6 +90,7 @@ impl AppHandle {
 
     /// NoReturn
     // TODO, FIXME: submit a PR to pyo3 to `impl IntoPyObject for Infallible`.
+    #[expect(clippy::diverging_sub_expression)]
     fn restart(&self, py: Python<'_>) {
         let _: Infallible = py.allow_threads(|| self.0.inner_ref().restart());
     }
