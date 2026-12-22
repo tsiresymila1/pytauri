@@ -33,10 +33,15 @@ def _plat_name() -> str:
     - Linux: `manylinux_{glibc}_{arch}` from the running glibc. `next(sys_tags())`
       can yield a plain `linux_{arch}` tag, which PyPI rejects.
     - macOS: follow `MACOSX_DEPLOYMENT_TARGET` when set (rustc honors it too),
-      otherwise the running OS version would make the wheel require that version.
+      otherwise the running OS version would make the wheel require that version;
+      and `CARGO_BUILD_TARGET` when cross-compiling (e.g. arm64 on an Intel runner).
     """
     plat = next(sys_tags()).platform
     machine = platform.machine()
+    cross = getenv("CARGO_BUILD_TARGET", "")
+    if sys.platform == "darwin" and cross.endswith("-apple-darwin"):
+        machine = {"aarch64": "arm64"}.get(cross.split("-")[0], cross.split("-")[0])
+        plat = f"{plat.rsplit('_', 1)[0]}_{machine}"
     if sys.platform.startswith("linux") and plat.startswith("linux_"):
         libc, version = platform.libc_ver()
         if libc == "glibc" and version:

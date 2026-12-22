@@ -16,6 +16,10 @@ on:
         description: Release tag
         required: true
         type: string
+      publish:
+        description: "Publish to PyPI (off: only build, to test the workflow)"
+        type: boolean
+        default: true
 
 env:
   RELEASE_TAG: ${{ inputs.release_tag || github.ref }}
@@ -29,26 +33,55 @@ defaults:
 
 # NOTE: It's better not to use cache for release workflow.
 jobs:
+  plan:
+    name: Plan the builds 🗺️
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version and choose the platforms
+        id: plan
+        shell: python
+        run: |
+          import json, os, pathlib, tomllib
+
+          tag = os.environ["RELEASE_TAG"].removeprefix("refs/tags/")
+          _, package, version = tag.split("/")
+          projects = {
+              data["project"]["name"]: data["project"]["version"]
+              for path in pathlib.Path("python").glob("*/pyproject.toml")
+              if "project" in (data := tomllib.loads(path.read_text()))
+          }
+          if projects.get(package) != version.removeprefix("v"):
+              raise SystemExit(f"{tag}: pyproject.toml of {package} says {projects.get(package)}")
+          if package == "pytauri-next-wheel":
+              # one `abi3` wheel per platform (CPython >= 3.10), on the oldest systems
+              # tauri supports (Ubuntu 22.04). macOS arm64 is cross-compiled on the Intel
+              # runner: GitHub's arm64 macOS runners are often out of capacity.
+              # TODO: free-threaded (3.13t) wheels, which can't be abi3.
+              include = [
+                  {"name": "linux-x86_64", "os": "ubuntu-22.04"},
+                  {"name": "linux-aarch64", "os": "ubuntu-22.04-arm"},
+                  {"name": "windows-x86_64", "os": "windows-2022"},
+                  {"name": "windows-arm64", "os": "windows-11-arm"},
+                  {"name": "macos-x86_64", "os": "macos-15-intel"},
+                  {"name": "macos-arm64", "os": "macos-15-intel", "target": "aarch64-apple-darwin"},
+              ]
+          else:  # pure Python: one build is enough
+              include = [{"name": "any", "os": "ubuntu-24.04"}]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"matrix={json.dumps({'include': include})}\n")
+
   build-dist:
-    name: Build distribution 📦
+    name: Build distribution 📦 (${{ matrix.name }})
+    needs: plan
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        # `pytauri-next-wheel` builds one `abi3` wheel per platform (CPython >= 3.10),
-        # so a single Python version is enough (was 5 versions x 6 OS = 28 builds).
-        # TODO: free-threaded (3.13t) wheels, which can't be abi3.
-        python-version: ["3.12"]
-        # Use the oldest possible system to compile extension wheels
-        # (note: the system dependencies of tauri v2 requires at least Ubuntu 22.04)
-        os:
-          # NOTE: if edit linux os, remember to edit `if` statement in `setup-sys-deps` step.
-          - ubuntu-22.04
-          - ubuntu-22.04-arm
-          - windows-2022
-          - windows-11-arm
-          - macos-15-intel # Intel (macos-13 was retired)
-          - macos-15 # arm64 (macos-14 was retired)
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CARGO_BUILD_TARGET: ${{ matrix.target }}
     outputs:
       package: ${{ steps.dry-run.outputs.package }}
     steps:
@@ -65,20 +98,23 @@ jobs:
           # NOTE: For matrix jobs, we must set `python-version`,
           # otherwise `uv` may incorrectly use other Python versions cached in GitHub Actions.
           # See: <https://github.com/astral-sh/uv/pull/9454>.
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.12"
           version: ${{ steps.setup-envs-ver.outputs.uv }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.12"
 
       # see: <https://github.com/dtolnay/rust-toolchain>
       - name: install Rust stable
+        if: ${{ matrix.name != 'any' }}
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       # needed for build tauri
       - name: setup-sys-deps
-        if: ${{ startsWith(matrix.os, 'ubuntu') }}
+        if: ${{ startsWith(matrix.os, 'ubuntu') && matrix.name != 'any' }}
         uses: ./.github/actions/setup-sys-deps
 
       - name: Build a binary wheel and a source tarball (e.g., dry-run)
@@ -88,11 +124,12 @@ jobs:
       - name: Store the distribution packages
         uses: actions/upload-artifact@v4
         with:
-          name: python-package-distributions-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: python-package-distributions-${{ matrix.name }}
           path: dist/
           if-no-files-found: error
 
   publish-to-pypi:
+    if: ${{ github.event_name == 'push' || inputs.publish }}
     needs:
       - build-dist
     name: Publish Python 🐍 distribution 📦 to PyPI
@@ -117,6 +154,8 @@ jobs:
         with:
           # fork: token-based publishing (set `PYPI_API_TOKEN` in repo secrets)
           password: ${{ secrets.PYPI_API_TOKEN }}
+          # a re-run after a partial upload does not fail on the files already there
+          skip-existing: true
 
   github-release:
     needs:
