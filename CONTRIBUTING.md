@@ -210,3 +210,31 @@ If so, make a `approve` in environment `pypi`/`crates-io`/`npmjs` for the workfl
 After that, the `publish-*.yml` workflow will build and publish the package.
 
 Finally, edit the `draft release` created by `publish-*.yml` workflow, and publish the release.
+
+## Releasing
+
+Each package is released from a tag `<kind>/<package>/v<version>`, which triggers its
+publish workflow (`publish-py.yml`, `publish-rs.yml`, `publish-js.yml`):
+
+1. bump the version (`pyproject.toml`, `Cargo.toml` or `package.json`) and the
+   package's `CHANGELOG.md`, commit and push;
+2. tag and push:
+
+    ```bash
+    python scripts/tag-release.py pytauri-next-wheel --push fork   # py/pytauri-next-wheel/v0.9.5
+    ```
+
+`publish-py.yml` checks that the tag matches the version, builds (the abi3 wheels of
+`pytauri-next-wheel` on 6 platforms, macOS arm64 cross-compiled on the Intel runner;
+one build for pure Python packages), publishes to PyPI and drafts a GitHub release.
+To try it without publishing, run it manually with `publish: false`.
+
+| Workflow | Repository secret |
+|---|---|
+| `publish-py.yml` | `PYPI_API_TOKEN` |
+| `publish-rs.yml` | `CARGO_REGISTRY_TOKEN` (crates.io API token) |
+| `publish-js.yml` | `NODE_AUTH_TOKEN` (npm *automation* or granular token: it skips 2FA) |
+
+Release dependencies first: `pytauri-next-core` before `tauri-plugin-pytauri-next` and
+`pytauri-next`; `pytauri-next` before a `pytauri-next-wheel` or `pytauri-next-cli` that
+requires its new version.
