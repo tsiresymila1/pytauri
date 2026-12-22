@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pytauri-next-cli"
-version = "0.8.0"
+version = "0.9.0"
 description = "Command line for pytauri-next apps: new, init, dev with hot reload, build, bundle, add, info, icon"
 readme = "README.md"
 license = "Apache-2.0"
@@ -22,3 +22,5 @@ source = "https://github.com/tsiresymila1/pytauri"
 
 [project.scripts]
 pytauri-next = "pytauri_next_cli.cli:main"
+# so that `uvx pytauri-next-cli new` works (uvx runs the command named like the package)
+pytauri-next-cli = "pytauri_next_cli.cli:main"
