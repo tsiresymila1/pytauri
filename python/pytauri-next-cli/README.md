@@ -77,3 +77,23 @@ Builds the app, then a standalone application with an embedded Python, from the
 - Windows and Linux: not supported yet.
 
 `uv` is required. Nothing is compiled: no Rust, no C compiler.
+
+## Python plugins
+
+`pytauri-next` (>= 0.9.1) adds Python plugins: reusable groups of commands named like
+Tauri plugins, e.g. the SQLite plugin modeled on `tauri-plugin-sql`:
+
+```python
+from pytauri_utils.sql import Sql
+
+Sql().install(commands)  # in `main()`, before building the app
+```
+
+```ts
+const db = "sqlite:app.db"; // relative to the app data directory
+await pyInvoke("sql:execute", { db, query: "CREATE TABLE IF NOT EXISTS todo (title TEXT)" });
+await pyInvoke("sql:execute", { db, query: "INSERT INTO todo VALUES (?)", values: ["buy milk"] });
+const rows = await pyInvoke("sql:select", { db, query: "SELECT * FROM todo" });
+```
+
+Write your own with `pytauri_utils.plugin.Plugin("name")` and `@plugin.command()`.
