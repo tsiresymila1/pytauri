@@ -177,7 +177,12 @@ async def download(
     if body.mode == "audio":
         options["format"] = "bestaudio[ext=m4a]/bestaudio"
     elif shutil.which("ffmpeg"):
-        options |= {"format": "bestvideo*+bestaudio/best", "merge_output_format": "mp4"}
+        # H.264 + AAC first: VP9/Opus in an .mp4 show no picture in QuickTime and
+        # many players. YouTube has H.264 up to 1080p; higher resolutions stay VP9.
+        options |= {
+            "format": "bv*[vcodec^=avc1]+ba[acodec^=mp4a]/bv*+ba/b",
+            "merge_output_format": "mp4",
+        }
     else:
         # without ffmpeg: the best file that already has both video and audio
         options["format"] = "best[vcodec!=none][acodec!=none]/best"
