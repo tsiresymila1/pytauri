@@ -27,9 +27,10 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 from urllib.error import URLError
 from urllib.request import urlopen
 
@@ -41,8 +42,8 @@ else:
     import tomli as tomllib  # pyright: ignore[reportMissingImports]
 
 
-def _toml(text: str) -> dict[str, Any]:
-    return cast("dict[str, Any]", tomllib.loads(text))  # pyright: ignore[reportUnknownMemberType]
+# typed alias: `tomli` is only installed (and typed) on Python < 3.11
+_toml: Callable[[str], dict[str, Any]] = tomllib.loads  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
 
 
 __all__ = ["Project", "is_config_file", "load_project", "main"]
