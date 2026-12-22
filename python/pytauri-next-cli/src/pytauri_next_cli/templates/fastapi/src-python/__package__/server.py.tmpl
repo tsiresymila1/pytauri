@@ -1,0 +1,68 @@
+"""A FastAPI server inside the app: your HTTP API, next to the commands.
+
+It listens on 127.0.0.1 only, on a free port, and every request needs the token of
+this run: other programs on the machine and web pages cannot use it. The frontend
+gets both with the `api` command:
+
+    const { url, token } = await pyInvoke<{ url: string; token: string }>("api");
+    const res = await fetch(`${url}/hello?name=Ada`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+"""
+
+import secrets
+import socket
+
+import uvicorn
+from anyio import CancelScope, get_cancelled_exc_class
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pytauri_wheel import AppHandle
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+PORT = _free_port()
+TOKEN = secrets.token_urlsafe(32)
+URL = f"http://127.0.0.1:{PORT}"
+
+
+async def _check_token(authorization: str = Header("")) -> None:
+    if not secrets.compare_digest(authorization, f"Bearer {TOKEN}"):
+        raise HTTPException(401, "missing or wrong token")
+
+
+api = FastAPI(title="{{name}}", dependencies=[Depends(_check_token)])
+# the app's pages: tauri://localhost (macOS, Linux), http://tauri.localhost
+# (Windows) and the Vite dev server
+api.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(tauri://localhost|https?://(tauri\.)?localhost(:\d+)?)$",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@api.get("/hello")
+async def hello(name: str = "world") -> dict[str, str]:
+    """Your routes: FastAPI as usual (`/docs` lists them in `dev`)."""
+    return {"message": f"Hello, {name}, from FastAPI!"}
+
+
+async def serve(app_handle: AppHandle) -> None:
+    """Background task of the app: serves until the app closes."""
+    del app_handle
+    server = uvicorn.Server(
+        uvicorn.Config(api, host="127.0.0.1", port=PORT, log_level="warning")
+    )
+    try:
+        await server.serve()
+    except get_cancelled_exc_class():
+        # the app is closing: stop uvicorn cleanly (closes its port)
+        with CancelScope(shield=True):
+            await server.shutdown()
+        raise

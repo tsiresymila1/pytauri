@@ -283,6 +283,42 @@ def _python_app(
     return package
 
 
+def _add_fastapi(dest: Path, name: str, package: str) -> None:
+    """Add a FastAPI server (`server.py`), started and stopped with the app."""
+    _render(
+        _TEMPLATES / "fastapi", dest, {"name": name, "package": package}, flavor="ts"
+    )
+    pyproject = dest / "pyproject.toml"
+    text = pyproject.read_text("utf-8")
+    deps = '    "anyio >= 4",\n'
+    assert deps in text
+    text = text.replace(
+        deps, deps + '    "fastapi >= 0.115",\n    "uvicorn >= 0.30",\n'
+    )
+    pyproject.write_text(text, "utf-8")
+    init = dest / "src-python" / package / "__init__.py"
+    text = init.read_text("utf-8")
+    for old, new in (
+        (
+            "# finds app.toml",
+            "from .server import TOKEN, URL, serve\n\n# finds app.toml",
+        ),
+        (
+            "# --- Python -> frontend: streaming",
+            "class Api(BaseModel):\n    url: str\n    token: str\n\n\n"
+            "@commands.command()\n"
+            "async def api() -> Api:\n"
+            '    """`pyInvoke("api")`: where the FastAPI server of `server.py` listens."""\n'
+            "    return Api(url=URL, token=TOKEN)\n\n\n"
+            "# --- Python -> frontend: streaming",
+        ),
+        ("background=[ticker]", "background=[ticker, serve]"),
+    ):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    init.write_text(text, "utf-8")
+
+
 def _add_js_dependencies(package_json: Path, name: str | None) -> None:
     data: dict[str, Any] = json.loads(package_json.read_text("utf-8"))
     if name is not None:
@@ -326,13 +362,14 @@ def _create_vite(dest: Path, manager: Manager, template: str) -> None:
 # --- new ------------------------------------------------------------------------
 
 
-def new(  # noqa: C901
+def new(  # noqa: C901, PLR0912
     name: str | None = None,
     directory: Path | None = None,
     *,
     manager: str | None = None,
     template: str | None = None,
     identifier: str | None = None,
+    fastapi: bool | None = None,
     yes: bool = False,
     force: bool = False,
     create_vite: bool = True,
@@ -403,6 +440,11 @@ def new(  # noqa: C901
     else:
         base, flavor = split_template(template)
 
+    if fastapi is None:
+        fastapi = ask and _ask_confirm(
+            "Add a FastAPI server (HTTP API inside the app)?", default=False
+        )
+
     package = name.replace("-", "_")
     if create_vite:
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -425,6 +467,8 @@ def new(  # noqa: C901
         {"name": name, "package": package},
         flavor=flavor,
     )
+    if fastapi:
+        _add_fastapi(dest, name, package)
     _add_js_dependencies(dest / "package.json", name)
     if pm.name == "yarn":
         # like create-tauri-app: Plug'n'Play breaks TypeScript's type lookup

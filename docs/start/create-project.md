@@ -43,6 +43,7 @@ uvx pytauri-next-cli new my-app --manager pnpm --template react-ts --identifier 
 | `-m`, `--manager` | `npm`, `pnpm`, `yarn`, `bun` |
 | `-t`, `--template` | `vanilla`, `react`, `vue`, `svelte`, `solid`, `preact` (JavaScript), each with a `-ts` variant (TypeScript) |
 | `--identifier` | reverse domain name, e.g. `com.example.my-app` (default `com.<name>.app`) |
+| `--fastapi` | add a FastAPI server inside the app (`server.py`, see [Background Tasks](../develop/background.md)) |
 | `-y`, `--yes` | do not ask, use the defaults |
 | `-f`, `--force` | overwrite a non-empty directory |
 

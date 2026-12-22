@@ -44,6 +44,11 @@ the app is a single process. Only processes you start yourself (`subprocess`,
 
 ## Example: a FastAPI server
 
+!!! tip "Start with it"
+    `pytauri-next new my-app --fastapi` creates `server.py`: FastAPI on `127.0.0.1` with
+    a free port and a token per run (other programs and web pages cannot call it), and
+    an `api` command that gives the frontend its URL and token.
+
 A web API next to the app, on the same event loop, e.g. for other programs on the
 machine:
 

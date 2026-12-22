@@ -734,6 +734,12 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         help=f"UI template: {', '.join(templates)}",
     )
     p.add_argument("--identifier", help="app identifier, e.g. com.example.my-app")
+    p.add_argument(
+        "--fastapi",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="add a FastAPI server inside the app (asked if not given)",
+    )
     p.add_argument("-y", "--yes", action="store_true", help="use defaults, do not ask")
     p.add_argument(
         "-f", "--force", action="store_true", help="overwrite the target directory"
@@ -958,6 +964,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
                 manager=args.manager,
                 template=args.template,
                 identifier=args.identifier,
+                fastapi=args.fastapi,
                 yes=args.yes,
                 force=args.force,
             )

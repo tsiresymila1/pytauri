@@ -296,3 +296,26 @@ def test_prune_site_packages(tmp_path: Path) -> None:
         "pkg/__init__.py",
         "pkg/core.so",
     ]
+
+
+def test_new_fastapi(tmp_path: Path) -> None:
+    dest = tmp_path / "api-app"
+    _vite_stub(dest, "vanilla")
+    new(
+        "api-app",
+        dest,
+        template="vanilla-ts",
+        manager="npm",
+        fastapi=True,
+        yes=True,
+        create_vite=False,
+    )
+    pkg = dest / "src-python" / "api_app"
+    server = (pkg / "server.py").read_text()
+    assert 'FastAPI(title="api-app"' in server
+    init = (pkg / "__init__.py").read_text()
+    assert "from .server import TOKEN, URL, serve" in init
+    assert "background=[ticker, serve]" in init
+    assert '"fastapi >= 0.115"' in (dest / "pyproject.toml").read_text()
+    compile(init, "__init__.py", "exec")
+    compile(server, "server.py", "exec")
