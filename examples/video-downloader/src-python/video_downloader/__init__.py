@@ -174,12 +174,12 @@ async def download(
         "progress_hooks": [hook],
     }
     if body.mode == "audio":
-        options["format"] = "ba[ext=m4a]/ba"
+        options["format"] = "bestaudio[ext=m4a]/bestaudio"
     elif shutil.which("ffmpeg"):
-        options |= {"format": "bv*+ba/b", "merge_output_format": "mp4"}
+        options |= {"format": "bestvideo*+bestaudio/best", "merge_output_format": "mp4"}
     else:
         # without ffmpeg: the best file that already has both video and audio
-        options["format"] = "b[vcodec!=none][acodec!=none]/b"
+        options["format"] = "best[vcodec!=none][acodec!=none]/best"
 
     def run() -> str:
         with _ydl(options) as ydl:
