@@ -42,7 +42,7 @@ This documentation follows the first path: **Python only**. The
 | [`pytauri-next`](https://pypi.org/project/pytauri-next/) | The Python API: `pytauri`, `pytauri_plugins`, `pytauri_utils` |
 | [`pytauri-next-wheel`](https://pypi.org/project/pytauri-next-wheel/) | The precompiled native runtime and its built-in plugins (abi3 wheels for Windows, macOS, Linux) |
 | [`pytauri-next-cli`](https://pypi.org/project/pytauri-next-cli/) | The `pytauri-next` command: `new`, `init`, `dev`, `build`, `bundle`, `add`, `info`, `icon` |
-| [`tauri-plugin-pytauri-next-api`](https://www.npmjs.com/package/tauri-plugin-pytauri-next-api) | Frontend client: `pyInvoke()` |
+| [`pytauri-next`](https://www.npmjs.com/package/pytauri-next) (npm) | The frontend API: `pyInvoke()`, `Channel`, events, windows and the built-in plugins |
 
 Import names are `import pytauri`, `pytauri_plugins`, `pytauri_utils` and `pytauri_wheel`.
 The frontend needs the `"pytauri-next:default"` permission (already granted in new

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.7]
+
+### Changed
+
+- `context_factory` raises a clear `FileNotFoundError` when the built frontend (`build.frontendDist`) has no `index.html`, instead of the app failing with "asset not found: index.html".
+
 ## [0.9.6]
 
 0.9.5 was tagged but not published; its changes are part of 0.9.6.

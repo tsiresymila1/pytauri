@@ -43,7 +43,7 @@ everything not given as an option.
 | `-y`, `--yes` | | do not ask, use the defaults |
 | `-f`, `--force` | | overwrite a non-empty directory |
 
-Adds `@tauri-apps/api` and `tauri-plugin-pytauri-next-api` to `package.json`, and
+Adds the `pytauri-next` npm package to `package.json`, and
 `target/` and the built frontend to `.gitignore`. Yarn projects get
 `nodeLinker: node-modules`.
 
@@ -132,8 +132,8 @@ pytauri-next add PLUGIN
 pytauri-next remove PLUGIN
 ```
 
-Adds (or removes) the `[plugins.PLUGIN]` table of `app.toml` and installs (or removes)
-the plugin's JavaScript API with the project's package manager. See
+Adds (or removes) the `[plugins.PLUGIN]` table of `app.toml`. Projects without the
+`pytauri-next` npm package get the plugin's JavaScript API installed (or removed). See
 [Built-in plugins](../develop/plugins.md) for the list.
 
 ## `info`

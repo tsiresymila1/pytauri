@@ -421,6 +421,7 @@ def dev(  # noqa: C901, PLR0912, PLR0915
             "PYTAURI_NEXT_ARGS": json.dumps(args or []),
             "PYTAURI_NEXT_TS_CLIENT": str(project.ts_client or ""),
             "PYTAURI_NEXT_JSON2TS": _json2ts(project) if project.ts_client else "",
+            "PYTAURI_NEXT_TS_MODULE": _ts_api_module(project),
             "PYTHONUNBUFFERED": "1",
             # pytauri: failing commands reject with their traceback (browser console)
             "PYTAURI_NEXT_DEV": "1",
@@ -497,6 +498,17 @@ def _json2ts(project: Project) -> str:
     return "npx --yes json2ts"
 
 
+def _ts_api_module(project: Project) -> str:
+    """`pytauri-next` when the frontend uses the npm package of that name, else ""."""
+    package_json = project.frontend_dir / "package.json"
+    try:
+        data: dict[str, Any] = json.loads(package_json.read_text("utf-8"))
+    except (OSError, ValueError):
+        return ""
+    deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+    return "pytauri-next" if "pytauri-next" in deps else ""
+
+
 def gen_ts(project: Project) -> int:
     """Write the TypeScript client of the app's commands into `ts-client`."""
     if project.ts_client is None:
@@ -509,6 +521,7 @@ def gen_ts(project: Project) -> int:
             project.app,
             str(project.ts_client),
             _json2ts(project),
+            _ts_api_module(project),
         ],
         cwd=project.root,
         check=False,

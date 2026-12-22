@@ -80,6 +80,22 @@ def _run_js(command: str, frontend_dir: Path) -> None:
         raise ToolError(f"`{command}` failed")
 
 
+def _uses_pytauri_next(frontend_dir: Path) -> bool:
+    """Whether the frontend depends on the `pytauri-next` npm package."""
+    import json  # noqa: PLC0415
+
+    try:
+        data: dict[str, Any] = json.loads(
+            (frontend_dir / "package.json").read_text("utf-8")
+        )
+    except (OSError, ValueError):
+        return False
+    return "pytauri-next" in {
+        **data.get("dependencies", {}),
+        **data.get("devDependencies", {}),
+    }
+
+
 def add_plugin(name: str, app_toml: Path, frontend_dir: Path) -> None:
     """Enable a built-in plugin in `app.toml` and install its JavaScript API."""
     _check_plugin(name)
@@ -90,7 +106,12 @@ def add_plugin(name: str, app_toml: Path, frontend_dir: Path) -> None:
         app_toml.write_text(text.rstrip("\n") + f"\n[plugins.{name}]\n", "utf-8")
         _log(f"added [plugins.{name}] to {app_toml}")
     package = PLUGINS.get(name)
-    if package is not None and (frontend_dir / "package.json").is_file():
+    if package is None or not (frontend_dir / "package.json").is_file():
+        return
+    if _uses_pytauri_next(frontend_dir):
+        # the `pytauri-next` npm package already ships every built-in plugin's API
+        _log(f'use it with: import {{ ... }} from "pytauri-next/{name}"')
+    else:
         _run_js(f"{detect_manager(frontend_dir).add} {package}", frontend_dir)
 
 
@@ -105,7 +126,11 @@ def remove_plugin(name: str, app_toml: Path, frontend_dir: Path) -> None:
     else:
         _log(f"[plugins.{name}] is not in {app_toml.name}")
     package = PLUGINS.get(name)
-    if package is not None and (frontend_dir / "package.json").is_file():
+    if (
+        package is not None
+        and (frontend_dir / "package.json").is_file()
+        and not _uses_pytauri_next(frontend_dir)
+    ):
         _run_js(f"{detect_manager(frontend_dir).remove} {package}", frontend_dir)
 
 

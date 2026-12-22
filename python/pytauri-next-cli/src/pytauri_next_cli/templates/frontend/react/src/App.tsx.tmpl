@@ -1,6 +1,5 @@
 import { useEffect, useState{{ts:, type FormEvent}} } from "react";
-import { Channel } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { Channel, listen } from "pytauri-next";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
 import "./App.css";

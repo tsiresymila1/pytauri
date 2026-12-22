@@ -29,7 +29,7 @@ store.install(commands)  # adds the `store:*` commands
 ## From the frontend
 
 ```ts
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import { pyInvoke } from "pytauri-next";
 
 const path = "settings.json"; // relative to the app data directory
 

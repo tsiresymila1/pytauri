@@ -118,7 +118,12 @@ def _regen_ts_client() -> None:
 
     package = os.environ["PYTAURI_NEXT_APP"].partition(":")[0].split(".")[0]
     try:
-        generate(package, out_dir, os.environ["PYTAURI_NEXT_JSON2TS"])
+        generate(
+            package,
+            out_dir,
+            os.environ["PYTAURI_NEXT_JSON2TS"],
+            os.environ.get("PYTAURI_NEXT_TS_MODULE", ""),
+        )
     except Exception:
         traceback.print_exc()
         _log("could not update the TypeScript client")

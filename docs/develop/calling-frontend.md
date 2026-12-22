@@ -31,8 +31,7 @@ async def count(
 ```
 
 ```ts
-import { Channel } from "@tauri-apps/api/core";
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import { Channel, pyInvoke } from "pytauri-next";
 
 const onProgress = new Channel<number>((n) => console.log(`progress: ${n}`));
 await pyInvoke("count", onProgress);
@@ -81,7 +80,7 @@ def notify(app_handle: AppHandle) -> None:
 ### Listen in the frontend
 
 ```ts
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "pytauri-next";
 
 const unlisten = await listen<{ time: string }>("tick", (e) => {
   console.log(e.payload.time);
@@ -105,7 +104,7 @@ Listener.listen(app_handle, "ping", on_ping)
 ```
 
 ```ts
-import { emit } from "@tauri-apps/api/event";
+import { emit } from "pytauri-next";
 await emit("ping", { hello: "python" });
 ```
 

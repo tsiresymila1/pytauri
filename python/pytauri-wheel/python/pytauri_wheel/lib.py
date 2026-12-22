@@ -133,8 +133,22 @@ def context_factory(
                 else tauri_config
             )
             config = _merge(config, override)
+        _check_frontend(src_tauri_dir, config)
         tauri_config = config
     return pytauri_context_factory(src_tauri_dir, tauri_config=tauri_config)
+
+
+def _check_frontend(src_dir: Path, config: Mapping[str, Any]) -> None:
+    """A clear error when the built frontend is missing (instead of "asset not found")."""
+    dist = config.get("build", {}).get("frontendDist")
+    if not isinstance(dist, str) or "://" in dist:
+        return  # a dev server URL, or none
+    directory = src_dir / dist
+    if not (directory / "index.html").is_file():
+        raise FileNotFoundError(
+            f"the frontend is not built: {directory} has no index.html. "
+            "Run the app with `pytauri-next dev`, or build it with `pytauri-next build`."
+        )
 
 
 def load_app_config(src_dir: Path, /) -> Optional[dict[str, Any]]:

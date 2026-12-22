@@ -46,8 +46,8 @@ _TEMPLATE_LABELS = {
     "preact": "Preact",
 }
 _JS_DEPENDENCIES = {
-    "@tauri-apps/api": "^2.8",
-    "tauri-plugin-pytauri-next-api": "^0.9.0",
+    # pyInvoke, Channel, events, windows and the built-in plugins' APIs
+    "pytauri-next": "^0.1.0",
 }
 _GITIGNORE = "\n# pytauri-next\n.venv/\n__pycache__/\ntarget/\n{frontend}"
 _ARTIFACTS = (

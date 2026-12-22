@@ -17,7 +17,7 @@ async def hello() -> str:
 ```
 
 ```ts title="src/main.ts"
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import { pyInvoke } from "pytauri-next";
 
 const message = await pyInvoke<string>("hello");
 ```

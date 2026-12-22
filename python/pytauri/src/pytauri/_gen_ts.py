@@ -33,9 +33,13 @@ _BYTES_TS_TYPE = {
     "tsType": "ArrayBuffer",
 }
 # a `JavaScriptChannelId` body: the frontend passes a `Channel` (serialized to its id)
-_CHANNEL_TS_TYPE = {
-    "tsType": 'import("@tauri-apps/api/core").Channel<any> | string',
-}
+_CORE_MODULE = "@tauri-apps/api/core"
+
+
+def _channel_ts_type(api_module: Optional[str]) -> JsonSchemaValue:
+    core = api_module or _CORE_MODULE
+    return {"tsType": f'import("{core}").Channel<any> | string'}
+
 
 _API_TYPES_FILE_NAME = "_apiTypes.d.ts"
 """Default file name for generated TypeScript types for API."""
@@ -51,8 +55,7 @@ _CLIENT_PREFIX = f"""\
  * and run pytauri-gen-ts to regenerate this file.
  */
 
-import {{ pyInvoke }} from "tauri-plugin-pytauri-next-api";
-import type {{ InvokeOptions }} from "@tauri-apps/api/core";
+{{imports}}
 
 import type {{ {_COMMANDS_TITLE} }} from "./{_API_TYPES_FILE_NAME}";
 
@@ -121,7 +124,9 @@ def _is_channel_id(model: _Model) -> bool:
 # -- core ---------------------------------------------------------------------
 
 
-def _gen_json_schemas(cmd_in_out: CommandInputOutput) -> JsonSchemaValue:
+def _gen_json_schemas(
+    cmd_in_out: CommandInputOutput, api_module: Optional[str] = None
+) -> JsonSchemaValue:
     cmd_in_out_serde: _CommandInputOutputSerde = {
         cmd: _InputOutputSerde(
             input_type=(input_type, "validation")
@@ -145,7 +150,7 @@ def _gen_json_schemas(cmd_in_out: CommandInputOutput) -> JsonSchemaValue:
             {
                 cmd: _object_json_schema(
                     {
-                        _INPUT_PROPERTIES: _CHANNEL_TS_TYPE
+                        _INPUT_PROPERTIES: _channel_ts_type(api_module)
                         if _is_model_serde(input_type) and _is_channel_id(input_type[0])
                         else json_schemas_map[input_type]
                         if _is_model_serde(input_type)
@@ -211,16 +216,28 @@ def _any_to_unknown(schema: Any) -> None:
                     }
 
 
-def _gen_json_schemas_bytes(cmd_in_out: CommandInputOutput) -> bytes:
-    json_schemas = _gen_json_schemas(cmd_in_out)
+def _gen_json_schemas_bytes(
+    cmd_in_out: CommandInputOutput, api_module: Optional[str] = None
+) -> bytes:
+    json_schemas = _gen_json_schemas(cmd_in_out, api_module)
     _any_to_unknown(json_schemas)
     return to_json(json_schemas)
 
 
 def _gen_client_code(
-    cmd_in_out: CommandInputOutput, *, cmd_alias: Optional[_AliasGenerator] = None
+    cmd_in_out: CommandInputOutput,
+    *,
+    cmd_alias: Optional[_AliasGenerator] = None,
+    api_module: Optional[str] = None,
 ) -> str:
-    return _CLIENT_PREFIX + "\n".join(
+    if api_module:
+        imports = f'import {{ pyInvoke, type InvokeOptions }} from "{api_module}";'
+    else:
+        imports = (
+            'import { pyInvoke } from "tauri-plugin-pytauri-next-api";\n'
+            f'import type {{ InvokeOptions }} from "{_CORE_MODULE}";'
+        )
+    return _CLIENT_PREFIX.replace("{imports}", imports) + "\n".join(
         _INVOKE_CMD_TEMPLATE.substitute(
             doc=_gen_ts_doc(in_out.cmd_handler) or "",
             js_cmd=cmd_alias(cmd) if cmd_alias else cmd,
@@ -236,7 +253,13 @@ async def gen_ts(
     json2ts_cli: str,
     *,
     cmd_alias: Optional[_AliasGenerator] = None,
+    api_module: Optional[str] = None,
 ):
+    """Write the TypeScript types and client of `cmd_in_out` into `output_dir`.
+
+    `api_module`: the npm package the client imports `pyInvoke` and the types from,
+    e.g. `"pytauri-next"`; by default `tauri-plugin-pytauri-next-api` and `@tauri-apps/api`.
+    """
     output_dir_path = Path(output_dir)
     await output_dir_path.mkdir(parents=True, exist_ok=True)
 
@@ -244,6 +267,7 @@ async def gen_ts(
         json_schemas_bytes = await to_thread.run_sync(
             _gen_json_schemas_bytes,
             cmd_in_out,
+            api_module,
         )
         process = await run_process(json2ts_cli, input=json_schemas_bytes, check=True)
 
@@ -251,7 +275,9 @@ async def gen_ts(
         await _write_if_changed_bytes(api_types_file_path, process.stdout)
 
     async def gen_api_client():
-        api_client_code = _gen_client_code(cmd_in_out, cmd_alias=cmd_alias)
+        api_client_code = _gen_client_code(
+            cmd_in_out, cmd_alias=cmd_alias, api_module=api_module
+        )
 
         api_client_file_path = output_dir_path / _API_CLIENT_FILE_NAME
         await _write_if_changed_text(api_client_file_path, api_client_code)

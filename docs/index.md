@@ -90,7 +90,7 @@ hide:
 === "TypeScript"
 
     ```ts
-    import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+    import { pyInvoke } from "pytauri-next";
 
     const message = await pyInvoke<string>("greet", { name: "World" });
     ```

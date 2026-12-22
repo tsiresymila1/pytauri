@@ -27,7 +27,7 @@ sql.install(commands)
 ## Use from the frontend
 
 ```ts
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import { pyInvoke } from "pytauri-next";
 
 const db = "sqlite:app.db"; // relative to the app data directory
 

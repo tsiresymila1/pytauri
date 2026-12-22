@@ -36,14 +36,14 @@ updater-url = "https://github.com/me/my-app/releases/latest/download"
 `endpoints` may contain `{{target}}` (e.g. `darwin-aarch64`), `{{arch}}` and
 `{{current_version}}` to serve a different manifest per platform or version.
 
-Add the JavaScript API: `uv run pytauri-next add updater` (and `add process` to restart
-the app after an update).
+Enable the plugins: `uv run pytauri-next add updater` (and `add process` to restart the
+app after an update).
 
 ## 3. Check for updates in the app
 
 ```ts
-import { check } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "pytauri-next/updater";
+import { relaunch } from "pytauri-next/process";
 
 const update = await check();
 if (update) {

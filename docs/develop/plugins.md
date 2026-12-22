@@ -7,8 +7,8 @@ settings... Every plugin is enabled the same way, with one command:
 uv run pytauri-next add dialog
 ```
 
-It adds `[plugins.dialog]` to `app.toml` and, when the plugin has one, installs its
-JavaScript API. `pytauri-next remove dialog` disables it again. Keys inside the table
+It adds `[plugins.dialog]` to `app.toml`. The plugin's frontend API is already in the
+`pytauri-next` npm package. `pytauri-next remove dialog` disables it again. Keys inside the table
 configure the plugin:
 
 ```toml title="src-python/my_app/app.toml"
@@ -21,8 +21,9 @@ A plugin gets its default permissions automatically: it works right away.
 
 ## Available plugins
 
-**Native**: shipped in `pytauri-next-wheel`, called from the frontend with their
-JavaScript package (`@tauri-apps/plugin-<name>`) or from Python with `pytauri_plugins`.
+**Native**: shipped in `pytauri-next-wheel`, called from the frontend with
+`pytauri-next/<name>` (e.g. `import { open } from "pytauri-next/dialog"`) or from Python
+with `pytauri_plugins`.
 
 | Plugin | What it does |
 |---|---|
@@ -61,7 +62,7 @@ Python plugins published on PyPI work the same way: `uv add` the package, then
 ## Example: open a file
 
 ```ts
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "pytauri-next/dialog";
 
 const file = await open({ filters: [{ name: "Images", extensions: ["png", "jpg"] }] });
 ```

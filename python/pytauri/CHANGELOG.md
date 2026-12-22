@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.8]
+
+### Added
+
+- `gen_ts(..., api_module="pytauri-next")`: the TypeScript client imports `pyInvoke` and its types from the `pytauri-next` npm package (used by `pytauri-next-cli` when the frontend depends on it).
+
 ## [0.9.7]
 
 ### Added

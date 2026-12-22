@@ -112,7 +112,8 @@ def test_new(tmp_path: Path) -> None:
     package_json = json.loads((dest / "package.json").read_text())
     assert package_json["name"] == "my-app"
     assert package_json["dependencies"]["react"] == "^1"  # kept
-    assert "tauri-plugin-pytauri-next-api" in package_json["dependencies"]
+    assert "pytauri-next" in package_json["dependencies"]
+    assert not any(d.startswith("@tauri-apps") for d in package_json["dependencies"])
     assert "src-python/my_app/frontend/" in (dest / ".gitignore").read_text()
     assert (
         'artifacts = ["src-python/my_app/frontend/"]'
@@ -163,7 +164,11 @@ def test_new_javascript_flavor(tmp_path: Path) -> None:
         for ts_only in ("<string>", "<number>", 'lang="ts"', ": SubmitEvent", "!;"):
             assert ts_only not in text, (framework, ts_only)
         assert "api.greet(" in text
-        assert not list(dest.rglob("*.ts")), framework
+        # only the generated TypeScript client (Vite compiles it in JavaScript projects too)
+        assert {p.name for p in dest.rglob("*.ts")} == {
+            "apiClient.ts",
+            "_apiTypes.d.ts",
+        }
         assert (
             "npm run dev -- --port 1420"
             in (dest / "src-python" / framework / "app.toml").read_text()

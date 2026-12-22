@@ -1,0 +1,154 @@
+{
+  "name": "pytauri-next",
+  "version": "0.1.0",
+  "description": "Frontend API of pytauri-next apps: call Python, events, windows and the built-in plugins",
+  "license": "Apache-2.0",
+  "repository": "github:tsiresymila1/pytauri",
+  "homepage": "https://pytauri-next.vercel.app",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./event": {
+      "types": "./dist/event.d.ts",
+      "import": "./dist/event.js"
+    },
+    "./app": {
+      "types": "./dist/app.d.ts",
+      "import": "./dist/app.js"
+    },
+    "./window": {
+      "types": "./dist/window.d.ts",
+      "import": "./dist/window.js"
+    },
+    "./webview": {
+      "types": "./dist/webview.d.ts",
+      "import": "./dist/webview.js"
+    },
+    "./webviewWindow": {
+      "types": "./dist/webviewWindow.d.ts",
+      "import": "./dist/webviewWindow.js"
+    },
+    "./path": {
+      "types": "./dist/path.d.ts",
+      "import": "./dist/path.js"
+    },
+    "./menu": {
+      "types": "./dist/menu.d.ts",
+      "import": "./dist/menu.js"
+    },
+    "./tray": {
+      "types": "./dist/tray.d.ts",
+      "import": "./dist/tray.js"
+    },
+    "./image": {
+      "types": "./dist/image.d.ts",
+      "import": "./dist/image.js"
+    },
+    "./dpi": {
+      "types": "./dist/dpi.d.ts",
+      "import": "./dist/dpi.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js"
+    },
+    "./notification": {
+      "types": "./dist/notification.d.ts",
+      "import": "./dist/notification.js"
+    },
+    "./fs": {
+      "types": "./dist/fs.d.ts",
+      "import": "./dist/fs.js"
+    },
+    "./opener": {
+      "types": "./dist/opener.d.ts",
+      "import": "./dist/opener.js"
+    },
+    "./clipboard-manager": {
+      "types": "./dist/clipboard-manager.d.ts",
+      "import": "./dist/clipboard-manager.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
+    },
+    "./shell": {
+      "types": "./dist/shell.d.ts",
+      "import": "./dist/shell.js"
+    },
+    "./os": {
+      "types": "./dist/os.d.ts",
+      "import": "./dist/os.js"
+    },
+    "./process": {
+      "types": "./dist/process.d.ts",
+      "import": "./dist/process.js"
+    },
+    "./updater": {
+      "types": "./dist/updater.d.ts",
+      "import": "./dist/updater.js"
+    },
+    "./autostart": {
+      "types": "./dist/autostart.d.ts",
+      "import": "./dist/autostart.js"
+    },
+    "./deep-link": {
+      "types": "./dist/deep-link.d.ts",
+      "import": "./dist/deep-link.js"
+    },
+    "./global-shortcut": {
+      "types": "./dist/global-shortcut.d.ts",
+      "import": "./dist/global-shortcut.js"
+    },
+    "./window-state": {
+      "types": "./dist/window-state.d.ts",
+      "import": "./dist/window-state.js"
+    },
+    "./positioner": {
+      "types": "./dist/positioner.d.ts",
+      "import": "./dist/positioner.js"
+    },
+    "./upload": {
+      "types": "./dist/upload.d.ts",
+      "import": "./dist/upload.js"
+    },
+    "./websocket": {
+      "types": "./dist/websocket.d.ts",
+      "import": "./dist/websocket.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "tauri-plugin-pytauri-next-api": "workspace:^",
+    "@tauri-apps/api": "~2.8.0",
+    "@tauri-apps/plugin-dialog": "~2.3.0",
+    "@tauri-apps/plugin-notification": "~2.3.0",
+    "@tauri-apps/plugin-fs": "~2.4.0",
+    "@tauri-apps/plugin-opener": "~2.5.0",
+    "@tauri-apps/plugin-clipboard-manager": "~2.3.0",
+    "@tauri-apps/plugin-http": "~2.5.0",
+    "@tauri-apps/plugin-shell": "~2.3.0",
+    "@tauri-apps/plugin-os": "~2.3.0",
+    "@tauri-apps/plugin-process": "~2.3.0",
+    "@tauri-apps/plugin-updater": "~2.9.0",
+    "@tauri-apps/plugin-autostart": "~2.5.0",
+    "@tauri-apps/plugin-deep-link": "~2.4.0",
+    "@tauri-apps/plugin-global-shortcut": "~2.3.0",
+    "@tauri-apps/plugin-window-state": "~2.4.0",
+    "@tauri-apps/plugin-positioner": "~2.3.0",
+    "@tauri-apps/plugin-upload": "~2.3.0",
+    "@tauri-apps/plugin-websocket": "~2.4.0"
+  }
+}
