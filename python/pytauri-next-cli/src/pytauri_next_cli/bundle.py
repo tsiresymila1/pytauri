@@ -120,9 +120,27 @@ def _install(python: Path, wheel: Path, site_packages: Path, entry: str) -> None
         ],
         cwd=wheel.parent,
     )
+    _prune(site_packages)
     (site_packages / "sitecustomize.py").write_text(
         sitecustomize_source(entry), "utf-8"
     )
+
+
+# never imported by a running app: test suites, type stubs, C/Cython sources
+_SITE_PACKAGES_DIRS = {"tests", "test", "__pycache__"}
+_SITE_PACKAGES_FILES = {".pyi", ".pyx", ".pxd", ".pxi", ".c", ".cpp", ".h", ".hpp"}
+
+
+def _prune(site_packages: Path) -> None:
+    """Remove what installed packages ship but an app never loads."""
+    # ponytail: fixed lists, add an `exclude` setting when an app needs its own
+    for path in sorted(site_packages.rglob("*"), reverse=True):  # children first
+        if path.is_dir() and path.name in _SITE_PACKAGES_DIRS:
+            shutil.rmtree(path)
+        elif path.is_file() and (
+            path.suffix in _SITE_PACKAGES_FILES or path.name == "py.typed"
+        ):
+            path.unlink()
 
 
 def _slim(contents: Path, exe: Path, pyver: str, signing: _MacSigning) -> None:

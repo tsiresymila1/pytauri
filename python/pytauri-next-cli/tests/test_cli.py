@@ -9,7 +9,10 @@ from typing import Any
 
 import pytest
 from pytauri_next_cli._runner import hot_reload
-from pytauri_next_cli.bundle import sitecustomize_source
+from pytauri_next_cli.bundle import (
+    _prune,  # pyright: ignore[reportPrivateUsage]
+    sitecustomize_source,
+)
 from pytauri_next_cli.cli import build_parser, is_config_file, load_project, main
 from pytauri_next_cli.create import CreateError, init, new
 from pytauri_next_cli.tools import ToolError, add_plugin, remove_plugin
@@ -270,3 +273,26 @@ def test_sitecustomize_autorun(tmp_path: Path) -> None:
     )
     assert c.returncode == 0
     assert c.stdout.strip() == "normal"
+
+
+def test_prune_site_packages(tmp_path: Path) -> None:
+    for name in [
+        "pkg/__init__.py",
+        "pkg/core.so",
+        "pkg/tests/test_x.py",
+        "pkg/__init__.pyi",
+        "pkg/py.typed",
+        "pkg/_speedups.c",
+        "pkg-1.0.dist-info/entry_points.txt",
+    ]:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    _prune(tmp_path)
+    left = sorted(
+        p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()
+    )
+    assert left == [
+        "pkg-1.0.dist-info/entry_points.txt",
+        "pkg/__init__.py",
+        "pkg/core.so",
+    ]
