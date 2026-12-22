@@ -28,6 +28,8 @@ PLUGINS: dict[str, str | None] = {
     "opener": "@tauri-apps/plugin-opener",
     "os": "@tauri-apps/plugin-os",
     "persisted-scope": None,  # no JavaScript API
+    "store": None,  # Python plugins: called through the generated TypeScript client
+    "sql": None,
     "positioner": "@tauri-apps/plugin-positioner",
     "process": "@tauri-apps/plugin-process",
     "shell": "@tauri-apps/plugin-shell",
@@ -55,9 +57,19 @@ def _section(name: str) -> re.Pattern[str]:
     )
 
 
+def _installed_python_plugins() -> list[str]:
+    """Python plugins installed in this environment (`pytauri_next.plugins` entry points)."""
+    from importlib.metadata import entry_points  # noqa: PLC0415
+
+    return [ep.name for ep in entry_points(group="pytauri_next.plugins")]
+
+
 def _check_plugin(name: str) -> None:
-    if name not in PLUGINS:
-        raise ToolError(f"unknown plugin {name!r}, available: {', '.join(PLUGINS)}")
+    if name not in PLUGINS and name not in _installed_python_plugins():
+        raise ToolError(
+            f"unknown plugin {name!r}: built-in {', '.join(PLUGINS)}; install a Python "
+            "plugin first (e.g. `uv add pytauri-next-plugin-<name>`)"
+        )
 
 
 def _run_js(command: str, frontend_dir: Path) -> None:
@@ -75,7 +87,7 @@ def add_plugin(name: str, app_toml: Path, frontend_dir: Path) -> None:
     else:
         app_toml.write_text(text.rstrip("\n") + f"\n[plugins.{name}]\n", "utf-8")
         _log(f"added [plugins.{name}] to {app_toml}")
-    package = PLUGINS[name]
+    package = PLUGINS.get(name)
     if package is not None and (frontend_dir / "package.json").is_file():
         _run_js(f"{detect_manager(frontend_dir).add} {package}", frontend_dir)
 
@@ -90,7 +102,7 @@ def remove_plugin(name: str, app_toml: Path, frontend_dir: Path) -> None:
         _log(f"removed [plugins.{name}] from {app_toml}")
     else:
         _log(f"[plugins.{name}] is not in {app_toml.name}")
-    package = PLUGINS[name]
+    package = PLUGINS.get(name)
     if package is not None and (frontend_dir / "package.json").is_file():
         _run_js(f"{detect_manager(frontend_dir).remove} {package}", frontend_dir)
 

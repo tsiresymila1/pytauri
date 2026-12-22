@@ -12,7 +12,7 @@ from pytauri_next_cli._runner import hot_reload
 from pytauri_next_cli.bundle import sitecustomize_source
 from pytauri_next_cli.cli import build_parser, is_config_file, load_project, main
 from pytauri_next_cli.create import CreateError, init, new
-from pytauri_next_cli.tools import add_plugin, remove_plugin
+from pytauri_next_cli.tools import ToolError, add_plugin, remove_plugin
 
 
 class Registry(UserDict[str, Any]):
@@ -199,10 +199,15 @@ def test_add_remove_plugin(tmp_path: Path) -> None:
     assert app_toml.read_text().count("[plugins.fs]") == 1
     app_toml.write_text(app_toml.read_text() + "requireLiteralLeadingDot = false\n")
     remove_plugin("fs", app_toml, tmp_path)
+    add_plugin("store", app_toml, tmp_path)  # a Python plugin of pytauri-next
+    assert "[plugins.store]" in app_toml.read_text()
+    remove_plugin("store", app_toml, tmp_path)
+    with pytest.raises(ToolError, match="unknown plugin"):
+        add_plugin("nope", app_toml, tmp_path)
     assert app_toml.read_text() == 'productName = "x"\n\n[plugins.opener]\n'
 
 
-def testbuild_parser() -> None:
+def test_build_parser() -> None:
     args = build_parser().parse_args(
         [
             "dev",
@@ -228,8 +233,6 @@ def testbuild_parser() -> None:
     )
     args = build_parser().parse_args(["build", "-b", "app,dmg"])
     assert args.bundles == ["app", "dmg"]
-    with pytest.raises(SystemExit):
-        build_parser().parse_args(["add", "nope"])
     assert main(["new", "Bad Name", "-y"]) == 1
 
 

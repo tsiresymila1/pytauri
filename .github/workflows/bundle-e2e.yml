@@ -47,6 +47,8 @@ jobs:
       - name: Update signing key, updater artifacts on
         working-directory: ${{ runner.temp }}/e2e-app
         run: |
+          # a release published minutes ago may not be on PyPI's index yet
+          for i in 1 2 3 4 5 6; do uv sync --refresh && break; sleep 30; done
           uv run --with "$CLI" pytauri-next signer generate -w "$RUNNER_TEMP/upd.key" --ci
           uv run python -c "import pathlib; p = pathlib.Path('src-python/e2e_app/app.toml'); p.write_text(p.read_text().replace('[bundle]\n', '[bundle]\ncreateUpdaterArtifacts = true\n'))"
           echo "PYTAURI_NEXT_SIGNING_PRIVATE_KEY=$RUNNER_TEMP/upd.key" >> "$GITHUB_ENV"

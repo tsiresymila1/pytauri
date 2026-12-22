@@ -710,12 +710,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     )
     p.add_argument(
         "plugin",
-        choices=list(PLUGINS),
         metavar="PLUGIN",
         help=f"one of: {', '.join(PLUGINS)}",
     )
     p = sub.add_parser("remove", help="disable a built-in plugin")
-    p.add_argument("plugin", choices=list(PLUGINS), metavar="PLUGIN")
+    p.add_argument("plugin", metavar="PLUGIN")
 
     sub.add_parser("info", help="show the environment, packages and app config")
 

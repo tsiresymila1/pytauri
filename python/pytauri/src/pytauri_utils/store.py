@@ -31,7 +31,7 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Any, Optional, cast
+from typing import Any, Optional, Union, cast
 
 from pydantic import BaseModel, JsonValue
 from pytauri import AppHandle, Manager
@@ -64,7 +64,9 @@ class StoreEntry(StoreKey):
 class Store(Plugin):
     """JSON key-value stores in the app data directory."""
 
-    def __init__(self, name: str = "store", *, base_dir: Optional[Path] = None) -> None:
+    def __init__(
+        self, name: str = "store", *, base_dir: Optional[Union[str, Path]] = None
+    ) -> None:
         """Create the plugin.
 
         Args:
@@ -72,7 +74,7 @@ class Store(Plugin):
             base_dir: where stores live; default: the app data directory.
         """
         super().__init__(name)
-        self._base_dir = base_dir
+        self._base_dir = None if base_dir is None else Path(base_dir)
         self._stores: dict[Path, dict[str, JsonValue]] = {}
         # ponytail: one lock for all stores, per-file locks if it ever contends
         self._lock = threading.Lock()

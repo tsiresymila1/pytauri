@@ -1,4 +1,8 @@
+<p align="center"><img src="https://pytauri-next.vercel.app/assets/logo.svg" width="96" alt="PyTauri Next logo"></p>
+
 # pytauri-next
+
+📖 Documentation: <https://pytauri-next.vercel.app/>
 
 [Tauri](https://github.com/tauri-apps/tauri) bindings for Python through [Pyo3](https://github.com/PyO3/pyo3).
 

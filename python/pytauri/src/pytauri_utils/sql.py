@@ -76,7 +76,9 @@ class QueryResult(TypedDict):
 class Sql(Plugin):
     """SQLite databases in the app data directory (stdlib `sqlite3`, in a worker thread)."""
 
-    def __init__(self, name: str = "sql", *, base_dir: Optional[Path] = None) -> None:
+    def __init__(
+        self, name: str = "sql", *, base_dir: Optional[Union[str, Path]] = None
+    ) -> None:
         """Create the plugin.
 
         Args:
@@ -84,7 +86,7 @@ class Sql(Plugin):
             base_dir: where databases live; default: the app data directory.
         """
         super().__init__(name)
-        self._base_dir = base_dir
+        self._base_dir = None if base_dir is None else Path(base_dir)
         self._connections: dict[Path, sqlite3.Connection] = {}
         self._lock = threading.Lock()
         self.command("execute")(self.execute)

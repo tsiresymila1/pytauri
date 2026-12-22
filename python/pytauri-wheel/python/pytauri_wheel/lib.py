@@ -13,7 +13,7 @@ import json
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Optional, Union, cast
+from typing import TYPE_CHECKING, Any, Optional, Union, cast
 
 from pytauri import Builder, Context
 from pytauri import (
@@ -24,6 +24,9 @@ from pytauri import (
 )
 from pytauri.plugin import Plugin
 from typing_extensions import TypeAliasType, TypeVar
+
+if TYPE_CHECKING:
+    from pytauri import Commands
 
 if sys.version_info >= (3, 11):
     from tomllib import loads as _toml_loads
@@ -36,6 +39,7 @@ _toml: Callable[[str], dict[str, Any]] = _toml_loads  # pyright: ignore[reportUn
 
 __all__ = [
     "APP_CONFIG",
+    "PLUGIN_ENTRY_POINTS",
     "builder_factory",
     "context_factory",
     "load_app_config",
@@ -184,35 +188,65 @@ def _plugin_factories() -> dict[str, Callable[[], Plugin]]:
     }
 
 
-def _enabled(app_config: Mapping[str, Any]) -> list[str]:
+PLUGIN_ENTRY_POINTS = "pytauri_next.plugins"
+"""Entry point group of Python plugins: `name = "module:factory"`, where `factory(**config)`
+returns a [pytauri_utils.plugin.Plugin][] (e.g. `store = "pytauri_utils.store:Store"`)."""
+
+
+def _python_plugins() -> dict[str, Any]:
+    from importlib.metadata import entry_points  # noqa: PLC0415
+
+    return {ep.name: ep for ep in entry_points(group=PLUGIN_ENTRY_POINTS)}
+
+
+def _enabled(app_config: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    """The `[plugins.*]` of `app.toml`: (built-in plugins, Python plugins)."""
     names = list(app_config.get("plugins", {}))
-    unknown = sorted(set(names) - set(_plugin_factories()))
+    native = set(_plugin_factories())
+    python = set(_python_plugins()) - native
+    unknown = sorted(set(names) - native - python)
     if unknown:
         raise ValueError(
-            f"{APP_CONFIG}: unknown plugins {unknown}, "
-            f"available: {sorted(_plugin_factories())} "
+            f"{APP_CONFIG}: unknown plugins {unknown}; built-in: {sorted(native)}; "
+            f"Python plugins installed: {sorted(python)} "
             "(single-instance needs a callback: initialize it in code)"
         )
-    return names
+    return [n for n in names if n in native], [n for n in names if n in python]
 
 
-def plugins(src_dir: Path, /) -> list[Plugin]:
-    """The built-in plugins enabled in `app.toml`, one `[plugins.<name>]` table each.
+def plugins(src_dir: Path, commands: Optional["Commands"] = None, /) -> list[Plugin]:
+    """The plugins enabled in `app.toml`, one `[plugins.<name>]` table each.
 
     ```toml
     [plugins.dialog]   # an empty table enables the plugin
     [plugins.fs]
     requireLiteralLeadingDot = false   # the plugin's own config
+    [plugins.store]    # a Python plugin
     ```
 
-    Their `<name>:default` permissions are granted to every window
-    (see [pytauri_wheel.lib.context_factory][]).
+    Built-in plugins are returned, for `builder.build(plugins=...)`; their
+    `<name>:default` permissions are granted to every window (see
+    [pytauri_wheel.lib.context_factory][]). Python plugins (packages declaring a
+    `pytauri_next.plugins` entry point, like `store` and `sql`) are created with the
+    table as keyword arguments and installed into `commands`: call this where
+    `commands` is created, so that hot reload and `pytauri-next gen-ts` see them.
     """
     app_config = load_app_config(src_dir)
     if app_config is None:
         return []
+    native, python = _enabled(app_config)
+    if python:
+        if commands is None:
+            raise ValueError(
+                f"{APP_CONFIG} enables the Python plugins {python}: "
+                "pass your commands, `plugins(APP_DIR, commands)`"
+            )
+        entry_points = _python_plugins()
+        for name in python:
+            factory = entry_points[name].load()
+            factory(**(app_config["plugins"][name] or {})).install(commands)
     factories = _plugin_factories()
-    return [factories[name]() for name in _enabled(app_config)]
+    return [factories[name]() for name in native]
 
 
 def _capability_ids(src_dir: Path) -> list[str]:
@@ -236,9 +270,12 @@ def _capability_ids(src_dir: Path) -> list[str]:
 def _tauri_config(src_dir: Path, app_config: Mapping[str, Any]) -> dict[str, Any]:
     """`app_config` as a Tauri config, with a capability for the enabled plugins."""
     config = dict(app_config)
-    enabled = _enabled(app_config)
-    # an empty table only enables the plugin: plugins without a config reject `{}`
-    config["plugins"] = {k: v for k, v in app_config.get("plugins", {}).items() if v}
+    enabled, _ = _enabled(app_config)
+    # an empty table only enables the plugin: plugins without a config reject `{}`;
+    # Python plugins are configured in Python
+    config["plugins"] = {
+        k: v for k, v in app_config.get("plugins", {}).items() if v and k in enabled
+    }
     permissions = [f"{n}:default" for n in enabled if n not in _NO_DEFAULT_PERMISSION]
     if permissions:
         app = config["app"] = dict(config.get("app", {}))

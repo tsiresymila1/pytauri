@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pytauri import Commands
 from pytauri.ipc import InvokeException
 from pytauri_utils.store import Store
 from pytauri_wheel import lib
@@ -81,3 +82,22 @@ def test_store(tmp_path: Path) -> None:
     for bad in ("../x.json", "/tmp/x.json", "x.txt"):
         with pytest.raises(InvokeException):
             store.path(None, bad)
+
+
+def test_python_plugins(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    src = _project(
+        tmp_path, f'[plugins.dialog]\n[plugins.store]\nbase_dir = "{data.as_posix()}"\n'
+    )
+    commands = Commands(experimental_gen_ts=True)
+    native = lib.plugins(src, commands)
+    assert len(native) == 1  # dialog; store installs commands instead
+    assert "store:get" in commands
+    assert "store:get" in (commands._experimental_gen_ts or {})  # pyright: ignore[reportPrivateUsage]
+    config = lib._tauri_config(src, lib.load_app_config(src) or {})  # pyright: ignore[reportPrivateUsage]
+    assert "store" not in config["plugins"]
+    assert config["app"]["security"]["capabilities"][-1]["permissions"] == [
+        "dialog:default"
+    ]
+    with pytest.raises(ValueError, match="pass your commands"):
+        lib.plugins(src)

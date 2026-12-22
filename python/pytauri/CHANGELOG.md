@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.9.6]
+
+### Added
+
+- Python plugins can be enabled from `app.toml` (with `pytauri-next-wheel >= 0.9.5`): `Store` and `Sql` are declared in the `pytauri_next.plugins` entry point group (`[plugins.store]`, `[plugins.sql]`). Other packages can declare their own plugins the same way.
+- `Store` and `Sql` accept `base_dir` as a string (from `app.toml`).
+
 ## [0.9.5]
 
 ### Added
