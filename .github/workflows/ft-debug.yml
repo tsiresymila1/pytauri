@@ -10,7 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lto: ["true", "false"]
+        include:
+          - { name: strip, strip: "true", build: "--wheel" }
+          - { name: sdist, strip: "false", build: "" }  # sdist, then the wheel from it
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -20,15 +22,15 @@ jobs:
       - name: Build the wheel from this checkout (symbols kept)
         env:
           # the release settings (setup.py), symbols kept
-          CARGO_PROFILE_RELEASE_LTO: ${{ matrix.lto }}
+          CARGO_PROFILE_RELEASE_LTO: "true"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
-          CARGO_PROFILE_RELEASE_STRIP: "false"
+          CARGO_PROFILE_RELEASE_STRIP: ${{ matrix.strip }}
           CARGO_PROFILE_RELEASE_DEBUG: "line-tables-only"
-        run: uv build --wheel --python 3.14t --out-dir dist python/pytauri-wheel
+        run: uv build ${{ matrix.build }} --python 3.14t --out-dir dist python/pytauri-wheel
       - name: Import under gdb
         run: |
           uv venv --python 3.14t /tmp/ft
-          uv pip install --python /tmp/ft ./dist/*.whl
+          uv pip install --python /tmp/ft ./dist/*.whl && ls dist
           gdb -batch -ex run -ex bt -ex "info sharedlibrary" \
             --args /tmp/ft/bin/python -c "import pytauri_wheel.ext_mod; print('import OK')" 2>&1 | tail -80
