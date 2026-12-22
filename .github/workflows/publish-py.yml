@@ -35,8 +35,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # TODO, FIXME: 3.13t, need wait for <https://github.com/actions/setup-python/pull/973>
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        # `pytauri-next-wheel` builds one `abi3` wheel per platform (CPython >= 3.10),
+        # so a single Python version is enough (was 5 versions x 6 OS = 28 builds).
+        # TODO: free-threaded (3.13t) wheels, which can't be abi3.
+        python-version: ["3.12"]
         # Use the oldest possible system to compile extension wheels
         # (note: the system dependencies of tauri v2 requires at least Ubuntu 22.04)
         os:
@@ -47,15 +49,6 @@ jobs:
           - windows-11-arm
           - macos-15-intel # Intel (macos-13 was retired)
           - macos-15 # arm64 (macos-14 was retired)
-        exclude:
-          # Only Python >= 3.11 supports arm64 on Windows,
-          # see:
-          #   - <https://github.com/actions/setup-python/issues/715#issuecomment-2307075309>
-          #   - <https://github.com/astral-sh/python-build-standalone/pull/387#issuecomment-2818671913>
-          - os: windows-11-arm
-            python-version: 3.9
-          - os: windows-11-arm
-            python-version: 3.10
     outputs:
       package: ${{ steps.dry-run.outputs.package }}
     steps:

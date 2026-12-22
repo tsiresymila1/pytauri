@@ -6,7 +6,7 @@ license = "Apache-2.0"
 authors = [
     { name = "Sean Wang", email = "126865849+WSH032@users.noreply.github.com" },
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 description = "Precompiled wheels for pytauri"
 
 # <https://iscinumpy.dev/post/bound-version-constraints/>

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Build one `abi3` wheel per platform (`cp310-abi3`, CPython >= 3.10) instead of one wheel per Python version: 6 builds per release instead of 28, and new Python versions work without a new release.
+- Wheels target macOS 11.0 (`macosx_11_0_*`) and use `manylinux_{glibc}_*` tags on Linux.
+
+### Removed
+
+- Python 3.9 wheels (end of life since October 2025). On Python 3.9, `pytauri-next-wheel` 0.9.0 still installs.
+
 ## [0.9.0]
 
 ### Changed

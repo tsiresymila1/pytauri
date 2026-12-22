@@ -2,6 +2,7 @@
 
 import platform
 import sys
+import sysconfig
 from os import getenv
 
 from packaging.tags import sys_tags
@@ -10,6 +11,10 @@ from setuptools_rust import RustExtension
 
 PYTAURI_STANDALONE = getenv("PYTAURI_STANDALONE") == "1"
 """Instead of building pytauri as a extension module file, it will be loaded in memory through Rust's `append_ext_mod`"""
+
+
+ABI3 = not sysconfig.get_config_var("Py_GIL_DISABLED")
+"""Build one `abi3` wheel per platform for CPython >= 3.10 (not possible for free-threaded builds)."""
 
 
 def _plat_name() -> str:
@@ -48,7 +53,9 @@ setup(
                 # This feature tells Tauri to use embedded frontend assets instead of using a frontend development server.
                 # Usually this feature is enabled by `tauri-cli`, here we enable it manually.
                 "tauri/custom-protocol",
+                *(["pyo3/abi3-py310"] if ABI3 else []),
             ],
+            py_limited_api="auto",
         )
     ]
     if not PYTAURI_STANDALONE
@@ -65,6 +72,7 @@ setup(
             # Although `pytauri-wheel` does not actually comply with the manylinux policy (it link to system webkit lib),
             # we will document these system libs in the README, so it's not a problem.
             "plat_name": _plat_name(),
+            **({"py_limited_api": "cp310"} if ABI3 else {}),
         },
     },
 )
