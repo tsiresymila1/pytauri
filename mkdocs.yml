@@ -238,6 +238,7 @@ nav:
       - Introduction: start/index.md
       - Installation: start/prerequisites.md
       - Quick Start: start/create-project.md
+      - "Tutorial: Release": start/tutorial.md
       - Project Structure: start/project-structure.md
       - Commands: develop/calling-python.md
       - Events & Channels: develop/calling-frontend.md
