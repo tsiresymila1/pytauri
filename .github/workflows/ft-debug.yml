@@ -7,6 +7,10 @@ on: workflow_dispatch
 jobs:
   debug:
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        lto: ["true", "false"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -15,8 +19,10 @@ jobs:
       - run: sudo apt-get install -y gdb
       - name: Build the wheel from this checkout (symbols kept)
         env:
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          # the release settings (setup.py), symbols kept
+          CARGO_PROFILE_RELEASE_LTO: ${{ matrix.lto }}
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
           CARGO_PROFILE_RELEASE_STRIP: "false"
           CARGO_PROFILE_RELEASE_DEBUG: "line-tables-only"
         run: uv build --wheel --python 3.14t --out-dir dist python/pytauri-wheel
