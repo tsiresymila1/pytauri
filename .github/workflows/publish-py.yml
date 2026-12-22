@@ -141,12 +141,15 @@ jobs:
         if: ${{ matrix.python }}
         run: |
           wheel=$(ls dist/*.whl)
-          uv run --no-project --python "${{ matrix.python }}" --with "$wheel" python -c "
-          import sys
-          import pytauri, pytauri_wheel.lib
-          assert not sys._is_gil_enabled(), 'importing pytauri re-enabled the GIL'
-          print(sys.version, 'GIL off:', pytauri.VERSION)
+          # one import at a time, with a traceback if one crashes
+          for module in pytauri_wheel.ext_mod pytauri pytauri_wheel.lib; do
+            uv run --no-project --python "${{ matrix.python }}" --with "$wheel" \
+              python -X faulthandler -c "
+          import sys, $module
+          assert not sys._is_gil_enabled(), 'importing $module re-enabled the GIL'
+          print(sys.version, '$module: GIL off')
           "
+          done
 
       - name: Keep one sdist
         # every build makes the same sdist: merging several copies of one file name
