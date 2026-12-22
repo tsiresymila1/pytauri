@@ -42,7 +42,7 @@ jobs:
           - ubuntu-22.04-arm
           - windows-2022
           - windows-11-arm
-          - macos-13 # Intel
+          - macos-15-intel # Intel (macos-13 was retired)
           - macos-14 # arm64
         exclude:
           # Only Python >= 3.11 supports arm64 on Windows,
@@ -118,6 +118,9 @@ jobs:
           merge-multiple: true
       - name: Publish distribution 📦 to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # fork: token-based publishing (set `PYPI_API_TOKEN` in repo secrets)
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   github-release:
     needs:
