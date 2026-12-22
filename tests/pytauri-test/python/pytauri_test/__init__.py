@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Literal, Optional, cast
 
@@ -68,7 +68,7 @@ task_group: TaskGroup
 # NOTE: dont change the func name `app_handle_fixture`,
 # it is used in the `test/ipc.rs`.
 @contextmanager
-def app_handle_fixture() -> Iterator[AppHandle]:
+def app_handle_fixture() -> Generator[AppHandle, None, None]:
     global task_group
     with (
         start_blocking_portal("asyncio") as portal,  # or `trio`
