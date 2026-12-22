@@ -70,6 +70,11 @@ async def double(body: Number) -> int:
 Return anything Pydantic can serialize: `str`, `int`, `list`, `dict`, a `BaseModel`...
 Return `bytes` to send binary data, received as an `ArrayBuffer` in JS.
 
+A call costs about half a millisecond, most of it in the web view's IPC: prefer one call
+doing more work to many small ones. For large data, `bytes` in and out is about twice as
+fast as JSON; to stream (progress, chunks), use a channel (see
+[the IPC benchmark](https://github.com/tsiresymila1/pytauri/tree/main/benchmarks/ipc)).
+
 ## Injected arguments
 
 Besides `body`, a command can ask for these parameters **by name**:

@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>IPC benchmark</title>
+<pre id="log">running…</pre>
+<script type="module">
+  // no bundler: the same calls `pyInvoke` and `Channel` from "pytauri-next" make
+  const T = window.__TAURI_INTERNALS__;
+  const call = (fn, body) =>
+    T.invoke("plugin:pytauri-next|pyfunc", body, { headers: { pyfunc: fn } });
+  const json = (v) => new TextEncoder().encode(JSON.stringify(v));
+  const log = (s) => {
+    document.getElementById("log").textContent += "\n" + s;
+    call("progress", new TextEncoder().encode(s));
+  };
+  log("start");
+  const rows = [];
+  const row = (name, value, unit) => { rows.push({ name, value, unit }); log(`${name}: ${value.toFixed(2)} ${unit}`); };
+  const time = async (n, f) => { const t = performance.now(); for (let i = 0; i < n; i++) await f(i); return performance.now() - t; };
+
+  await time(200, () => call("ping")); // warm up
+  log("warmed up");
+
+  // latency: one call at a time (WebKit rounds performance.now() to 1 ms: average many)
+  // baseline: a native command, no Python involved
+  row("native command, one at a time", ((await time(2000, () => T.invoke("plugin:app|version"))) / 2000) * 1000, "µs/call");
+  row("ping, one at a time", ((await time(2000, () => call("ping"))) / 2000) * 1000, "µs/call");
+
+  // throughput: many calls in flight
+  let t = performance.now();
+  await Promise.all(Array.from({ length: 5000 }, () => call("ping")));
+  row("ping concurrent", 5000 / ((performance.now() - t) / 1000), "calls/s");
+
+  // payloads: JSON (pydantic) vs raw bytes, round trip
+  for (const size of [1e3, 1e5, 1e6, 1e7]) {
+    const n = size >= 1e6 ? 10 : 200;
+    const text = "x".repeat(size);
+    const bytes = new Uint8Array(size);
+    const label = size >= 1e6 ? `${size / 1e6} MB` : `${size / 1e3} kB`;
+    const ms = await time(n, () => call("echo_json", json({ data: text })).then((r) => r.data.length));
+    if (size < 1e5) row(`echo JSON ${label}`, (ms / n) * 1000, "µs/call");
+    else row(`echo JSON ${label}`, (2 * size * n) / 1e6 / (ms / 1000), "MB/s");
+    const msb = await time(n, () => call("echo_bytes", bytes));
+    if (size < 1e5) row(`echo bytes ${label}`, (msb / n) * 1000, "µs/call");
+    else row(`echo bytes ${label}`, (2 * size * n) / 1e6 / (msb / 1000), "MB/s");
+  }
+
+  // channel: Python -> JS stream
+  log("channels");
+  for (const [count, size] of [[10000, 100], [100, 1e6]]) {
+    let got = 0;
+    const done = new Promise((resolve) => {
+      const id = T.transformCallback((m) => { if (++got === count) resolve(); });
+      t = performance.now();
+      call("stream", json({ channel: `__CHANNEL__:${id}`, count, size }));
+    });
+    await done;
+    const s = (performance.now() - t) / 1000;
+    if (size < 1e3) row(`channel ${count} × ${size} B`, count / s, "msg/s");
+    else row(`channel ${count} × ${size / 1e6} MB`, (count * size) / 1e6 / s, "MB/s");
+  }
+
+  await call("report", json(rows));
+</script>
