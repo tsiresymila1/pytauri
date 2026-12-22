@@ -14,8 +14,8 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 rust-version = "1.82"
-repository = "https://github.com/pytauri/pytauri/"
-homepage = "https://github.com/pytauri/pytauri/"
+repository = "https://github.com/tsiresymila1/pytauri/"
+homepage = "https://github.com/tsiresymila1/pytauri/"
 authors = ["Sean Wang <126865849+WSH032@users.noreply.github.com>"]
 
 
@@ -58,10 +58,10 @@ dunce = { version = "1", default-features = false }
 tokio = { version = "1", default-features = false }
 
 # ❗ when bumping, remember to update workspace dependencies
-tauri-plugin-pytauri = { path = "crates/tauri-plugin-pytauri", version = "0.9" }
-pytauri-core = { path = "crates/pytauri-core", version = "0.9" }
-pytauri = { path = "crates/pytauri", version = "0.9" }
-pyo3-utils = { path = "crates/pyo3-utils", version = "0.5" }
+tauri-plugin-pytauri = { package = "tauri-plugin-pytauri-next", path = "crates/tauri-plugin-pytauri", version = "0.9" }
+pytauri-core = { package = "pytauri-next-core", path = "crates/pytauri-core", version = "0.9" }
+pytauri = { package = "pytauri-next", path = "crates/pytauri", version = "0.9" }
+pyo3-utils = { package = "pytauri-next-pyo3-utils", path = "crates/pyo3-utils", version = "0.5" }
 
 [patch.crates-io]
 # 👇 for `pytauri-wheel` workspace dependencies.
@@ -71,10 +71,10 @@ pyo3-utils = { path = "crates/pyo3-utils", version = "0.5" }
 # This is because when building `wheel` from `sdist`, Cargo will follow these `path`,
 # but these workspace dependencies are not packaged in `sdist`.
 # By patching outside the `pytauri-wheel` crate, we ensure that `path` is only effective during development.
-pytauri = { path = "crates/pytauri" }
-pytauri-core = { path = "crates/pytauri-core" }
-tauri-plugin-pytauri = { path = "crates/tauri-plugin-pytauri" }
-pyo3-utils = { path = "crates/pyo3-utils" }
+pytauri-next = { path = "crates/pytauri" }
+pytauri-next-core = { path = "crates/pytauri-core" }
+tauri-plugin-pytauri-next = { path = "crates/tauri-plugin-pytauri" }
+pytauri-next-pyo3-utils = { path = "crates/pyo3-utils" }
 # 👆
 
 

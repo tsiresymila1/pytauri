@@ -62,7 +62,7 @@ importers:
       rollup:
         specifier: ^4.59.0
         version: 4.71.1
-      tauri-plugin-pytauri-api:
+      tauri-plugin-pytauri-next-api:
         specifier: workspace:*
         version: link:crates/tauri-plugin-pytauri/guest-js
       tslib:
@@ -92,7 +92,7 @@ importers:
       '@tauri-apps/plugin-opener':
         specifier: 'catalog:'
         version: 2.7.3
-      tauri-plugin-pytauri-api:
+      tauri-plugin-pytauri-next-api:
         specifier: workspace:*
         version: link:../../crates/tauri-plugin-pytauri/guest-js
     devDependencies:
@@ -120,7 +120,7 @@ importers:
       '@tauri-apps/plugin-opener':
         specifier: 'catalog:'
         version: 2.7.3
-      tauri-plugin-pytauri-api:
+      tauri-plugin-pytauri-next-api:
         specifier: workspace:*
         version: link:../../crates/tauri-plugin-pytauri/guest-js
     devDependencies:

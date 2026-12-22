@@ -1,5 +1,5 @@
 [package]
-name = "pytauri-core"
+name = "pytauri-next-core"
 version = "0.9.0"
 edition = { workspace = true }
 license = { workspace = true }
@@ -9,6 +9,10 @@ homepage = { workspace = true }
 authors = { workspace = true }
 description = "Core library for PyTauri"
 
+
+[lib]
+# keep the original crate name so `use pytauri_core::...` is unchanged
+name = "pytauri_core"
 
 [package.metadata.docs.rs]
 # See: https://docs.rs/about/metadata

@@ -42,7 +42,7 @@
         return window.__TAURI_INTERNALS__.invoke(cmd, args, options);
     }
 
-    const PY_INVOKE_TAURI_CMD = "plugin:pytauri|pyfunc";
+    const PY_INVOKE_TAURI_CMD = "plugin:pytauri-next|pyfunc";
     const PY_INVOKE_HEADER = "pyfunc";
     /**
      * Invokes a Python function through the Tauri IPC mechanism.

@@ -1,5 +1,5 @@
 [package]
-name = "pyo3-utils"
+name = "pytauri-next-pyo3-utils"
 version = "0.5.0"
 edition = { workspace = true }
 license = { workspace = true }
@@ -9,6 +9,10 @@ homepage = { workspace = true }
 authors = { workspace = true }
 description = "Utilities for PyO3"
 
+
+[lib]
+# keep the original crate name so `use pyo3_utils::...` is unchanged
+name = "pyo3_utils"
 
 [package.metadata.docs.rs]
 # See: https://docs.rs/about/metadata

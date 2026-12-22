@@ -63,8 +63,8 @@ workspaces = [
     "codelldb",
     "pyfuture",
     "pyo3-utils",
-    "pytauri",
-    "pytauri-wheel",
+    "pytauri-next",
+    "pytauri-next-wheel",
     # tests
     "pytauri-test",
 ]
@@ -81,8 +81,8 @@ tauri-app-wheel = { workspace = true }
 codelldb = { workspace = true }
 pyfuture = { workspace = true }
 pyo3-utils = { workspace = true }
-pytauri = { workspace = true }
-pytauri-wheel = { workspace = true }
+pytauri-next = { workspace = true }
+pytauri-next-wheel = { workspace = true }
 pytauri-test = { workspace = true }
 
 # https://docs.astral.sh/uv/concepts/workspaces/

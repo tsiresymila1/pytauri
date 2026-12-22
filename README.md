@@ -2,7 +2,9 @@
 <!-- Do not use any **relative link** and  **GitHub-specific syntax** ！-->
 <!-- Do not rename or move the file -->
 
-# PyTauri
+# PyTauri Next
+
+> **pytauri-next** is a community-maintained fork of [pytauri](https://github.com/pytauri/pytauri) by Sean Wang (WSH032), published under new package names (`pytauri-next`, `pytauri-next-wheel`, `pytauri-next-core`, `tauri-plugin-pytauri-next`, `tauri-plugin-pytauri-next-api`). Import names are unchanged (`import pytauri`, `use pytauri::...`); the Tauri plugin identifier is `pytauri-next` (use the `"pytauri-next:default"` permission). Source: <https://github.com/tsiresymila1/pytauri>.
 
 ![banner.png](https://raw.githubusercontent.com/pytauri/branding/6832e0defd4220b8a3f5c1f111bd164cee616bbe/assets/banner.png)
 
@@ -101,7 +103,7 @@ If you think this project is helpful, consider giving it a star [![GitHub Repo s
     - Frontend
 
         ```ts
-        import { pyInvoke } from "tauri-plugin-pytauri-api";
+        import { pyInvoke } from "tauri-plugin-pytauri-next-api";
         // or: `const { pyInvoke } = window.__TAURI__.pytauri;`
 
         export interface Person {
@@ -147,8 +149,8 @@ Rust and its Python bindings, PyTauri core and its plugins will keep the same `M
 [pytauri-wheel-pypi]: https://pypi.org/project/pytauri-wheel
 [tauri-plugin-pytauri-crates-v]: https://img.shields.io/crates/v/tauri-plugin-pytauri
 [tauri-plugin-pytauri-crates]: https://crates.io/crates/tauri-plugin-pytauri
-[tauri-plugin-pytauri-api-npm-v]:https://img.shields.io/npm/v/tauri-plugin-pytauri-api
-[tauri-plugin-pytauri-api-npm]: https://www.npmjs.com/package/tauri-plugin-pytauri-api
+[tauri-plugin-pytauri-api-npm-v]:https://img.shields.io/npm/v/tauri-plugin-pytauri-next-api
+[tauri-plugin-pytauri-api-npm]: https://www.npmjs.com/package/tauri-plugin-pytauri-next-api
 [pyo3-utils-pypi-v]: https://img.shields.io/pypi/v/pyo3-utils
 [pyo3-utils-pypi]: https://pypi.org/project/pyo3-utils
 [pyo3-utils-crates-v]: https://img.shields.io/crates/v/pyo3-utils

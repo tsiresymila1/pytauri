@@ -1,4 +1,4 @@
-import { pyInvoke } from "tauri-plugin-pytauri-api";
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 
 const buffer = new ArrayBuffer(16);
 const output = await pyInvoke<null>("command", buffer, {

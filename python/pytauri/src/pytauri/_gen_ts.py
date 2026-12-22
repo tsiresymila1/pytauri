@@ -47,7 +47,7 @@ _CLIENT_PREFIX = f"""\
  * and run pytauri-gen-ts to regenerate this file.
  */
 
-import {{ pyInvoke }} from "tauri-plugin-pytauri-api";
+import {{ pyInvoke }} from "tauri-plugin-pytauri-next-api";
 import type {{ InvokeOptions }} from "@tauri-apps/api/core";
 
 import type {{ {_COMMANDS_TITLE} }} from "./{_API_TYPES_FILE_NAME}";

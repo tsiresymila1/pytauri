@@ -4,7 +4,7 @@ description = "Capability for the main window"
 windows = ["main"]
 permissions = [
     "core:default",
-    "pytauri:default",
+    "pytauri-next:default",
     "notification:default",
     "dialog:default",
     "clipboard-manager:default",

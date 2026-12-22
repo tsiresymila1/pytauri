@@ -1,4 +1,4 @@
-import { pyInvoke } from "tauri-plugin-pytauri-api";
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 // or if tauri config `app.withGlobalTauri = true`:
 //
 // ```js

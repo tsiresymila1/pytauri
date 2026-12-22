@@ -81,7 +81,7 @@ pub fn get_pytauri_ipc_response<D: DeserializeOwned>(
     let resp = get_ipc_response(
         webview,
         InvokeRequest {
-            cmd: "plugin:pytauri|pyfunc".into(),
+            cmd: "plugin:pytauri-next|pyfunc".into(),
             callback: tauri::ipc::CallbackFn(0),
             error: tauri::ipc::CallbackFn(1),
             url: URL.parse().unwrap(),

@@ -1,4 +1,4 @@
-import { pyInvoke } from "tauri-plugin-pytauri-api";
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 import { Channel } from "@tauri-apps/api/core";
 // const { pyInvoke } = window.__TAURI__.pytauri;
 // const { Channel } = window.__TAURI__.core;

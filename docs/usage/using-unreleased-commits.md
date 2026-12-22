@@ -43,7 +43,7 @@ Thanks to <https://pkg.pr.new/>, you can install JS package from specific branch
 
 ```bash
 # or pnpm, yarn, bun, whatever
-npm i https://pkg.pr.new/tauri-plugin-pytauri-api@main
+npm i https://pkg.pr.new/tauri-plugin-pytauri-next-api@main
 ```
 
 !!! tip

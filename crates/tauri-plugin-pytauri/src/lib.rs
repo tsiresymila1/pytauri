@@ -16,7 +16,7 @@ use tauri::{Manager, Runtime};
 
 use crate::commands::invoke_handler;
 
-const PLUGIN_NAME: &str = "pytauri";
+const PLUGIN_NAME: &str = "pytauri-next";
 
 type PyInvokeHandlerType = Py<PyAny>;
 

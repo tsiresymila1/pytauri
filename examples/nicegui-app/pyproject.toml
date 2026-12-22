@@ -10,7 +10,7 @@ dependencies = [
     "nicegui >= 2.9.1, < 3",
     "fastapi >= 0.115.6",
     "uvicorn >= 0.34",
-    "pytauri == 0.1.*",
+    "pytauri-next == 0.1.*",
     "anyio == 4.*",
     "typing-extensions >= 4",
 ]
@@ -45,7 +45,7 @@ sdist-generator = "git"
 
 
 [tool.uv.sources]
-pytauri = { workspace = true }
+pytauri-next = { workspace = true }
 
 
 [tool.ruff]

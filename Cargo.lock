@@ -1145,7 +1145,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33d852cb9b869c2a9b3df2f71a3074817f01e1844f839a144f5fcef059a4eb5d"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2601,14 +2601,14 @@ name = "nicegui-app"
 version = "0.1.0"
 dependencies = [
  "pyo3",
- "pytauri",
+ "pytauri-next",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
- "tauri-plugin-pytauri",
+ "tauri-plugin-pytauri-next",
 ]
 
 [[package]]
@@ -3630,35 +3630,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "pyo3-utils"
-version = "0.5.0"
-dependencies = [
- "parking_lot",
- "pyo3",
- "pythonize",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pytauri"
+name = "pytauri-next"
 version = "0.9.0"
 dependencies = [
  "dunce",
  "libc",
  "pyo3",
- "pyo3-utils",
- "pytauri-core",
+ "pytauri-next-core",
+ "pytauri-next-pyo3-utils",
  "tauri",
- "tauri-plugin-pytauri",
+ "tauri-plugin-pytauri-next",
 ]
 
 [[package]]
-name = "pytauri-core"
+name = "pytauri-next-core"
 version = "0.9.0"
 dependencies = [
  "pyo3",
- "pyo3-utils",
+ "pytauri-next-pyo3-utils",
  "tauri",
  "tauri-plugin-autostart",
  "tauri-plugin-clipboard-manager",
@@ -3682,17 +3671,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "pytauri-next-pyo3-utils"
+version = "0.5.0"
+dependencies = [
+ "parking_lot",
+ "pyo3",
+ "pythonize",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pytauri-test"
 version = "0.1.0"
 dependencies = [
  "pyo3",
- "pytauri",
- "pytauri-core",
+ "pytauri-next",
+ "pytauri-next-core",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
- "tauri-plugin-pytauri",
+ "tauri-plugin-pytauri-next",
 ]
 
 [[package]]
@@ -3701,9 +3701,9 @@ version = "0.9.0"
 dependencies = [
  "json-patch",
  "pyo3",
- "pyo3-utils",
- "pytauri",
- "pytauri-core",
+ "pytauri-next",
+ "pytauri-next-core",
+ "pytauri-next-pyo3-utils",
  "serde",
  "serde_json",
  "tauri",
@@ -3721,7 +3721,7 @@ dependencies = [
  "tauri-plugin-persisted-scope",
  "tauri-plugin-positioner",
  "tauri-plugin-process",
- "tauri-plugin-pytauri",
+ "tauri-plugin-pytauri-next",
  "tauri-plugin-shell",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
@@ -3820,7 +3820,7 @@ dependencies = [
  "once_cell",
  "socket2 0.5.8",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4150,7 +4150,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4163,7 +4163,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.9.3",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4917,7 +4917,7 @@ name = "tauri-app"
 version = "0.1.0"
 dependencies = [
  "pyo3",
- "pytauri",
+ "pytauri-next",
  "serde",
  "serde_json",
  "tauri",
@@ -4935,7 +4935,7 @@ dependencies = [
  "tauri-plugin-persisted-scope",
  "tauri-plugin-positioner",
  "tauri-plugin-process",
- "tauri-plugin-pytauri",
+ "tauri-plugin-pytauri-next",
  "tauri-plugin-shell",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
@@ -5255,12 +5255,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "tauri-plugin-pytauri"
+name = "tauri-plugin-pytauri-next"
 version = "0.9.0"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
- "pytauri-core",
+ "pytauri-next-core",
  "tauri",
  "tauri-plugin",
  "tokio",
@@ -5510,7 +5510,7 @@ dependencies = [
  "getrandom 0.3.2",
  "once_cell",
  "rustix 1.0.3",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -6432,7 +6432,7 @@ version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf221c93e13a30d793f7645a0e7762c55d169dbb0a49671918a2319d289b10bb"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

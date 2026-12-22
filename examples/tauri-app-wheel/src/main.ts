@@ -1,5 +1,5 @@
 import { message } from '@tauri-apps/plugin-dialog';
-import { pyInvoke } from "tauri-plugin-pytauri-api";
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 import { Channel } from "@tauri-apps/api/core";
 // or if tauri config `app.withGlobalTauri = true`:
 //

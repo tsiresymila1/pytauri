@@ -6,7 +6,7 @@
   "permissions": [
     "core:default",
     "opener:default",
-    "pytauri:default",
+    "pytauri-next:default",
     "notification:default"
   ]
 }

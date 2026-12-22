@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
 
-const PY_INVOKE_TAURI_CMD = "plugin:pytauri|pyfunc";
+const PY_INVOKE_TAURI_CMD = "plugin:pytauri-next|pyfunc";
 const PY_INVOKE_HEADER = "pyfunc";
 
 // Compared to tauri:

@@ -18,7 +18,7 @@ Default permissions for the plugin
 <tr>
 <td>
 
-`pytauri:allow-pyfunc`
+`pytauri-next:allow-pyfunc`
 
 </td>
 <td>
@@ -31,7 +31,7 @@ Enables the pyfunc command without any pre-configured scope.
 <tr>
 <td>
 
-`pytauri:deny-pyfunc`
+`pytauri-next:deny-pyfunc`
 
 </td>
 <td>

@@ -2,7 +2,7 @@
 name = "pytauri-test"
 version = "0.1.0"
 requires-python = ">=3.9"
-dependencies = ["pytauri == 0.1.*", "pydantic == 2.*", "anyio == 4.*"]
+dependencies = ["pytauri-next == 0.1.*", "pydantic == 2.*", "anyio == 4.*"]
 
 
 [build-system]
@@ -14,4 +14,4 @@ find = { where = ["python"] }
 
 
 [tool.uv.sources]
-pytauri = { workspace = true }
+pytauri-next = { workspace = true }

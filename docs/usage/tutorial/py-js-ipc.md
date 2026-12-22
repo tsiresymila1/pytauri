@@ -34,7 +34,7 @@ Refer to <https://tauri.app/security/capabilities/> to add the permission:
     // ...
     "permissions": [
         // ...
-        "pytauri:default"
+        "pytauri-next:default"
     ]
 }
 ```
@@ -78,9 +78,9 @@ see [concepts/ipc](../concepts/ipc.md) for more information.
 
 ## IPC in JavaScript
 
-pytauri provides an API similar to the [`invoke`](https://tauri.app/reference/javascript/api/namespacecore/#invoke) function in `@tauri-apps/api/core` through `tauri-plugin-pytauri-api`.
+pytauri provides an API similar to the [`invoke`](https://tauri.app/reference/javascript/api/namespacecore/#invoke) function in `@tauri-apps/api/core` through `tauri-plugin-pytauri-next-api`.
 
-First, install it: `#!bash pnpm add tauri-plugin-pytauri-api`.
+First, install it: `#!bash pnpm add tauri-plugin-pytauri-next-api`.
 
 Now, you can invoke the command from your JavaScript code:
 
