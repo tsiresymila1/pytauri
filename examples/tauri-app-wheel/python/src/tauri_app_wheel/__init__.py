@@ -4,7 +4,7 @@ from os import environ
 # between different example extension modules.
 # You don't need and shouldn't set this in your own app.
 # Must be set before importing any pytauri module.
-environ["_PYTAURI_DIST"] = "pytauri-wheel"
+environ["_PYTAURI_DIST"] = "pytauri-next-wheel"
 
 ################################################################################
 
@@ -48,8 +48,6 @@ from pytauri_plugins import (
 from pytauri_wheel.lib import builder_factory, context_factory
 
 SRC_TAURI_DIR = Path(__file__).parent.absolute()
-
-TAURI_APP_WHEEL_DEV = environ.get("TAURI_APP_WHEEL_DEV") == "1"
 
 commands = Commands()
 
@@ -135,18 +133,9 @@ def main() -> int:
         start_blocking_portal("asyncio") as portal,  # or `trio`
         portal.wrap_async_context_manager(portal.call(create_task_group)) as task_group,
     ):
-        if TAURI_APP_WHEEL_DEV:
-            # In development mode, we use the Vite development server to serve frontend assets
-            tauri_config = {
-                "build": {
-                    "frontendDist": "http://localhost:1420",
-                },
-            }
-        else:
-            tauri_config = None
-
+        # `pytauri-next dev` points `frontendDist` to `build.devUrl` of `Tauri.toml`
         app = builder_factory().build(
-            context=context_factory(SRC_TAURI_DIR, tauri_config=tauri_config),
+            context=context_factory(SRC_TAURI_DIR),
             invoke_handler=commands.generate_handler(portal),
             plugins=(
                 # The Single Instance plugin must be the first one to be registered to work well.

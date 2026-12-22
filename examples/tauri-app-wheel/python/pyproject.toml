@@ -18,6 +18,10 @@ tauri-app-wheel-console = "tauri_app_wheel:main"
 tauri-app-wheel = "tauri_app_wheel:main"
 
 
+[tool.pytauri-next]
+app = "tauri_app_wheel:main"
+
+
 [build-system]
 requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"

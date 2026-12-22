@@ -5,6 +5,9 @@ identifier = "com.tauri-app-wheel.app"
 
 [build]
 frontendDist = "./frontend"
+devUrl = "http://localhost:1420"
+beforeDevCommand = "pnpm dev"
+beforeBuildCommand = "pnpm build"
 
 [app]
 withGlobalTauri = true

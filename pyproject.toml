@@ -65,6 +65,7 @@ workspaces = [
     "pyo3-utils",
     "pytauri-next",
     "pytauri-next-wheel",
+    "pytauri-next-cli",
     # tests
     "pytauri-test",
 ]
@@ -83,6 +84,7 @@ pyfuture = { workspace = true }
 pyo3-utils = { workspace = true }
 pytauri-next = { workspace = true }
 pytauri-next-wheel = { workspace = true }
+pytauri-next-cli = { workspace = true }
 pytauri-test = { workspace = true }
 
 # https://docs.astral.sh/uv/concepts/workspaces/
@@ -187,6 +189,7 @@ ignore = [
 "docs_src/**/*.py" = ["D"]
 "examples/**/*.py" = ["D"]
 "tests/**/*.py" = ["D"]
+"python/*/tests/**/*.py" = ["D"]
 
 # https://docs.astral.sh/ruff/settings/#pydocstyle
 [tool.ruff.lint.pydocstyle]

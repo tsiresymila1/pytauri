@@ -4,7 +4,7 @@ from os import environ
 # between different example extension modules.
 # You don't need and shouldn't set this in your own app.
 # Must be set before importing any pytauri module.
-environ["_PYTAURI_DIST"] = "pytauri-wheel"
+environ["_PYTAURI_DIST"] = "pytauri-next-wheel"
 
 # --8<-- [start:code]
 

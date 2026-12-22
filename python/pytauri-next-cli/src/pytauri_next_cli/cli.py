@@ -1,0 +1,385 @@
+"""`pytauri-next` command line.
+
+- `pytauri-next dev`: run the app against the frontend dev server, with
+  hot reload of Python commands (cold restart on config changes).
+- `pytauri-next build`: build the frontend, then the Python sdist/wheel.
+
+The Tauri config (`Tauri.toml` / `tauri.conf.json`) is the single source of
+truth for the frontend (`build.devUrl`, `build.beforeDevCommand`,
+`build.beforeBuildCommand`), exactly like `tauri dev` / `tauri build`.
+Python-specific settings live in `pyproject.toml`:
+
+```toml
+[tool.pytauri-next]
+app = "my_app:main"        # required: entry point, `module:function`
+tauri-dir = "src/my_app"   # optional: directory of the Tauri config
+frontend-dir = ".."        # optional: where frontend commands run
+```
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from watchfiles import watch
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib  # pyright: ignore[reportMissingImports]
+
+
+def _toml(text: str) -> dict[str, Any]:
+    return cast("dict[str, Any]", tomllib.loads(text))  # pyright: ignore[reportUnknownMemberType]
+
+
+__all__ = ["Project", "is_config_file", "load_project", "main"]
+
+TAURI_CONFIG_NAMES = ("Tauri.toml", "tauri.conf.json")
+_IGNORED_DIRS = frozenset(
+    {".git", ".venv", "venv", "node_modules", "target", "__pycache__", "dist"}
+)
+
+
+class CliError(Exception):
+    """An error reported to the user without a traceback."""
+
+
+@dataclass(frozen=True)
+class Command:
+    """A `beforeDevCommand` / `beforeBuildCommand` from the Tauri config."""
+
+    script: str
+    cwd: Path
+    wait: bool
+
+
+@dataclass(frozen=True)
+class Project:
+    """Resolved settings of a pytauri-next project."""
+
+    root: Path
+    """Directory of `pyproject.toml`."""
+    app: str
+    """Entry point, `module:function`."""
+    tauri_dir: Path
+    frontend_dir: Path
+    dev_url: str | None
+    before_dev: Command | None
+    before_build: Command | None
+
+
+def _find_pyproject(start: Path) -> Path:
+    for d in (start, *start.parents):
+        p = d / "pyproject.toml"
+        if p.is_file():
+            data = _toml(p.read_text("utf-8"))
+            if "pytauri-next" in data.get("tool", {}):
+                return p
+    raise CliError(
+        "no pyproject.toml with a [tool.pytauri-next] section found "
+        f"in {start} or its parents"
+    )
+
+
+def _find_tauri_dir(root: Path) -> Path:
+    """The shallowest directory under `root` holding a Tauri config."""
+    found: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in _IGNORED_DIRS]
+        if any(n in filenames for n in TAURI_CONFIG_NAMES):
+            found.append(Path(dirpath))
+    if not found:
+        raise CliError(
+            f"no {' / '.join(TAURI_CONFIG_NAMES)} found under {root}, "
+            "set `tauri-dir` in [tool.pytauri-next]"
+        )
+    return min(found, key=lambda p: len(p.parts))
+
+
+def _read_tauri_config(tauri_dir: Path) -> dict[str, Any]:
+    toml_path = tauri_dir / "Tauri.toml"
+    if toml_path.is_file():
+        return _toml(toml_path.read_text("utf-8"))
+    json_path = tauri_dir / "tauri.conf.json"
+    if json_path.is_file():
+        config: dict[str, Any] = json.loads(json_path.read_text("utf-8"))
+        return config
+    raise CliError(f"no {' / '.join(TAURI_CONFIG_NAMES)} in {tauri_dir}")
+
+
+def _parse_command(raw: object, frontend_dir: Path) -> Command | None:
+    """Parse a Tauri `BeforeDevCommand`: a string or `{script, cwd, wait}`."""
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, str):
+        return Command(raw, frontend_dir, wait=False)
+    if isinstance(raw, dict):
+        script = raw.get("script")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        if not isinstance(script, str):
+            raise CliError("`script` of a before*Command must be a string")
+        cwd = raw.get("cwd")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        return Command(
+            script,
+            frontend_dir / cwd if isinstance(cwd, str) else frontend_dir,
+            wait=bool(raw.get("wait", False)),  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        )
+    raise CliError(f"invalid before*Command: {raw!r}")
+
+
+def load_project(start: Path) -> Project:
+    """Resolve the project from `start` (usually the current directory)."""
+    pyproject = _find_pyproject(start.resolve())
+    root = pyproject.parent
+    tool: dict[str, Any] = _toml(pyproject.read_text("utf-8"))["tool"]["pytauri-next"]
+
+    app = tool.get("app")
+    if not isinstance(app, str) or ":" not in app:
+        raise CliError('[tool.pytauri-next] `app` must be "module:function"')
+
+    tauri_dir = (
+        (root / tool["tauri-dir"]).resolve()
+        if "tauri-dir" in tool
+        else _find_tauri_dir(root)
+    )
+    if "frontend-dir" in tool:
+        frontend_dir = (root / tool["frontend-dir"]).resolve()
+    else:
+        # like tauri-cli: the nearest ancestor with a `package.json`
+        frontend_dir = next(
+            (
+                d
+                for d in (tauri_dir, *tauri_dir.parents)
+                if (d / "package.json").is_file()
+            ),
+            root,
+        )
+
+    build: dict[str, Any] = _read_tauri_config(tauri_dir).get("build", {})
+    dev_url = build.get("devUrl")
+    return Project(
+        root=root,
+        app=app,
+        tauri_dir=tauri_dir,
+        frontend_dir=frontend_dir,
+        dev_url=dev_url if isinstance(dev_url, str) else None,
+        before_dev=_parse_command(build.get("beforeDevCommand"), frontend_dir),
+        before_build=_parse_command(build.get("beforeBuildCommand"), frontend_dir),
+    )
+
+
+# ---------------------------------------------------------------------------
+# processes
+
+
+def _spawn(
+    args: str | list[str],
+    cwd: Path,
+    env: dict[str, str] | None = None,
+    **kw: Any,
+) -> subprocess.Popen[Any]:
+    # own process group, so that `pnpm dev` and its children can be stopped together
+    if sys.platform == "win32":
+        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True
+    return subprocess.Popen(args, cwd=cwd, env=env, shell=isinstance(args, str), **kw)
+
+
+def _stop(proc: subprocess.Popen[Any] | None, timeout: float = 5) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            capture_output=True,
+            check=False,
+        )
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+    try:
+        proc.wait(timeout)
+    except subprocess.TimeoutExpired:
+        if sys.platform != "win32":
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+
+
+def _wait_for_url(url: str, proc: subprocess.Popen[Any] | None, timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            with urlopen(url, timeout=1):
+                return
+        except URLError as e:
+            # an HTTP error status still means the server is up
+            if getattr(e, "code", None) is not None:
+                return
+        except OSError:
+            pass
+        if proc is not None and proc.poll() is not None:
+            raise CliError(f"beforeDevCommand exited with code {proc.returncode}")
+        if time.monotonic() > deadline:
+            raise CliError(f"timed out waiting for {url}")
+        time.sleep(0.3)
+
+
+def _log(msg: str) -> None:
+    print(f"\033[36m[pytauri-next]\033[0m {msg}", file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------------------
+# dev
+
+
+def is_config_file(path: Path, tauri_dir: Path) -> bool:
+    """Whether a change to `path` needs a cold restart (Tauri config, capabilities)."""
+    name = path.name
+    if name.startswith(("Tauri.", "tauri.")) and name.endswith(
+        (".toml", ".json", ".json5")
+    ):
+        return True
+    try:
+        return path.relative_to(tauri_dir).parts[0] == "capabilities"
+    except (ValueError, IndexError):
+        return False
+
+
+def _runner_cmd() -> list[str]:
+    return [sys.executable, "-m", "pytauri_next_cli._runner"]
+
+
+def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
+    """Run the app with the frontend dev server; hot reload `.py`, restart on config."""
+    frontend = None
+    runner: subprocess.Popen[str] | None = None
+
+    def on_sigterm(_signum: int, _frame: object) -> None:
+        raise KeyboardInterrupt  # run the cleanup below (closing the terminal, `kill`)
+
+    signal.signal(signal.SIGTERM, on_sigterm)
+    try:
+        if project.before_dev is not None:
+            _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
+            frontend = _spawn(project.before_dev.script, project.before_dev.cwd)
+            if project.before_dev.wait:
+                if frontend.wait() != 0:
+                    raise CliError("beforeDevCommand failed")
+                frontend = None
+        if project.dev_url is not None:
+            _log(f"waiting for {project.dev_url}")
+            _wait_for_url(project.dev_url, frontend, timeout=120)
+
+        env = {
+            **os.environ,
+            "PYTAURI_NEXT_APP": project.app,
+            "PYTAURI_NEXT_DEV_URL": project.dev_url or "",
+            "PYTHONUNBUFFERED": "1",
+        }
+
+        def start() -> subprocess.Popen[str]:
+            _log(f"starting {project.app}")
+            return _spawn(
+                _runner_cmd(), project.root, env, stdin=subprocess.PIPE, text=True
+            )
+
+        runner = start()
+        mode = "cold restart" if cold else "hot reload"
+        _log(f"watching {project.root} ({mode} on .py, cold restart on Tauri config)")
+
+        def interesting(_change: object, path: str) -> bool:
+            p = Path(path)
+            if _IGNORED_DIRS.intersection(p.parts):
+                return False
+            return p.suffix == ".py" or is_config_file(p, project.tauri_dir)
+
+        watch_dirs = {project.root, project.tauri_dir}
+        for changes in watch(
+            *watch_dirs,
+            watch_filter=interesting,
+            yield_on_timeout=True,
+            rust_timeout=500,
+        ):
+            code = runner.poll()
+            if code is not None:
+                _log(f"app exited with code {code}")
+                return code
+            if not changes:
+                continue
+            paths = sorted({Path(p) for _, p in changes})
+            if cold or any(is_config_file(p, project.tauri_dir) for p in paths):
+                _log("restarting: " + ", ".join(p.name for p in paths))
+                _stop(runner)
+                runner = start()
+            else:
+                assert runner.stdin is not None
+                try:
+                    runner.stdin.write(json.dumps([str(p) for p in paths]) + "\n")
+                    runner.stdin.flush()
+                except BrokenPipeError:
+                    pass
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        _stop(runner)
+        _stop(frontend)
+
+
+# ---------------------------------------------------------------------------
+# build
+
+
+def build(project: Project) -> int:
+    if project.before_build is not None:
+        _log(f"running `{project.before_build.script}` in {project.before_build.cwd}")
+        code = subprocess.run(
+            project.before_build.script,
+            cwd=project.before_build.cwd,
+            shell=True,
+            check=False,
+        ).returncode
+        if code != 0:
+            return code
+    uv = shutil.which("uv")
+    args = [uv, "build"] if uv else [sys.executable, "-m", "build"]
+    _log(f"building {project.root}")
+    return subprocess.run([*args, str(project.root)], check=False).returncode
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point of the `pytauri-next` command."""
+    parser = argparse.ArgumentParser(prog="pytauri-next")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_dev = sub.add_parser(
+        "dev", help="run the app with the frontend dev server and hot reload"
+    )
+    p_dev.add_argument(
+        "--cold", action="store_true", help="restart the app on every .py change"
+    )
+    sub.add_parser("build", help="build the frontend, then the sdist and wheel")
+    args = parser.parse_args(argv)
+
+    try:
+        project = load_project(Path.cwd())
+        if args.command == "dev":
+            return dev(project, cold=args.cold)
+        return build(project)
+    except CliError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1

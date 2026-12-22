@@ -30,20 +30,13 @@ uv pip install --reinstall -e ./python
 ## Run in Development Mode
 
 ```bash
-pnpm dev  # launch Vite dev server
+cd python  # the directory of `pyproject.toml` (or any subdirectory)
+pytauri-next dev
 ```
 
-then in another terminal:
-
-```bash
-# Set environment variable to tell `tauri_app_wheel` to
-# use vite dev server as the frontend dist,
-# see `python/src/tauri_app_wheel/__init__.py` for details
-export TAURI_APP_WHEEL_DEV=1
-# or in powershell: $env:TAURI_APP_WHEEL_DEV=1
-
-python -m tauri_app_wheel
-```
+It runs `pnpm dev` (`beforeDevCommand` in `Tauri.toml`), waits for the Vite dev server
+(`devUrl`), then starts the app against it. Frontend changes are applied by Vite HMR;
+Python changes are hot reloaded into the running app (`--cold` to restart instead).
 
 ## Run in Production Mode
 
