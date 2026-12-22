@@ -357,9 +357,13 @@ def build(project: Project) -> int:
         if code != 0:
             return code
     uv = shutil.which("uv")
-    args = [uv, "build"] if uv else [sys.executable, "-m", "build"]
-    _log(f"building {project.root}")
-    return subprocess.run([*args, str(project.root)], check=False).returncode
+    out_dir = project.root / "dist"
+    # `uv build` defaults to the uv workspace root `dist/`, keep it in the project
+    args = [uv, "build", "-o"] if uv else [sys.executable, "-m", "build", "--outdir"]
+    _log(f"building {project.root} -> {out_dir}")
+    return subprocess.run(
+        [*args, str(out_dir), str(project.root)], check=False
+    ).returncode
 
 
 def main(argv: list[str] | None = None) -> int:
