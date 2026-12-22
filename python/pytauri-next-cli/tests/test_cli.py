@@ -126,7 +126,8 @@ def test_sitecustomize_autorun(tmp_path: Path) -> None:
     # no arguments (how the bundle executable is started): runs the app
     bare = subprocess.run(
         [sys.executable],
-        check=False, stdin=subprocess.DEVNULL,
+        check=False,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         env=env,
@@ -137,7 +138,8 @@ def test_sitecustomize_autorun(tmp_path: Path) -> None:
     # `python -c ...` (e.g. multiprocessing workers): does not
     c = subprocess.run(
         [sys.executable, "-c", "print('normal')"],
-        check=False, capture_output=True,
+        check=False,
+        capture_output=True,
         text=True,
         env=env,
     )

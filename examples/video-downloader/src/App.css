@@ -1,0 +1,93 @@
+.app {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.app h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row input {
+  flex: 1;
+}
+
+.app input,
+.app select,
+.app button {
+  font: inherit;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.app button {
+  cursor: pointer;
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+
+.app button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.card {
+  display: flex;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.card img {
+  width: 200px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.card p {
+  margin: 0 0 12px;
+}
+
+progress {
+  width: 100%;
+  height: 12px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.error {
+  margin: 0;
+  color: #d33;
+}
+
+.file {
+  flex: 1;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

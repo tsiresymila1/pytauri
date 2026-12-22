@@ -115,6 +115,8 @@ exclude = [
     "./.venv",
     "examples/**/pyembed/",
     "examples/**/frontend/",
+    # standalone project with its own environment (yt-dlp), checked on its own
+    "examples/video-downloader",
 ]
 executionEnvironments = [
     # TODO: We use the py310 `match` statement, but `requires-python >= 3.9`,
