@@ -19,7 +19,8 @@ dependencies = [
 [project.urls]
 # see: <https://packaging.python.org/en/latest/specifications/well-known-project-urls/#well-known-labels>
 documentation = "https://pytauri.github.io/pytauri/"
-source = "https://github.com/pytauri/pytauri"
+source = "https://github.com/tsiresymila1/pytauri"
+upstream = "https://github.com/pytauri/pytauri"
 
 
 [project.entry-points.pytauri]

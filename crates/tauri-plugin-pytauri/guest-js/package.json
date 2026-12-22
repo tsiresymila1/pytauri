@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "description": "js api for crate tauri-plugin-pytauri-next",
   "license": "Apache-2.0",
-  "repository": "github:pytauri/pytauri",
+  "repository": "github:tsiresymila1/pytauri",
   "contributors": [
     "Sean Wang <126865849+WSH032@users.noreply.github.com>"
   ],
