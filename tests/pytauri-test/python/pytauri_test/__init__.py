@@ -62,6 +62,14 @@ async def command(
     return "pong"
 
 
+# NOTE: dont change the command name `sync_command`,
+# it is used in the `test/ipc.rs`.
+@commands.command()
+def sync_command(body: Body) -> Literal["pong"]:
+    assert body.ping == "ping"
+    return "pong"
+
+
 task_group: TaskGroup
 
 
