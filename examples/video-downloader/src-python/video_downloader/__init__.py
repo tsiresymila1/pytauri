@@ -14,16 +14,17 @@ from typing import Any, Literal, Optional, cast
 
 import yt_dlp
 from anyio import run_process, to_thread
-from anyio.from_thread import start_blocking_portal
 from pydantic import BaseModel
-from pytauri import AppHandle, Commands, Manager
-from pytauri.ipc import InvokeException, JavaScriptChannelId
-from pytauri.webview import WebviewWindow
-from pytauri_wheel.lib import builder_factory, context_factory
+from pytauri_wheel import (
+    AppHandle,
+    Commands,
+    InvokeException,
+    JavaScriptChannelId,
+    Manager,
+    WebviewWindow,
+    run,
+)
 from yt_dlp.utils import DownloadError
-
-# the directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`
-APP_DIR = Path(__file__).parent.absolute()
 
 # Apps started from Finder/Explorer get a minimal PATH: also look where package
 # managers install deno/node (YouTube's JS challenges) and ffmpeg (HD merging).
@@ -37,7 +38,7 @@ os.environ["PATH"] = os.pathsep.join(
     [os.environ.get("PATH", ""), *(p for p in _EXTRA_PATHS if Path(p).is_dir())]
 )
 
-commands = Commands()
+commands = Commands()  # next to app.toml
 
 
 Browser = Literal["chrome", "firefox", "safari", "edge", "brave", "chromium"]
@@ -226,9 +227,4 @@ async def reveal(body: FilePath, app_handle: AppHandle) -> None:
 
 def main() -> int:
     """Run the app."""
-    with start_blocking_portal("asyncio") as portal:
-        app = builder_factory().build(
-            context=context_factory(APP_DIR),
-            invoke_handler=commands.generate_handler(portal),
-        )
-        return app.run_return()
+    return run(commands)

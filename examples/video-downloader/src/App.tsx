@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Channel } from "@tauri-apps/api/core";
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import { Channel, pyInvoke } from "pytauri-next";
 import "./App.css";
 
 type Tools = { ffmpeg: boolean; js: boolean };
