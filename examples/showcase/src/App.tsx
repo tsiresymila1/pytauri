@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { save } from "@tauri-apps/plugin-dialog";
+import { listen } from "pytauri-next";
+import { save } from "pytauri-next/dialog";
 import {
   isPermissionGranted,
   requestPermission,
   sendNotification,
-} from "@tauri-apps/plugin-notification";
+} from "pytauri-next/notification";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
 import type { Note } from "./client/_apiTypes";

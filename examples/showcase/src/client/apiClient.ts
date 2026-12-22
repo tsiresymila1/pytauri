@@ -5,8 +5,7 @@
  * and run pytauri-gen-ts to regenerate this file.
  */
 
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
-import type { InvokeOptions } from "@tauri-apps/api/core";
+import { pyInvoke, type InvokeOptions } from "pytauri-next";
 
 import type { Commands } from "./_apiTypes.d.ts";
 
