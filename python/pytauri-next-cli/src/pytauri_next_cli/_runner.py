@@ -66,6 +66,12 @@ def hot_reload(
             if new is not old and isinstance(new, type(old)):
                 old.data.clear()
                 old.data.update(cast("UserDict[Any, Any]", new).data)
+                # `Commands(experimental_gen_ts=True)`: the recorded types, for gen-ts
+                recorded: object = getattr(
+                    cast("object", new), "_experimental_gen_ts", None
+                )
+                if recorded is not None:
+                    old.__dict__["_experimental_gen_ts"] = recorded
                 setattr(mod, name, old)
         reloaded.append(mod.__name__)
     return reloaded
@@ -103,6 +109,21 @@ def _patch_context_factory(dev_url: str | None, extra: dict[str, Any]) -> None:
     lib.context_factory = context_factory  # pyright: ignore[reportAttributeAccessIssue]
 
 
+def _regen_ts_client() -> None:
+    """After a hot reload: the TypeScript client of the new commands (`ts-client`)."""
+    out_dir = os.environ.get("PYTAURI_NEXT_TS_CLIENT")
+    if not out_dir:
+        return
+    from pytauri_next_cli._gents import generate  # noqa: PLC0415
+
+    package = os.environ["PYTAURI_NEXT_APP"].partition(":")[0].split(".")[0]
+    try:
+        generate(package, out_dir, os.environ["PYTAURI_NEXT_JSON2TS"])
+    except Exception:
+        traceback.print_exc()
+        _log("could not update the TypeScript client")
+
+
 def _watch_stdin() -> None:
     from pytauri.ipc import Commands  # noqa: PLC0415
 
@@ -116,6 +137,7 @@ def _watch_stdin() -> None:
             continue
         if names:
             _log("hot reloaded " + ", ".join(names))
+            _regen_ts_client()
         else:
             _log("changed files are not imported by the app, nothing to reload")
 

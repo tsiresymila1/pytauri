@@ -2,7 +2,8 @@
   import { onMount } from "svelte";
   import { Channel } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+  // the typed client generated from the Python commands (`pytauri-next gen-ts`)
+import * as api from "./client/apiClient";
 
   let person = $state("");
   let greeting = $state("");
@@ -18,12 +19,12 @@
   // frontend -> Python: the `greet` command
   async function greet(e{{ts:: SubmitEvent}}) {
     e.preventDefault();
-    greeting = await pyInvoke{{ts:<string>}}("greet", { name: person });
+    greeting = await api.greet({ name: person });
   }
 
   // Python -> frontend: values streamed by the `count` command
   async function count() {
-    await pyInvoke("count", new Channel{{ts:<number>}}((n) => (progress = n)));
+    await api.count(new Channel{{ts:<number>}}((n) => (progress = n)));
   }
 </script>
 

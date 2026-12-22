@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { Channel } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+// the typed client generated from the Python commands (`pytauri-next gen-ts`)
+import * as api from "./client/apiClient";
 import "./app.css";
 
 export function App() {
@@ -19,12 +20,12 @@ export function App() {
   // frontend -> Python: the `greet` command
   async function greet(e{{ts:: SubmitEvent}}) {
     e.preventDefault();
-    setGreeting(await pyInvoke{{ts:<string>}}("greet", { name }));
+    setGreeting(await api.greet({ name }));
   }
 
   // Python -> frontend: values streamed by the `count` command
   async function count() {
-    await pyInvoke("count", new Channel{{ts:<number>}}(setProgress));
+    await api.count(new Channel{{ts:<number>}}(setProgress));
   }
 
   return (

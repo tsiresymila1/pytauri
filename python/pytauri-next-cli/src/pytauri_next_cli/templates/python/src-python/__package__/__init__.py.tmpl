@@ -15,7 +15,8 @@ from pytauri_wheel.lib import builder_factory, context_factory, plugins
 # the directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`
 APP_DIR = Path(__file__).parent.absolute()
 
-commands = Commands()
+# `experimental_gen_ts`: records the types for the TypeScript client (`pytauri-next gen-ts`)
+commands = Commands(experimental_gen_ts=True)
 
 
 # --- frontend -> Python: commands --------------------------------------------

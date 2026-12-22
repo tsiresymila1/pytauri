@@ -96,6 +96,10 @@ class Project:
     frontend_dist: Path | None = None
     """Built frontend copied into the app's `frontend/` by `build`
     (`[tool.pytauri-next] frontend-dist`, set by `init`)."""
+    ts_client: Path | None = None
+    """Where `gen-ts` writes the TypeScript client (`[tool.pytauri-next] ts-client`)."""
+    json2ts: str | None = None
+    """Command converting JSON schemas to TypeScript (`[tool.pytauri-next] json2ts`)."""
     updater_url: str | None = None
     """Where the update payloads are hosted (`[tool.pytauri-next] updater-url`),
     used for the URLs of `latest.json`."""
@@ -210,6 +214,8 @@ def load_project(start: Path) -> Project:
         ),
         updater_url=os.environ.get("PYTAURI_NEXT_UPDATER_URL")
         or tool.get("updater-url"),
+        ts_client=(root / tool["ts-client"]).resolve() if "ts-client" in tool else None,
+        json2ts=tool.get("json2ts"),
         python=str(
             tool.get("python", f"{sys.version_info.major}.{sys.version_info.minor}")
         ),
@@ -301,7 +307,7 @@ def _runner_cmd() -> list[str]:
     return [sys.executable, "-m", "pytauri_next_cli._runner"]
 
 
-def dev(  # noqa: C901, PLR0912
+def dev(  # noqa: C901, PLR0912, PLR0915
     project: Project,
     *,
     cold: bool = False,
@@ -319,6 +325,8 @@ def dev(  # noqa: C901, PLR0912
 
     signal.signal(signal.SIGTERM, on_sigterm)
     try:
+        if project.ts_client is not None and gen_ts(project) != 0:
+            _log("warning: the TypeScript client was not generated")
         if project.before_dev is not None:
             _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
             frontend = _spawn(project.before_dev.script, project.before_dev.cwd)
@@ -336,6 +344,8 @@ def dev(  # noqa: C901, PLR0912
             "PYTAURI_NEXT_DEV_URL": project.dev_url or "",
             "PYTAURI_NEXT_CONFIG": json.dumps(config or {}),
             "PYTAURI_NEXT_ARGS": json.dumps(args or []),
+            "PYTAURI_NEXT_TS_CLIENT": str(project.ts_client or ""),
+            "PYTAURI_NEXT_JSON2TS": _json2ts(project) if project.ts_client else "",
             "PYTHONUNBUFFERED": "1",
         }
 
@@ -394,8 +404,41 @@ def dev(  # noqa: C901, PLR0912
 # build
 
 
+def _json2ts(project: Project) -> str:
+    """`[tool.pytauri-next] json2ts`, else the frontend's `json2ts` (absolute path)."""
+    if project.json2ts:
+        return project.json2ts
+    bin_dir = project.frontend_dir / "node_modules" / ".bin"
+    for name in ("json2ts.cmd", "json2ts") if sys.platform == "win32" else ("json2ts",):
+        if (bin_dir / name).is_file():
+            return f'"{bin_dir / name}"'
+    return "npx --yes json2ts"
+
+
+def gen_ts(project: Project) -> int:
+    """Write the TypeScript client of the app's commands into `ts-client`."""
+    if project.ts_client is None:
+        raise CliError('set `ts-client` in [tool.pytauri-next], e.g. "src/client"')
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytauri_next_cli._gents",
+            project.app,
+            str(project.ts_client),
+            _json2ts(project),
+        ],
+        cwd=project.root,
+        check=False,
+    ).returncode
+
+
 def build(project: Project) -> int:
     """Run `beforeBuildCommand`, then build the sdist and wheel into `target/wheels/`."""
+    if project.ts_client is not None and gen_ts(project) != 0:
+        raise CliError(
+            "could not generate the TypeScript client (`pytauri-next gen-ts`)"
+        )
     if project.before_build is not None:
         _log(f"running `{project.before_build.script}` in {project.before_build.cwd}")
         code = subprocess.run(
@@ -705,6 +748,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         help="password (default: $PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD)",
     )
 
+    sub.add_parser(
+        "gen-ts",
+        help="generate the typed TypeScript client of the commands (ts-client)",
+    )
+
     p = sub.add_parser("icon", help="generate the app icons from a square PNG")
     p.add_argument(
         "input",
@@ -864,6 +912,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             action = tools.add_plugin if args.command == "add" else tools.remove_plugin
             action(args.plugin, app_toml, project.frontend_dir)
             return 0
+        if args.command == "gen-ts":
+            return gen_ts(project)
         if args.command == "icon":
             for path in tools.icon(
                 args.input, args.output or project.tauri_dir / "icons"

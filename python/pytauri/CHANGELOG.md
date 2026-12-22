@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.9.4]
+
+### Added
+
+- Python plugins (`pytauri_utils.plugin.Plugin`) record their commands' types, and `install` adds them to a `Commands(experimental_gen_ts=True)`: the TypeScript client includes the plugins' commands (e.g. `storeGet`).
+
+### Changed
+
+- TypeScript client: a `JavaScriptChannelId` body is typed `Channel<any> | string`, so `new Channel(...)` can be passed as is.
+
 ## [0.9.3]
 
 ### Added

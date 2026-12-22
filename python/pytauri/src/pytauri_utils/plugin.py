@@ -43,7 +43,8 @@ class Plugin:
                 f"invalid plugin name {name!r}: use lowercase letters, digits and '-'"
             )
         self.name = name
-        self.commands = Commands()
+        # records input/output types, for the TypeScript client of `pytauri-next gen-ts`
+        self.commands = Commands(experimental_gen_ts=True)
 
     def command(self, command: Optional[str] = None, /) -> Callable[[_F], _F]:
         """Register a command as `<name>:<command or function name>`."""
@@ -60,3 +61,7 @@ class Plugin:
         if duplicated:
             raise ValueError(f"commands already registered: {sorted(duplicated)}")
         commands.update(self.commands)
+        mine = getattr(self.commands, "_experimental_gen_ts", None)
+        theirs = getattr(commands, "_experimental_gen_ts", None)
+        if mine and theirs is not None:
+            theirs.update(mine)

@@ -162,7 +162,7 @@ def test_new_javascript_flavor(tmp_path: Path) -> None:
         text = (dest / source).read_text()
         for ts_only in ("<string>", "<number>", 'lang="ts"', ": SubmitEvent", "!;"):
             assert ts_only not in text, (framework, ts_only)
-        assert "pyInvoke(" in text
+        assert "api.greet(" in text
         assert not list(dest.rglob("*.ts")), framework
         assert (
             "npm run dev -- --port 1420"

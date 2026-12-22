@@ -288,6 +288,8 @@ def _add_js_dependencies(package_json: Path, name: str | None) -> None:
     if name is not None:
         data["name"] = name
     data.setdefault("dependencies", {}).update(_JS_DEPENDENCIES)
+    # `pytauri-next gen-ts`: JSON schemas of the commands -> TypeScript types
+    data.setdefault("devDependencies", {})["json-schema-to-typescript"] = "^15"
     package_json.write_text(json.dumps(data, indent=2) + "\n", "utf-8")
 
 

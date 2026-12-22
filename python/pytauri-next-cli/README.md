@@ -24,6 +24,8 @@ uv run pytauri-next build         # frontend, wheel, then the bundles (.app, .dm
 | `build` | Run `beforeBuildCommand`, build the sdist and wheel into `target/wheels/`, then the bundles into `target/bundle/` (`-b/--bundles app,dmg`, `--no-bundle`). |
 | `bundle` | Make the bundles from the last built wheel (`-b/--bundles`). |
 | `add PLUGIN` / `remove PLUGIN` | Enable or disable a built-in plugin in `app.toml` and install or remove its JavaScript API with the project's package manager. |
+| `gen-ts` | Generate the typed TypeScript client of the commands into `ts-client` (also done by `dev`, after each hot reload, and `build`). |
+| `signer generate` / `signer sign` | Create the key pair that signs updates; sign a file. |
 | `info` | Show the environment (OS, Python, uv, Node, package managers), the installed packages and the app config. |
 | `icon [IMAGE]` | Generate `icons/` (PNG sizes, `.ico`, `.icns`) from a square image (default `app-icon.png`). |
 

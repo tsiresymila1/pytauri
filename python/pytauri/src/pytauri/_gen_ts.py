@@ -32,6 +32,10 @@ _VOID_TS_TYPE = {
 _BYTES_TS_TYPE = {
     "tsType": "ArrayBuffer",
 }
+# a `JavaScriptChannelId` body: the frontend passes a `Channel` (serialized to its id)
+_CHANNEL_TS_TYPE = {
+    "tsType": 'import("@tauri-apps/api/core").Channel<any> | string',
+}
 
 _API_TYPES_FILE_NAME = "_apiTypes.d.ts"
 """Default file name for generated TypeScript types for API."""
@@ -108,6 +112,12 @@ def _is_model_serde(
     return isinstance(type_, tuple)
 
 
+def _is_channel_id(model: _Model) -> bool:
+    from pytauri.ipc import JavaScriptChannelId  # noqa: PLC0415  # circular import
+
+    return issubclass(model, JavaScriptChannelId)
+
+
 # -- core ---------------------------------------------------------------------
 
 
@@ -135,7 +145,9 @@ def _gen_json_schemas(cmd_in_out: CommandInputOutput) -> JsonSchemaValue:
             {
                 cmd: _object_json_schema(
                     {
-                        _INPUT_PROPERTIES: json_schemas_map[input_type]
+                        _INPUT_PROPERTIES: _CHANNEL_TS_TYPE
+                        if _is_model_serde(input_type) and _is_channel_id(input_type[0])
+                        else json_schemas_map[input_type]
                         if _is_model_serde(input_type)
                         else _VOID_TS_TYPE
                         if issubclass(input_type, NoneType)

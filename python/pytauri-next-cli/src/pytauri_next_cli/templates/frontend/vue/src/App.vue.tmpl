@@ -2,7 +2,8 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { Channel } from "@tauri-apps/api/core";
 import { listen{{ts:, type UnlistenFn}} } from "@tauri-apps/api/event";
-import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+// the typed client generated from the Python commands (`pytauri-next gen-ts`)
+import * as api from "./client/apiClient";
 
 const person = ref("");
 const greeting = ref("");
@@ -18,12 +19,12 @@ onUnmounted(() => unlisten?.());
 
 // frontend -> Python: the `greet` command
 async function greet() {
-  greeting.value = await pyInvoke{{ts:<string>}}("greet", { name: person.value });
+  greeting.value = await api.greet({ name: person.value });
 }
 
 // Python -> frontend: values streamed by the `count` command
 async function count() {
-  await pyInvoke("count", new Channel{{ts:<number>}}((n) => (progress.value = n)));
+  await api.count(new Channel{{ts:<number>}}((n) => (progress.value = n)));
 }
 </script>
 

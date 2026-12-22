@@ -1903,7 +1903,7 @@ wheels = [
 
 [[package]]
 name = "pytauri-next"
-version = "0.9.3"
+version = "0.9.4"
 source = { editable = "python/pytauri" }
 dependencies = [
     { name = "anyio" },
@@ -1928,7 +1928,7 @@ provides-extras = ["pil"]
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.6.0"
+version = "0.7.0"
 source = { editable = "python/pytauri-next-cli" }
 dependencies = [
     { name = "cryptography" },
