@@ -155,12 +155,13 @@ async def download(
         if d["status"] == "downloading":
             total = d.get("total_bytes") or d.get("total_bytes_estimate")
             done = d.get("downloaded_bytes") or 0
+            eta = d.get("eta")  # an estimate: sometimes a float
             channel.send_model(
                 Progress(
                     status="downloading",
                     percent=100 * done / total if total else 0,
                     speed=d.get("speed"),
-                    eta=d.get("eta"),
+                    eta=None if eta is None else round(eta),
                 )
             )
         elif d["status"] == "finished":
