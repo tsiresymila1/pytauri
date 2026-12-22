@@ -454,7 +454,10 @@ def _tar_gz(root: Path) -> bytes:
         return info
 
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz", compresslevel=9) as tar:
+    # GNU format: dpkg rejects the PAX headers of Python's default format
+    with tarfile.open(
+        fileobj=buffer, mode="w:gz", compresslevel=9, format=tarfile.GNU_FORMAT
+    ) as tar:
         for path in sorted(root.rglob("*")):
             tar.add(
                 path,
