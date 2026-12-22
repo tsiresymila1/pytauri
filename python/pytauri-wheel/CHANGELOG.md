@@ -2,10 +2,13 @@
 
 ## [Unreleased]
 
-## [0.9.5]
+## [0.9.6]
+
+0.9.5 was tagged but not published; its changes are part of 0.9.6.
 
 ### Added
 
+- Python plugins whose factory takes `app_config` receive the app config (e.g. for its `identifier`).
 - `plugins(app_dir, commands)`: `[plugins.<name>]` tables of `app.toml` also enable Python plugins, i.e. the `pytauri_next.plugins` entry points (`store`, `sql` and plugins published on PyPI). Each is created with its table as keyword arguments and installed into `commands`; built-in plugins are still returned for `builder.build(plugins=...)`.
 
 ## [0.9.4]

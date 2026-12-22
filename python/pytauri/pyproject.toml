@@ -1,6 +1,6 @@
 [project]
 name = "pytauri-next"
-version = "0.9.6"
+version = "0.9.7"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [
@@ -25,11 +25,15 @@ dependencies = [
 [project.optional-dependencies]
 # `pytauri.image.Image.from_pil/from_bytes/from_path`; optional: 13 MB in an app bundle
 pil = ["pillow >= 11.1"] # `>=11` for free-threading
+# `pytauri_utils.keyring.Keyring`: secrets in the OS keychain
+keyring = ["keyring >= 25"]
 
 # Python plugins enabled by a `[plugins.<name>]` table of app.toml (pytauri-next-wheel)
 [project.entry-points."pytauri_next.plugins"]
 store = "pytauri_utils.store:Store"
 sql = "pytauri_utils.sql:Sql"
+log = "pytauri_utils.log:Log"
+keyring = "pytauri_utils.keyring:Keyring"
 
 [project.urls]
 # see: <https://packaging.python.org/en/latest/specifications/well-known-project-urls/#well-known-labels>

@@ -142,6 +142,19 @@ def _watch_stdin() -> None:
             _log("changed files are not imported by the app, nothing to reload")
 
 
+def _listen_for_debugger(port: int) -> None:
+    """`dev --debug`: debugpy waits for an IDE to attach (breakpoints survive hot reloads)."""
+    try:
+        import debugpy  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]  # noqa: PLC0415
+    except ImportError:
+        _log("`--debug` needs debugpy in the app's environment: uv add --dev debugpy")
+        return
+    debugpy.listen(("127.0.0.1", port))  # pyright: ignore[reportUnknownMemberType]
+    _log(
+        f"debugger listening on 127.0.0.1:{port}: attach your IDE (VS Code: F5, Attach)"
+    )
+
+
 def main() -> int:
     app = os.environ["PYTAURI_NEXT_APP"]
     dev_url: str | None = os.environ.get("PYTAURI_NEXT_DEV_URL") or None
@@ -149,6 +162,10 @@ def main() -> int:
     # pick `pytauri-next-wheel` if several pytauri extension modules are installed;
     # must be set before anything imports `pytauri`
     os.environ.setdefault("_PYTAURI_DIST", "pytauri-next-wheel")
+
+    debug_port = os.environ.get("PYTAURI_NEXT_DEBUG_PORT")
+    if debug_port:
+        _listen_for_debugger(int(debug_port))
 
     extra: dict[str, Any] = json.loads(os.environ.get("PYTAURI_NEXT_CONFIG") or "{}")
     if dev_url is not None or extra:

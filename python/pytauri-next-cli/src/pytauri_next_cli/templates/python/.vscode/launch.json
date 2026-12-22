@@ -1,0 +1,13 @@
+{
+  // `uv run pytauri-next dev --debug`, then F5: breakpoints in the Python commands
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Attach to pytauri-next dev",
+      "type": "debugpy",
+      "request": "attach",
+      "connect": { "host": "127.0.0.1", "port": 5678 },
+      "justMyCode": true
+    }
+  ]
+}

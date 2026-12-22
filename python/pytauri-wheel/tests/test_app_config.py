@@ -1,11 +1,16 @@
 """`app.toml` (pytauri_wheel.lib) and the Store plugin (pytauri_utils.store)."""
 
 import json
+import logging
+import sys
 from pathlib import Path
 
+import anyio
 import pytest
 from pytauri import Commands
 from pytauri.ipc import InvokeException
+from pytauri_utils.keyring import Keyring, Secret, SecretKey
+from pytauri_utils.log import Log, LogLine, Tail, app_log_dir
 from pytauri_utils.store import Store
 from pytauri_wheel import lib
 
@@ -101,3 +106,35 @@ def test_python_plugins(tmp_path: Path) -> None:
     ]
     with pytest.raises(ValueError, match="pass your commands"):
         lib.plugins(src)
+
+
+def test_log_and_keyring_plugins(tmp_path: Path) -> None:
+    logs = tmp_path / "logs"
+    src = _project(
+        tmp_path,
+        'identifier = "com.example.t"\n'
+        f'[plugins.log]\ndir = "{logs.as_posix()}"\nlevel = "DEBUG"\n'
+        "[plugins.keyring]\n",
+    )
+    commands = Commands(experimental_gen_ts=True)
+    lib.plugins(src, commands)
+    assert {"log:write", "log:tail", "keyring:get", "keyring:set"} <= set(commands)
+
+    log = Log(dir=logs, level="DEBUG")  # the handler is replaced, not added twice
+    logging.getLogger("pytauri-next-test").debug("from python")
+    anyio.run(log.write, LogLine(message="from the frontend", level="WARNING"))
+    lines = anyio.run(log.tail, Tail(lines=10))
+    assert any(line.endswith("DEBUG pytauri-next-test: from python") for line in lines)
+    assert any(line.endswith("WARNING frontend: from the frontend") for line in lines)
+    assert app_log_dir("com.x").name in {"com.x", "logs"}
+
+    keyring = Keyring(app_config={"identifier": "com.pytauri-next.test"})
+    assert keyring.service == "com.pytauri-next.test"
+    with pytest.raises(ValueError, match="identifier"):
+        Keyring()
+    if sys.platform == "darwin":  # the real OS keychain
+        anyio.run(keyring.set, Secret(key="token", value="s3cret"))
+        assert anyio.run(keyring.get, SecretKey(key="token")) == "s3cret"
+        assert anyio.run(keyring.delete, SecretKey(key="token")) is True
+        assert anyio.run(keyring.get, SecretKey(key="token")) is None
+        assert anyio.run(keyring.delete, SecretKey(key="token")) is False

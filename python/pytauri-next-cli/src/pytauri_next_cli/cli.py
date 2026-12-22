@@ -387,6 +387,7 @@ def dev(  # noqa: C901, PLR0912, PLR0915
     cold: bool = False,
     watch_files: bool = True,
     wait_dev_server: bool = True,
+    debug_port: int | None = None,
     config: dict[str, Any] | None = None,
     args: list[str] | None = None,
 ) -> int:
@@ -423,6 +424,7 @@ def dev(  # noqa: C901, PLR0912, PLR0915
             "PYTHONUNBUFFERED": "1",
             # pytauri: failing commands reject with their traceback (browser console)
             "PYTAURI_NEXT_DEV": "1",
+            "PYTAURI_NEXT_DEBUG_PORT": str(debug_port or ""),
         }
 
         def start() -> subprocess.Popen[str]:
@@ -764,6 +766,14 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         action="store_true",
         help="do not wait for the dev server to answer",
     )
+    p.add_argument(
+        "--debug",
+        nargs="?",
+        const=5678,
+        type=int,
+        metavar="PORT",
+        help="let a debugger attach to the app (debugpy, default port 5678)",
+    )
     p.add_argument("args", nargs="*", help="arguments for the app, after `--`")
 
     p = sub.add_parser("build", help="build the frontend, the wheel, then the bundles")
@@ -979,6 +989,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
                 cold=args.cold,
                 watch_files=not args.no_watch,
                 wait_dev_server=not args.no_dev_server_wait,
+                debug_port=args.debug,
                 config=config,
                 args=args.args,
             )

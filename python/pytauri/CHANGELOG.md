@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.9.7]
+
+### Added
+
+- `pytauri_utils.log.Log` (`[plugins.log]`): a rotating log file for Python's `logging` and the frontend (`log:write`, `log:tail`), in the OS's log directory of the app.
+- `pytauri_utils.keyring.Keyring` (`[plugins.keyring]`): secrets in the OS keychain (`keyring:get`, `keyring:set`, `keyring:delete`); the `keyring` extra installs its dependency.
+
 ## [0.9.6]
 
 ### Added

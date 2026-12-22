@@ -12,6 +12,7 @@ which means you can normally use the `pytauri` API, except for the following API
 import json
 import sys
 from collections.abc import Callable, Mapping
+from inspect import signature
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional, Union, cast
 
@@ -244,7 +245,11 @@ def plugins(src_dir: Path, commands: Optional["Commands"] = None, /) -> list[Plu
         entry_points = _python_plugins()
         for name in python:
             factory = entry_points[name].load()
-            factory(**(app_config["plugins"][name] or {})).install(commands)
+            kwargs = dict(app_config["plugins"][name] or {})
+            # plugins that need the app's identifier etc. take `app_config`
+            if "app_config" in signature(factory).parameters:
+                kwargs["app_config"] = app_config
+            factory(**kwargs).install(commands)
     factories = _plugin_factories()
     return [factories[name]() for name in native]
 
