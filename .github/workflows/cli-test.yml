@@ -1,0 +1,28 @@
+name: CLI tests
+
+# The pytauri-next CLI on every OS: fast (no Rust), so on every change to it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["python/pytauri-next-cli/**", ".github/workflows/cli-test.yml"]
+  pull_request:
+    paths: ["python/pytauri-next-cli/**", ".github/workflows/cli-test.yml"]
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: >
+          uv run --isolated --no-project --python ${{ matrix.python }}
+          --with ./python/pytauri-next-cli --with pytest
+          pytest -q python/pytauri-next-cli/tests
