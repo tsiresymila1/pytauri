@@ -19,6 +19,9 @@ on:
 
 env:
   RELEASE_TAG: ${{ inputs.release_tag || github.ref }}
+  # oldest macOS supported by the wheels (rustc and `setup.py` honor it);
+  # without it, wheels require the runner's macOS version (e.g. `macosx_15_0`)
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 defaults:
   run:

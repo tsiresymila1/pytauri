@@ -1,5 +1,7 @@
 """See: <https://setuptools-rust.readthedocs.io/en/latest/setuppy_tutorial.html>"""
 
+import platform
+import sys
 from os import getenv
 
 from packaging.tags import sys_tags
@@ -8,6 +10,30 @@ from setuptools_rust import RustExtension
 
 PYTAURI_STANDALONE = getenv("PYTAURI_STANDALONE") == "1"
 """Instead of building pytauri as a extension module file, it will be loaded in memory through Rust's `append_ext_mod`"""
+
+
+def _plat_name() -> str:
+    """Platform tag of the wheel.
+
+    - Linux: `manylinux_{glibc}_{arch}` from the running glibc. `next(sys_tags())`
+      can yield a plain `linux_{arch}` tag, which PyPI rejects.
+    - macOS: follow `MACOSX_DEPLOYMENT_TARGET` when set (rustc honors it too),
+      otherwise the running OS version would make the wheel require that version.
+    """
+    plat = next(sys_tags()).platform
+    machine = platform.machine()
+    if sys.platform.startswith("linux") and plat.startswith("linux_"):
+        libc, version = platform.libc_ver()
+        if libc == "glibc" and version:
+            major, minor = version.split(".")[:2]
+            plat = f"manylinux_{major}_{minor}_{machine}"
+    elif sys.platform == "darwin":
+        target = getenv("MACOSX_DEPLOYMENT_TARGET")
+        if target:
+            major, _, minor = target.partition(".")
+            plat = f"macosx_{major}_{minor or 0}_{machine}"
+    return plat
+
 
 setup(
     rust_extensions=[
@@ -38,7 +64,7 @@ setup(
             # `setuptools` usually only assigns `linux_{arch}`, so we need to specify it manually.
             # Although `pytauri-wheel` does not actually comply with the manylinux policy (it link to system webkit lib),
             # we will document these system libs in the README, so it's not a problem.
-            "plat_name": next(sys_tags()).platform,
+            "plat_name": _plat_name(),
         },
     },
 )
