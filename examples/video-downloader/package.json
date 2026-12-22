@@ -12,7 +12,7 @@
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "pytauri-next": "^0.1.0"
+    "pytauri-next": "^0.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

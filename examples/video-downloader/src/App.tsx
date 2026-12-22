@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Channel, pyInvoke } from "pytauri-next";
-import { relaunch } from "pytauri-next/process";
-import { check, type Update } from "pytauri-next/updater";
+import { checkForUpdate, type AppUpdate } from "pytauri-next/updater";
 import "./App.css";
 
 type Tools = { ffmpeg: boolean; js: boolean };
@@ -36,21 +35,17 @@ export default function App() {
   const [file, setFile] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [update, setUpdate] = useState<Update>();
-  const [updating, setUpdating] = useState(false);
+  const [update, setUpdate] = useState<AppUpdate | null>(null);
+  const [updating, setUpdating] = useState<number | null | false>(false);
 
   useEffect(() => {
     pyInvoke<Tools>("tools").then(setTools);
-    // offline or no release yet: no update, nothing to show
-    check().then((u) => setUpdate(u ?? undefined), () => {});
+    checkForUpdate().then(setUpdate); // null: up to date, offline or no release yet
   }, []);
 
   async function installUpdate() {
-    setUpdating(true);
-    await run(async () => {
-      await update!.downloadAndInstall();
-      await relaunch();
-    });
+    setUpdating(null);
+    await run(() => update!.install(setUpdating)); // restarts the app when done
     setUpdating(false);
   }
 
@@ -127,8 +122,10 @@ export default function App() {
       {update && (
         <p className="hint">
           Version {update.version} is available.{" "}
-          <button onClick={installUpdate} disabled={updating}>
-            {updating ? "Updating…" : "Update and restart"}
+          <button onClick={installUpdate} disabled={updating !== false}>
+            {updating === false
+              ? "Update and restart"
+              : `Updating… ${updating === null ? "" : `${Math.round(updating)} %`}`}
           </button>
         </p>
       )}
