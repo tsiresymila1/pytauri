@@ -151,10 +151,12 @@ You can run these checks locally by executing `pre-commit run --all-files` in **
 
 ## Deploy Docs
 
-please refer to `.github/workflows/docs.yml`.
+The docs are hosted on Vercel (<https://pytauri-next.vercel.app>):
 
-- Every push to the `main` branch will trigger the `dev` version docs deployment.
-- Every `v*` semver tag will trigger the corresponding version docs deployment.
+```bash
+scripts/deploy-docs.sh         # preview deployment
+scripts/deploy-docs.sh --prod  # production
+```
 
     !!! warning
         - Remember update `CHANGELOG.md` before pushing the version docs tag!
