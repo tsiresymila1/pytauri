@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pytauri-next-cli"
-version = "0.2.0"
+version = "0.3.0"
 description = "Command line for pytauri-next apps: new project, dev mode with hot reload, build"
 readme = "README.md"
 license = "Apache-2.0"

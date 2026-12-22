@@ -1,0 +1,77 @@
+"""{{name}}: a desktop app built with pytauri-next."""
+
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from anyio import sleep
+from anyio.from_thread import start_blocking_portal
+from pydantic import BaseModel, RootModel
+from pytauri import AppHandle, Commands, Emitter
+from pytauri.ipc import JavaScriptChannelId
+from pytauri.webview import WebviewWindow
+from pytauri_wheel.lib import builder_factory, context_factory
+
+# the directory of `Tauri.toml`, `capabilities/`, `icons/` and the built `frontend/`
+SRC_TAURI_DIR = Path(__file__).parent.absolute()
+
+commands = Commands()
+
+
+# --- frontend -> Python: commands --------------------------------------------
+
+
+class Person(BaseModel):
+    name: str
+
+
+@commands.command()
+async def greet(body: Person) -> str:
+    """`pyInvoke("greet", { name })`. Hot reloaded by `pytauri-next dev`: edit and save."""
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    return f"Hello, {body.name}! You've been greeted from Python {version}!"
+
+
+# --- Python -> frontend: streaming through a channel -------------------------
+
+Progress = RootModel[int]
+
+
+@commands.command()
+async def count(
+    body: JavaScriptChannelId[Progress], webview_window: WebviewWindow
+) -> None:
+    """`pyInvoke("count", new Channel(onProgress))`: pushes values while running."""
+    channel = body.channel_on(webview_window.as_ref_webview())
+    for i in range(1, 11):
+        channel.send_model(Progress(i))
+        await sleep(0.2)
+
+
+# --- Python -> frontend: events from a background task -----------------------
+
+
+class Tick(BaseModel):
+    time: str
+
+
+async def ticker(app_handle: AppHandle) -> None:
+    """Background task: emits a `tick` event every second (`listen("tick", ...)` in JS)."""
+    while True:
+        Emitter.emit(app_handle, "tick", Tick(time=datetime.now().strftime("%H:%M:%S")))
+        await sleep(1)
+
+
+def main() -> int:
+    """Run the app."""
+    # commands and background tasks run on this asyncio event loop (in its own thread)
+    with start_blocking_portal("asyncio") as portal:
+        app = builder_factory().build(
+            context=context_factory(SRC_TAURI_DIR),
+            invoke_handler=commands.generate_handler(portal),
+        )
+        background = portal.start_task_soon(ticker, app.handle())
+        try:
+            return app.run_return()
+        finally:
+            background.cancel()

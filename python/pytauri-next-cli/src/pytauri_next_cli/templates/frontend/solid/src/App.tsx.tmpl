@@ -1,0 +1,40 @@
+import { createSignal, onCleanup } from "solid-js";
+import { Channel } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import "./App.css";
+
+export default function App() {
+  const [name, setName] = createSignal("");
+  const [greeting, setGreeting] = createSignal("");
+  const [progress, setProgress] = createSignal(0);
+  const [time, setTime] = createSignal("");
+
+  // Python -> frontend: events emitted by the `ticker` background task
+  const unlisten = listen<{ time: string }>("tick", (e) => setTime(e.payload.time));
+  onCleanup(() => void unlisten.then((stop) => stop()));
+
+  // frontend -> Python: the `greet` command
+  async function greet(e: SubmitEvent) {
+    e.preventDefault();
+    setGreeting(await pyInvoke<string>("greet", { name: name() }));
+  }
+
+  // Python -> frontend: values streamed by the `count` command
+  async function count() {
+    await pyInvoke("count", new Channel<number>((n) => setProgress(n)));
+  }
+
+  return (
+    <main class="container">
+      <h1>{{name}}</h1>
+      <p>Python time: {time()}</p>
+      <form onSubmit={greet}>
+        <input value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="Enter a name..." />
+        <button type="submit">Greet</button>
+      </form>
+      <p>{greeting()}</p>
+      <button onClick={count}>Count: {progress()}</button>
+    </main>
+  );
+}

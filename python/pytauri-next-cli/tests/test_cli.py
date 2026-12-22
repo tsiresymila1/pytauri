@@ -1,4 +1,5 @@
 import importlib
+import json
 import sys
 from collections import UserDict
 from pathlib import Path
@@ -77,24 +78,36 @@ def test_load_project(tmp_path: Path) -> None:
 
 def test_new(tmp_path: Path) -> None:
     dest = tmp_path / "my-app"
-    new("my-app", dest)
+    # what create-vite leaves (skipped here: no network in unit tests)
+    (dest / "src").mkdir(parents=True)
+    (dest / "package.json").write_text(
+        '{"name": "my-app", "dependencies": {"react": "^19"}}'
+    )
+    (dest / ".gitignore").write_text("node_modules\n")
+    new("my-app", dest, "react", create_vite=False)
 
     assert not list(dest.rglob("*.tmpl"))
-    assert (dest / ".gitignore").is_file()
-    assert (dest / "src" / "my_app" / "icons" / "icon.png").is_file()
-    init = (dest / "src" / "my_app" / "__init__.py").read_text()
-    assert "{{" not in init
-    assert 'name = "my-app"' in (dest / "pyproject.toml").read_text()
-    assert 'app = "my_app:main"' in (dest / "pyproject.toml").read_text()
+    pkg = dest / "src-python" / "my_app"
+    assert (pkg / "icons" / "icon.png").is_file()
+    assert "{{" not in (pkg / "__init__.py").read_text()
+    app_tsx = (dest / "src" / "App.tsx").read_text()
+    assert "<h1>my-app</h1>" in app_tsx
+    assert 'listen<{ time: string }>("tick"' in app_tsx
+    package_json = json.loads((dest / "package.json").read_text())
+    assert package_json["dependencies"]["react"] == "^19"  # kept
+    assert "tauri-plugin-pytauri-next-api" in package_json["dependencies"]
+    assert "src-python/my_app/frontend/" in (dest / ".gitignore").read_text()
 
     # the generated project is understood by `dev` / `build`
     project = load_project(dest)
     assert project.app == "my_app:main"
-    assert project.tauri_dir == (dest / "src" / "my_app").resolve()
+    assert project.tauri_dir == pkg.resolve()
     assert project.frontend_dir == dest.resolve()
     assert project.dev_url == "http://localhost:1420"
+    assert project.before_build is not None
+    assert "--outDir src-python/my_app/frontend" in project.before_build.script
 
     with pytest.raises(CliError):
-        new("my-app", dest)  # not empty
+        new("My_App", tmp_path / "bad", create_vite=False)
     with pytest.raises(CliError):
-        new("My_App", tmp_path / "bad")
+        new("ok", tmp_path / "ok", "angular", create_vite=False)

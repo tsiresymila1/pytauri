@@ -23,6 +23,9 @@ app = "{{package}}:main"
 requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src-python/{{package}}"]
+
 [tool.hatch.build]
 # the built frontend is not tracked by git, include it explicitly
-artifacts = ["src/{{package}}/frontend/"]
+artifacts = ["src-python/{{package}}/frontend/"]

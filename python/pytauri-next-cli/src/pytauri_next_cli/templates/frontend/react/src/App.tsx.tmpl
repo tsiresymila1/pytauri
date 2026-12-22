@@ -1,0 +1,42 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Channel } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+import "./App.css";
+
+export default function App() {
+  const [name, setName] = useState("");
+  const [greeting, setGreeting] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [time, setTime] = useState("");
+
+  // Python -> frontend: events emitted by the `ticker` background task
+  useEffect(() => {
+    const unlisten = listen<{ time: string }>("tick", (e) => setTime(e.payload.time));
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+
+  // frontend -> Python: the `greet` command
+  async function greet(e: FormEvent) {
+    e.preventDefault();
+    setGreeting(await pyInvoke<string>("greet", { name }));
+  }
+
+  // Python -> frontend: values streamed by the `count` command
+  async function count() {
+    await pyInvoke("count", new Channel<number>(setProgress));
+  }
+
+  return (
+    <main className="container">
+      <h1>{{name}}</h1>
+      <p>Python time: {time}</p>
+      <form onSubmit={greet}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter a name..." />
+        <button type="submit">Greet</button>
+      </form>
+      <p>{greeting}</p>
+      <button onClick={count}>Count: {progress}</button>
+    </main>
+  );
+}
