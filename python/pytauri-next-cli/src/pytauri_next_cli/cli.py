@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -46,7 +47,7 @@ else:
 _toml: Callable[[str], dict[str, Any]] = tomllib.loads  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
 
 
-__all__ = ["Project", "is_config_file", "load_project", "main"]
+__all__ = ["Project", "is_config_file", "load_project", "main", "new"]
 
 TAURI_CONFIG_NAMES = ("Tauri.toml", "tauri.conf.json")
 _IGNORED_DIRS = frozenset(
@@ -367,10 +368,59 @@ def build(project: Project) -> int:
     ).returncode
 
 
+# ---------------------------------------------------------------------------
+# new
+
+_TEMPLATES = Path(__file__).parent / "templates"
+_NAME_RE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
+
+
+def new(name: str, dest: Path, template: str = "vanilla-ts") -> None:
+    """Create a project from a template.
+
+    `{{name}}`, `{{package}}` and `{{identifier}}` are replaced in `*.tmpl` files
+    (which lose their suffix), and `__package__` directories are renamed.
+    """
+    if not _NAME_RE.fullmatch(name):
+        raise CliError(
+            f"invalid name {name!r}: use lowercase letters, digits and '-' (e.g. my-app)"
+        )
+    if dest.exists() and any(dest.iterdir()):
+        raise CliError(f"{dest} already exists and is not empty")
+    package = name.replace("-", "_")
+    values = {"name": name, "package": package, "identifier": f"com.example.{name}"}
+
+    src = _TEMPLATES / template
+    for path in sorted(src.rglob("*")):
+        if path.is_dir():
+            continue
+        parts = [
+            package if p == "__package__" else p for p in path.relative_to(src).parts
+        ]
+        target = dest.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix != ".tmpl":
+            shutil.copyfile(path, target)
+            continue
+        # `gitignore.tmpl`: a real `.gitignore` would be dropped when packaging
+        target = target.with_name(
+            ".gitignore" if target.stem == "gitignore" else target.stem
+        )
+        text = path.read_text("utf-8")
+        for key, value in values.items():
+            text = text.replace("{{" + key + "}}", value)
+        target.write_text(text, "utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point of the `pytauri-next` command."""
     parser = argparse.ArgumentParser(prog="pytauri-next")
     sub = parser.add_subparsers(dest="command", required=True)
+    p_new = sub.add_parser(
+        "new", help="create a new project (Python + Vite + TypeScript)"
+    )
+    p_new.add_argument("name", help="project name, e.g. my-app")
+    p_new.add_argument("--dir", type=Path, help="target directory (default: ./NAME)")
     p_dev = sub.add_parser(
         "dev", help="run the app with the frontend dev server and hot reload"
     )
@@ -381,6 +431,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "new":
+            dest: Path = args.dir or Path.cwd() / args.name
+            new(args.name, dest)
+            _log(f"created {dest}")
+            print(
+                "\nnext steps:\n"
+                f"  cd {dest}\n"
+                "  npm install\n"
+                "  uv sync              # or: pip install -e . pytauri-next-cli\n"
+                "  uv run pytauri-next dev"
+            )
+            return 0
         project = load_project(Path.cwd())
         if args.command == "dev":
             return dev(project, cold=args.cold)

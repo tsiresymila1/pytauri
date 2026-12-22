@@ -1,0 +1,28 @@
+[project]
+name = "{{name}}"
+version = "0.1.0"
+description = "A desktop app built with pytauri-next"
+requires-python = ">=3.10"
+dependencies = [
+    "pytauri-next == 0.9.*",
+    "pytauri-next-wheel >= 0.9.1",
+    "pydantic >= 2",
+    "anyio >= 4",
+]
+
+[project.gui-scripts]
+{{name}} = "{{package}}:main"
+
+[dependency-groups]
+dev = ["pytauri-next-cli"]
+
+[tool.pytauri-next]
+app = "{{package}}:main"
+
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+# the built frontend is not tracked by git, include it explicitly
+artifacts = ["src/{{package}}/frontend/"]

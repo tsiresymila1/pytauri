@@ -1717,7 +1717,7 @@ requires-dist = [
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "python/pytauri-next-cli" }
 dependencies = [
     { name = "tomli", marker = "python_full_version < '3.11'" },

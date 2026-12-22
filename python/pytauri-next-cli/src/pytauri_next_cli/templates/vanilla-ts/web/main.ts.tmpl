@@ -1,0 +1,11 @@
+import { pyInvoke } from "tauri-plugin-pytauri-next-api";
+
+const form = document.querySelector<HTMLFormElement>("#greet-form")!;
+const input = document.querySelector<HTMLInputElement>("#greet-input")!;
+const msg = document.querySelector<HTMLParagraphElement>("#greet-msg")!;
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  // calls the `greet` command defined in `src/{{package}}/__init__.py`
+  msg.textContent = await pyInvoke<string>("greet", { name: input.value });
+});

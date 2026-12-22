@@ -5,8 +5,10 @@ Command line for [pytauri-next](https://github.com/tsiresymila1/pytauri) apps bu
 
 ```bash
 pip install pytauri-next-cli
-pytauri-next dev     # frontend dev server + app, with hot reload
-pytauri-next build   # beforeBuildCommand, then sdist + wheel
+pytauri-next new my-app   # Python + Vite + TypeScript project
+cd my-app && npm install && uv sync
+uv run pytauri-next dev   # frontend dev server + app, with hot reload
+uv run pytauri-next build # beforeBuildCommand, then sdist + wheel
 ```
 
 ## Configuration
