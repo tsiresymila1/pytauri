@@ -68,6 +68,19 @@ jobs:
                   {"name": "macos-x86_64", "os": "macos-15-intel"},
                   {"name": "macos-arm64", "os": "macos-15-intel", "target": "aarch64-apple-darwin"},
               ]
+              # free-threaded Python (no GIL) can't use abi3: one wheel per version and
+              # platform; macOS arm64 natively (cross-compiling non-abi3 is not set up)
+              include += [
+                  {"name": f"{name}-cp314t", "os": os_, "python": "3.14t"}
+                  for name, os_ in [
+                      ("linux-x86_64", "ubuntu-22.04"),
+                      ("linux-aarch64", "ubuntu-22.04-arm"),
+                      ("windows-x86_64", "windows-2022"),
+                      ("windows-arm64", "windows-11-arm"),
+                      ("macos-x86_64", "macos-15-intel"),
+                      ("macos-arm64", "macos-15"),
+                  ]
+              ]
           else:  # pure Python: one build is enough
               include = [{"name": "any", "os": "ubuntu-24.04"}]
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
@@ -120,7 +133,20 @@ jobs:
         run: |
           # cross-compiling (macOS arm64 on Intel): cargo and setup.py follow it
           if [ -n "${{ matrix.target }}" ]; then export CARGO_BUILD_TARGET="${{ matrix.target }}"; fi
+          # free-threaded builds: the wheel is built for that interpreter
+          if [ -n "${{ matrix.python }}" ]; then export UV_PYTHON="${{ matrix.python }}"; fi
           python ./release.py ${{ env.RELEASE_TAG }}
+
+      - name: Check the free-threaded wheel keeps the GIL off
+        if: ${{ matrix.python }}
+        run: |
+          wheel=$(ls dist/*.whl)
+          uv run --no-project --python "${{ matrix.python }}" --with "$wheel" python -c "
+          import sys
+          import pytauri, pytauri_wheel.lib
+          assert not sys._is_gil_enabled(), 'importing pytauri re-enabled the GIL'
+          print(sys.version, 'GIL off:', pytauri.VERSION)
+          "
 
       - name: Keep one sdist
         # every build makes the same sdist: merging several copies of one file name
