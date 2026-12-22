@@ -1,5 +1,7 @@
 import importlib
 import json
+import os
+import subprocess
 import sys
 from collections import UserDict
 from pathlib import Path
@@ -7,6 +9,7 @@ from typing import Any
 
 import pytest
 from pytauri_next_cli._runner import hot_reload
+from pytauri_next_cli.bundle import sitecustomize_source
 from pytauri_next_cli.cli import CliError, is_config_file, load_project, new
 
 
@@ -111,3 +114,32 @@ def test_new(tmp_path: Path) -> None:
         new("My_App", tmp_path / "bad", create_vite=False)
     with pytest.raises(CliError):
         new("ok", tmp_path / "ok", "angular", create_vite=False)
+
+
+def test_sitecustomize_autorun(tmp_path: Path) -> None:
+    (tmp_path / "fake_app.py").write_text(
+        "def main():\n    print('APP RAN')\n    return 7\n"
+    )
+    (tmp_path / "sitecustomize.py").write_text(sitecustomize_source("fake_app:main"))
+    env = {**os.environ, "PYTHONPATH": str(tmp_path)}
+
+    # no arguments (how the bundle executable is started): runs the app
+    bare = subprocess.run(
+        [sys.executable],
+        check=False, stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert bare.returncode == 7
+    assert "APP RAN" in bare.stdout
+
+    # `python -c ...` (e.g. multiprocessing workers): does not
+    c = subprocess.run(
+        [sys.executable, "-c", "print('normal')"],
+        check=False, capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert c.returncode == 0
+    assert c.stdout.strip() == "normal"

@@ -9,6 +9,7 @@ pytauri-next new my-app -f react   # vanilla | react | vue | svelte | solid | pr
 cd my-app && npm install && uv sync
 uv run pytauri-next dev   # frontend dev server + app, with hot reload
 uv run pytauri-next build # beforeBuildCommand, then sdist + wheel
+uv run pytauri-next bundle # standalone app: .app + .dmg (macOS)
 ```
 
 ## Configuration
@@ -61,3 +62,18 @@ frontend talk to each other:
 
 Background tasks run on the app's asyncio event loop:
 `portal.start_task_soon(ticker, app.handle())` in `main()`.
+
+## `pytauri-next bundle`
+
+Builds the app, then a standalone application with an embedded Python, from the
+`productName`, `version`, `identifier` and `bundle` sections of `Tauri.toml`:
+
+- **macOS**: `dist/bundle/macos/<productName>.app` and `<productName>_<version>.dmg`
+  (drag-and-drop install). The Python is a relocatable
+  [python-build-standalone](https://github.com/astral-sh/python-build-standalone) build
+  managed by `uv`; its version is `[tool.pytauri-next] python` (default: the current one).
+  The app is ad-hoc signed: for distribution, sign it with your Developer ID and
+  notarize it.
+- Windows and Linux: not supported yet.
+
+`uv` is required. Nothing is compiled: no Rust, no C compiler.

@@ -81,6 +81,8 @@ class Project:
     dev_url: str | None
     before_dev: Command | None
     before_build: Command | None
+    python: str
+    """Python version embedded by `bundle` (`[tool.pytauri-next] python`)."""
 
 
 def _find_pyproject(start: Path) -> Path:
@@ -179,6 +181,9 @@ def load_project(start: Path) -> Project:
         dev_url=dev_url if isinstance(dev_url, str) else None,
         before_dev=_parse_command(build.get("beforeDevCommand"), frontend_dir),
         before_build=_parse_command(build.get("beforeBuildCommand"), frontend_dir),
+        python=str(
+            tool.get("python", f"{sys.version_info.major}.{sys.version_info.minor}")
+        ),
     )
 
 
@@ -368,6 +373,41 @@ def build(project: Project) -> int:
     ).returncode
 
 
+def bundle(project: Project, *, dmg: bool) -> int:
+    """Build the app, then a standalone bundle with an embedded Python."""
+    from pytauri_next_cli.bundle import BundleError, bundle_macos  # noqa: PLC0415
+
+    code = build(project)
+    if code != 0:
+        return code
+    wheels = sorted(
+        (project.root / "dist").glob("*-py3-none-any.whl"),
+        key=lambda p: p.stat().st_mtime,
+    )
+    if not wheels:
+        raise CliError(f"no wheel found in {project.root / 'dist'}")
+    if sys.platform != "darwin":
+        raise CliError("`bundle` currently supports macOS only (.app and .dmg)")
+    out_dir = project.root / "dist" / "bundle" / "macos"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _log(f"bundling {wheels[-1].name} with Python {project.python}")
+    try:
+        created = bundle_macos(
+            entry=project.app,
+            wheel=wheels[-1],
+            tauri_config=_read_tauri_config(project.tauri_dir),
+            tauri_dir=project.tauri_dir,
+            python_version=project.python,
+            out_dir=out_dir,
+            dmg=dmg,
+        )
+    except BundleError as e:
+        raise CliError(str(e)) from e
+    for path in created:
+        _log(f"created {path}")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # new
 
@@ -485,6 +525,11 @@ def main(argv: list[str] | None = None) -> int:
         "--cold", action="store_true", help="restart the app on every .py change"
     )
     sub.add_parser("build", help="build the frontend, then the sdist and wheel")
+    p_bundle = sub.add_parser(
+        "bundle",
+        help="build a standalone app with an embedded Python (macOS: .app, .dmg)",
+    )
+    p_bundle.add_argument("--no-dmg", action="store_true", help="only build the .app")
     args = parser.parse_args(argv)
 
     try:
@@ -503,6 +548,8 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(Path.cwd())
         if args.command == "dev":
             return dev(project, cold=args.cold)
+        if args.command == "bundle":
+            return bundle(project, dmg=not args.no_dmg)
         return build(project)
     except CliError as e:
         print(f"error: {e}", file=sys.stderr)
