@@ -14,14 +14,15 @@ from pathlib import Path
 
 from anyio.from_thread import start_blocking_portal
 from pytauri import Commands
-from pytauri_wheel.lib import builder_factory, context_factory
+from pytauri_wheel.lib import builder_factory, context_factory, plugins
 
-SRC_TAURI_DIR = Path(__file__).parent.absolute()
-"""In rust tauri project, it's usually `src-tauri` dir.
+APP_DIR = Path(__file__).parent.absolute()
+"""The directory of `app.toml` (usually your Python package directory).
 
-📁 {SRC_TAURI_DIR}/
+📁 {APP_DIR}/
 ├── 📁 capabilities/
-├── 📄 tauri.conf.json
+├── 📁 frontend/
+├── 📄 app.toml
 └── ...
 """
 
@@ -29,6 +30,7 @@ DEV_SERVER = environ.get("DEV_SERVER")
 """Whether to use frontend dev server to serve frontend assets.
 
 e.g, `Vite` dev server on `http://localhost:1420`.
+`pytauri-next dev` does this for you with `build.devUrl` of `app.toml`.
 """
 
 commands = Commands()
@@ -40,7 +42,7 @@ async def greet() -> str:
 
 
 if DEV_SERVER is not None:
-    # ref: <https://tauri.app/reference/config/#frontenddist-1>
+    # merged into `app.toml`
     tauri_config = {
         "build": {
             "frontendDist": DEV_SERVER,
@@ -53,8 +55,9 @@ else:
 def main() -> int:
     with start_blocking_portal("asyncio") as portal:  # or `trio`
         app = builder_factory().build(
-            context=context_factory(SRC_TAURI_DIR, tauri_config=tauri_config),
+            context=context_factory(APP_DIR, tauri_config=tauri_config),
             invoke_handler=commands.generate_handler(portal),
+            plugins=plugins(APP_DIR),  # the `[plugins.*]` tables of `app.toml`
         )
         exit_code = app.run_return()
         return exit_code

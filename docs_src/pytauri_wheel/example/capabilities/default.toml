@@ -4,6 +4,7 @@ description = "Capability for the main window"
 windows = ["main"]
 permissions = [
     "core:default",
-    "pytauri-next:default", # need for pytauri ipc
-    "dialog:default"
+    "pytauri-next:default", # needed for `pyInvoke`
+    # the plugins enabled in `app.toml` get their default permissions automatically,
+    # add finer ones here, e.g. "fs:allow-download-write"
 ]

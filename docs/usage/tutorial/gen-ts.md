@@ -5,11 +5,11 @@
 
 ---
 
-Since `v0.7`, pytauri natively supports generating a TypeScript client for [Commands][pytauri.Commands]. This makes calling pytauri commands in TypeScript very simple and type-safe.
+Since `v0.7`, PyTauri Next natively supports generating a TypeScript client for [Commands][pytauri.Commands]. This makes calling pytauri commands in TypeScript very simple and type-safe.
 
 ## Install Dependencies
 
-pytauri uses pydantic to generate jsonschema, then calls [json-schema-to-typescript] to convert it into TypeScript type definitions.
+It uses pydantic to generate jsonschema, then calls [json-schema-to-typescript] to convert it into TypeScript type definitions.
 
 Install the dependencies with the following commands:
 
@@ -29,10 +29,13 @@ pnpm json2ts --help  # check if installed correctly
 --8<-- "docs_src/tutorial/gen_ts.py"
 ```
 
-When you run your app (`pnpm tauri dev`), the TypeScript client code will be generated in the `src/client` directory:
+!!! note "Python-only projects"
+    The example uses the layout of this tutorial (`src-tauri/python/tauri_app/`). In a project created by `pytauri-next new`, import `builder_factory`/`context_factory` from [pytauri_wheel.lib][] as in your `main()`, and point `output_dir` to the `src/client` directory of your frontend.
+
+When you run your app (`pnpm tauri dev`, or `pytauri-next dev`), the TypeScript client code will be generated in the `src/client` directory:
 
 !!! tip
-    Every time you modify a command, the TypeScript client code will automatically update after hot reload. Awesome 🎉!
+    The client is generated when the app starts. `pnpm tauri dev` restarts the app when you modify a command; with `pytauri-next dev`, which hot reloads Python modules without restarting, use `pytauri-next dev --cold` to regenerate the client on every change.
 
 ```ts title="src/client/apiClient.ts"
 /* eslint-disable */

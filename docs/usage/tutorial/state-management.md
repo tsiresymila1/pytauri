@@ -2,12 +2,13 @@
 
 Ref:
 
-- <https://tauri.app/develop/state-management/>
+- [State Management](../../develop/state.md): the task-oriented guide
+- <https://tauri.app/develop/state-management/>: state management of the Rust `tauri` crate, which this API mirrors
 - [pytauri.State][]
 - [pytauri.Manager.state][]
 - [pytauri.Manager.manage][]
 
-PyTauri implements state management API consistent with Rust Tauri. Reading Tauri's documentation is like reading PyTauri's documentation.
+The Python state management API follows the one of the Rust `tauri` crate, so its documentation applies as well.
 
 ## Managing and Accessing State
 

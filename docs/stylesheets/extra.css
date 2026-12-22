@@ -1,24 +1,68 @@
+/* PyTauri Next: Python blue + yellow, dark-first like the Tauri docs */
 :root > * {
-
-    --color-brand: #2294b2;
-    --main-color: #2294b2;
-
-    --md-primary-fg-color: var(--main-color);
-    --md-accent-fg-color: var(--main-color);
-    --md-typeset-a-color: var(--main-color) !important;
-
-    --md-footer-bg-color: #1C1C1C;
-    --md-footer-bg-color--dark: #181818;
-
-    --md-primary-fg-color--dark: color-mix(in oklch, var(--main-color) 80%, black);
-
+  --pt-blue: #3776ab;
+  --pt-blue-light: #5a9fd4;
+  --pt-yellow: #ffd43b;
+  --md-primary-fg-color: var(--pt-blue);
+  --md-primary-fg-color--light: var(--pt-blue-light);
+  --md-primary-fg-color--dark: #306998;
+  --md-accent-fg-color: #f2b705;
+  --md-typeset-a-color: var(--pt-blue);
+  --md-footer-bg-color: #0f172a;
+  --md-footer-bg-color--dark: #0b1120;
 }
 
 [data-md-color-scheme="slate"] {
-    --md-default-bg-color: #1b1b1f;
-    --md-code-bg-color: #1c1c1c;
+  --md-default-bg-color: #0f1117;
+  --md-code-bg-color: #161a23;
+  --md-primary-fg-color: #121722;
+  --md-typeset-a-color: var(--pt-blue-light);
+  --md-accent-fg-color: var(--pt-yellow);
 }
 
-.md-header__title {
-    margin-left: 0 !important;
+[data-md-color-scheme="slate"] .md-tabs { background-color: #121722; }
+
+.md-header__title { margin-left: 0 !important; }
+.md-header__button.md-logo img { height: 1.6rem; }
+
+/* home hero */
+.pt-hero {
+  background: radial-gradient(ellipse at 80% 20%, rgba(255, 212, 59, .18), transparent 55%),
+              radial-gradient(ellipse at 10% 90%, rgba(55, 118, 171, .35), transparent 60%),
+              #0f172a;
+  color: #f8fafc;
 }
+.pt-hero__inner {
+  max-width: 61rem; margin: 0 auto; padding: 4rem 1.2rem 3.5rem;
+  display: flex; align-items: center; gap: 2rem;
+}
+.pt-hero__text { flex: 1 1 0; }
+.pt-hero h1 { font-size: 2.6rem; line-height: 1.15; font-weight: 800; margin: 0 0 1rem; color: #f8fafc; }
+.pt-hero p { font-size: .95rem; color: #cbd5e1; max-width: 34rem; }
+.pt-py { color: var(--pt-blue-light); }
+.pt-tauri { color: var(--pt-yellow); }
+.pt-hero__cta { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.4rem 0; }
+.pt-hero .md-button {
+  display: inline-block; padding: .65em 1.5em; font-size: .8rem; font-weight: 700;
+  border: .1rem solid #475569; border-radius: .4rem; color: #f8fafc; transition: all .15s;
+}
+.pt-hero .md-button--primary { background: var(--pt-yellow); border-color: var(--pt-yellow); color: #0f172a; }
+.pt-hero .md-button:hover { border-color: var(--pt-yellow); color: var(--pt-yellow); }
+.pt-hero .md-button--primary:hover { color: #0f172a; filter: brightness(1.08); }
+.pt-hero__cmd {
+  display: inline-block; margin: 0; padding: .7rem 1rem; border-radius: .4rem;
+  background: rgba(15, 23, 42, .8); border: 1px solid #334155; font-size: .75rem; color: #e2e8f0;
+}
+.pt-hero__logo { width: 15rem; flex: 0 0 auto; filter: drop-shadow(0 10px 30px rgba(0,0,0,.35)); }
+@media (max-width: 52rem) {
+  .pt-hero__logo { display: none; }
+  .pt-hero h1 { font-size: 2rem; }
+}
+
+/* feature cards on the home page */
+.md-typeset .grid.cards > ul > li { border-radius: .5rem; }
+.md-typeset .grid.cards > ul > li:hover { border-color: var(--pt-yellow); }
+
+/* dark header in both schemes, so the two-tone logo always reads */
+.md-header, .md-tabs { background-color: #0f172a; color: #f8fafc; }
+[data-md-color-scheme="slate"] .md-header, [data-md-color-scheme="slate"] .md-tabs { background-color: #121722; }

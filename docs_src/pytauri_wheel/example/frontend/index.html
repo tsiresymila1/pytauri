@@ -8,7 +8,7 @@
     <body>
         <button onclick="greet()">Click me</button>
         <script>
-            // 🤓 NOTE: you must set `[app.withGlobalTauri] = true` in `Tauri.toml,
+            // 🤓 NOTE: you must set `withGlobalTauri = true` in the `[app]` table of `app.toml`,
             // or you can't use `window.__TAURI__` in the frontend.
             async function greet() {
                 const message =

@@ -3,23 +3,23 @@
 !!! info
     FastAPI has a brief tutorial about `async` that you might find interesting: <https://fastapi.tiangolo.com/async/>
 
-PyTauri/Tauri runtime model:
+Runtime model of a PyTauri Next app:
 
-1. The main thread is used for Tauri App's window/webview event loop
-2. Tauri (Rust part) uses [tokio multi-threaded async runtime] to execute asynchronous code like IPC commands
-3. PyTauri uses [anyio.from_thread.BlockingPortal][] async runtime in a separate thread to execute asynchronous code like IPC commands
+1. The main thread runs the window/webview event loop
+2. The native runtime (Rust) uses a [tokio multi-threaded async runtime] to execute asynchronous code like IPC commands
+3. Python uses an [anyio.from_thread.BlockingPortal][] async runtime in a separate thread to execute asynchronous code like IPC commands
 
 [tokio multi-threaded async runtime]: https://docs.rs/tokio/1.46.0/tokio/runtime/index.html#multi-thread-scheduler
 
 ---
 
-You might notice that some Tauri/PyTauri APIs use synchronous callbacks, such as:
+You might notice that some APIs use synchronous callbacks, such as:
 
-- `Listener` ([Tauri](https://docs.rs/tauri/2.6.0/tauri/trait.Listener.html)/[PyTauri][pytauri.Listener])
-- `AppHandle::on_menu_event` ([Tauri](https://docs.rs/tauri/2.6.0/tauri/struct.AppHandle.html#method.on_menu_event)/[PyTauri][pytauri.AppHandle.on_menu_event])
+- `Listener` ([Rust](https://docs.rs/tauri/2.6.0/tauri/trait.Listener.html)/[Python][pytauri.Listener])
+- `AppHandle::on_menu_event` ([Rust](https://docs.rs/tauri/2.6.0/tauri/struct.AppHandle.html#method.on_menu_event)/[Python][pytauri.AppHandle.on_menu_event])
 - etc.
 
-These synchronous callbacks execute either in the main thread or in Tauri's tokio multi-threaded async runtime. However, one thing is certain: they will never execute in PyTauri's anyio async runtime.
+These synchronous callbacks execute either in the main thread or in the tokio multi-threaded async runtime of the native runtime. However, one thing is certain: they will never execute in the Python anyio async runtime.
 
 Unlike the tokio runtime in Rust, Python's async runtimes (`anyio`/`asyncio`/`trio`) are not thread-safe.
 
@@ -34,15 +34,15 @@ This means you cannot directly use Python's async APIs (like [anyio.create_task_
 
 Fortunately, anyio provides some methods to achieve this, such as [BlockingPortal.call][anyio.from_thread.BlockingPortal.call], etc: <https://anyio.readthedocs.io/en/stable/threads.html#calling-asynchronous-code-from-an-external-thread>.
 
-However, using this approach directly is not very ergonomic. Therefore, `pytauri` provides some utility tools to simplify this process since `v0.7`.
+However, using this approach directly is not very ergonomic. Therefore, `pytauri_utils` provides some utility tools to simplify this process since `v0.7`.
 
 ## Async Tools
 
 The [pytauri_utils.async_tools][] module provides some tools to simplify the process of using async APIs in synchronous callbacks/contexts.
 
 !!! tip
-    `pytauri_utils` is distributed as part of the [`pytauri`](https://pypi.org/project/pytauri/) package on PyPI.
-    Therefore, running `pip install pytauri` will also install it.
+    `pytauri_utils` is distributed as part of the [`pytauri-next`](https://pypi.org/project/pytauri-next/) package on PyPI
+    (also installed by `pytauri-next-wheel`). Therefore, running `pip install pytauri-next` will also install it.
 
 First, let's add [AsyncTools][pytauri_utils.async_tools.AsyncTools] to the [App State](../tutorial/state-management.md):
 

@@ -1,6 +1,6 @@
 # Using Unreleased Commits
 
-Since `v0.5`, all `pytauri` packages support installation from a Git repository via branch, commit `SHA`, or PR (pull request).
+All PyTauri Next packages support installation from the [Git repository](https://github.com/tsiresymila1/pytauri) via branch, commit `SHA`, or PR (pull request).
 
 ## Install Rust crate from source
 
@@ -10,13 +10,14 @@ Append this to your `Cargo.toml` file:
 
 ```toml
 [patch.crates-io]
-pytauri = { git = "https://github.com/pytauri/pytauri.git", branch = "main" }
-pytauri-core = { git = "https://github.com/pytauri/pytauri.git", branch = "main" }
-tauri-plugin-pytauri = { git = "https://github.com/pytauri/pytauri.git", branch = "main" }
-# other pytauri dependencies which you need ...
+pytauri-next = { git = "https://github.com/tsiresymila1/pytauri.git", branch = "main" }
+pytauri-next-core = { git = "https://github.com/tsiresymila1/pytauri.git", branch = "main" }
+tauri-plugin-pytauri-next = { git = "https://github.com/tsiresymila1/pytauri.git", branch = "main" }
+# other PyTauri Next crates which you need, e.g. `pytauri-next-pyo3-utils` ...
 ```
 
-This will force all your dependencies to use `pytauri` from Git instead of `crates.io`.
+The keys are the crates.io package names (`pytauri-next`, ...), not the renamed dependency names (`pytauri`, ...) of your `[dependencies]`.
+This will force all your dependencies to use these crates from Git instead of `crates.io`.
 
 ## Install Python package from source
 
@@ -26,14 +27,19 @@ Append this to your `pyproject.toml` file:
 
 ```toml
 [tool.uv.sources]
-pytauri = { git = 'https://github.com/pytauri/pytauri.git', branch = "main", subdirectory = "python/pytauri" }
-# other pytauri dependencies which you need ...
+pytauri-next = { git = "https://github.com/tsiresymila1/pytauri.git", branch = "main", subdirectory = "python/pytauri" }
+pytauri-next-wheel = { git = "https://github.com/tsiresymila1/pytauri.git", branch = "main", subdirectory = "python/pytauri-wheel" }
+pytauri-next-cli = { git = "https://github.com/tsiresymila1/pytauri.git", branch = "main", subdirectory = "python/pytauri-next-cli" }
+# only the packages which you need ...
 ```
+
+!!! warning
+    `pytauri-next-wheel` built from source compiles its Rust extension module, so it needs the [Rust prerequisites](tutorial/index.md).
 
 !!! tip
     You can check the `[tool.uv.workspace]` section in [pyproject.toml] to find the `subdirectory` for each package.
 
-    [pyproject.toml]: https://github.com/pytauri/pytauri/blob/main/pyproject.toml
+    [pyproject.toml]: https://github.com/tsiresymila1/pytauri/blob/main/pyproject.toml
 
 ## Install JS package from source
 
@@ -47,7 +53,7 @@ npm i https://pkg.pr.new/tauri-plugin-pytauri-next-api@main
 ```
 
 !!! tip
-    To replace the pytauri version used by dependencies transitively, you should use [npm overrides] or [pnpm overrides].
+    To replace the `tauri-plugin-pytauri-next-api` version used by dependencies transitively, you should use [npm overrides] or [pnpm overrides].
 
     [npm overrides]: https://docs.npmjs.com/cli/v11/configuring-npm/package-json#overrides
     [pnpm overrides]: https://pnpm.io/settings#overrides

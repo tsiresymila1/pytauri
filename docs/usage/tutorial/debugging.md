@@ -1,11 +1,11 @@
 # Debugging
 
-## PyTauri Runtime
+## Runtime Information
 
-You can use the following APIs to inspect the current pytauri runtime configuration:
+You can use the following APIs to inspect the current runtime configuration:
 
-- [pytauri.IS_DEV][pytauri.IS_DEV]: Indicates if running in `tauri dev` mode
-- [pytauri.VERSION][pytauri.VERSION]: The current version of tauri
+- [pytauri.IS_DEV][pytauri.IS_DEV]: Indicates if the native runtime runs in development mode
+- [pytauri.VERSION][pytauri.VERSION]: The version of the `tauri` crate used by the native runtime
 - [pytauri.webview_version][pytauri.webview_version]: The current version of the webview
 
 ## Debug in VSCode
@@ -99,7 +99,10 @@ Add the following code to your app:
 --8<-- "docs_src/tutorial/debugging/__main__.py"
 ```
 
-Start your app:
+Start your app with `pnpm tauri dev`.
+
+!!! note "Python-only projects"
+    `uv run pytauri-next dev` calls the `main()` of your package directly (not `__main__.py`), so put the debugging code at the start of `main()` in `src-python/<package>/__init__.py`, then start the app with the same environment variables and `uv run pytauri-next dev` instead of `pnpm tauri dev`.
 
 === "windows"
     ```powershell

@@ -1,12 +1,16 @@
 # Build Standalone Binary
 
-pytauri can be distributed as a Python wheel or compiled into a standalone executable (a regular Tauri application).
+!!! tip "Python only?"
+    With `pytauri-next-wheel`, `pytauri-next build` does all of this for you: it embeds a trimmed standalone Python and makes `.app`/`.dmg` (macOS), `.deb`/AppImage (Linux) and `.exe` + NSIS installer (Windows) bundles, without Rust.
+    See [Distribute](../../distribute/index.md).
 
-Unlike packaging with `pyinstaller` after building as a wheel, compiling pytauri into an executable allows you to enjoy all the benefits brought by `tauri-cli`.
+A Rust app embedding Python can be distributed as a Python wheel, or compiled into a standalone executable bundled by `tauri-cli`.
+
+Unlike packaging with `pyinstaller` after building as a wheel, compiling the app into an executable lets `tauri-cli` make the platform installers for you.
 
 ## Get portable Python
 
-We will bundle [python-build-standalone](https://github.com/indygreg/python-build-standalone) as a portable Python for distribution.
+We will bundle [python-build-standalone](https://github.com/astral-sh/python-build-standalone) as a portable Python for distribution.
 
 Please [download the Python version](https://gregoryszorc.com/docs/python-build-standalone/main/running.html#obtaining-distributions) you need. Usually, you will use these versions:
 
@@ -145,7 +149,7 @@ Configure `RUSTFLAGS`:
 === "unix"
     - There is currently an [issue](https://github.com/astral-sh/python-build-standalone/issues/374) with the `sysconfig` of `python-build-standalone`,
         which causes `pyo3` to fail to automatically find `libpython3` during compilation, so we need to set it manually.
-    - We use tauri's [`resource_dir`](https://docs.rs/tauri-utils/latest/tauri_utils/platform/fn.resource_dir.html) to bundle the portable Python,
+    - We use the [`resource_dir`](https://docs.rs/tauri-utils/latest/tauri_utils/platform/fn.resource_dir.html) of the `tauri` crate to bundle the portable Python,
         so we need to set `rpath` to tell our binary how to find the bundled `libpython3` at runtime.
 
     === "linux"

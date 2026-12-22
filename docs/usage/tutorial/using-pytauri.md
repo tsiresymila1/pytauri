@@ -1,4 +1,4 @@
-# Using PyTauri
+# Using PyTauri Next
 
 !!! note
     The dependency versions specified in the following tutorial are the versions at the time of writing. There may be newer versions available when you use it.
@@ -38,7 +38,7 @@ name = "tauri-app"  # (1)!
 version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.9"
-dependencies = ["pytauri == 0.8.*"]  # (2)!
+dependencies = ["pytauri-next == 0.9.*"]  # (2)!
 
 [project.entry-points.pytauri]
 ext_mod = "tauri_app.ext_mod"
@@ -52,7 +52,7 @@ find = { where = ["python"] }  # (3)!
 ```
 
 1. your python package name.
-2. This is the version at the time of writing this tutorial. There may be a newer version of pytauri available when you use it.
+2. The PyPI package `pytauri-next` provides the `pytauri`, `pytauri_plugins` and `pytauri_utils` modules. Keep its minor version the same as the `pytauri-next` crate below. This is the version at the time of writing this tutorial; there may be a newer one when you use it.
 3. the folder where your python code is stored, i.e., `src-tauri/python`.
 
 !!! tip
@@ -76,7 +76,7 @@ Add following code:
 --8<-- "docs_src/tutorial/using_pytauri/__main__.py"
 ```
 
-## Run pytauri from rust
+## Run Python from Rust
 
 Add following dependencies to `Cargo.toml`:
 
@@ -93,14 +93,14 @@ required-features = ["pytauri/standalone"]
 
 [dependencies]
 # ...
-pytauri = { version = "0.8" }  # (1)!
-pyo3 = { version = "0.25" }  # (2)!
+pytauri = { package = "pytauri-next", version = "0.9" }  # (1)!
+pyo3 = { version = "0.29" }  # (2)!
 ```
 
-1. This is the version at the time of writing this tutorial. There may be a newer version of pytauri available when you use it.
-2. This is the version at the time of writing this tutorial. There may be a newer version of pytauri available when you use it.
+1. The crate is published on crates.io as `pytauri-next`; `package = "pytauri-next"` keeps the dependency (and library) name `pytauri`, so you write `use pytauri::...` and `pytauri/<feature>`. This is the version at the time of writing this tutorial; there may be a newer one when you use it.
+2. Use the same `pyo3` version as the `pytauri-next` crate.
 
-Also, enable the `pytauri/standalone` feature:
+Also, enable the `pytauri/standalone` feature when `tauri-cli` builds the app:
 
 ```json title="src-tauri/tauri.conf.json"
 {
@@ -143,6 +143,9 @@ Run `#!bash pnpm tauri dev`, and after recompiling, you will see a window simila
 
 Try modifying the Python code, and you will notice that the Python code is quickly reloaded **without needing to recompile the Rust code**.
 
+!!! tip
+    The `pytauri-next dev` command of the Python-only path gives the same hot reload without any of this setup: see [`pytauri-next dev`](../../reference/cli.md#dev).
+
 ## Next Steps
 
-Next, we will demonstrate how to package your application.
+Next, we will call Python from the frontend, then package the app.

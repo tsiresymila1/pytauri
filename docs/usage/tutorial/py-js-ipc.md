@@ -4,30 +4,30 @@
     **See [concepts/ipc](../concepts/ipc.md) for more information.**
 
 !!! tip
-    **Also, see [Async Recipes](../concepts/async.md) for how to work smoothly with asynchronous PyTauri.**
+    **Also, see [Async Recipes](../concepts/async.md) for how to work smoothly with async Python code.**
 
 ---
 
-pytauri implements the same IPC API as tauri. You can use it through [pytauri.Commands][].
+The Python IPC API follows the command model of the Rust `tauri` crate. You can use it through [pytauri.Commands][].
 
-This tutorial will demonstrate how to use pytauri's IPC API by rewriting the `fn greet` command in `src-tauri/src/lib.rs` in Python.
+This tutorial will demonstrate how to use the Python IPC API by rewriting the `fn greet` command in `src-tauri/src/lib.rs` in Python.
 
-## Enable pytauri ipc permission
+## Enable the IPC permission
 
-pytauri internally implements IPC through `tauri-plugin-pytauri`.
-You need to add it to the dependencies so that you can enable its permission in tauri.
+Python IPC is implemented by the `tauri-plugin-pytauri-next` crate (library name `tauri_plugin_pytauri`, plugin identifier `pytauri-next`).
+You need to add it to the dependencies so that you can enable its permission in your capabilities.
 
 ```toml title="src-tauri/Cargo.toml"
 # ...
 
 [dependencies]
 # ...
-tauri-plugin-pytauri = { version = "0.8" }  # (1)!
+tauri-plugin-pytauri = { package = "tauri-plugin-pytauri-next", version = "0.9" }  # (1)!
 ```
 
-1. This is the version at the time of writing this tutorial. There may be a newer version of pytauri available when you use it.
+1. Keep the same version as the `pytauri-next` crate. This is the version at the time of writing this tutorial; there may be a newer one when you use it.
 
-Refer to <https://tauri.app/security/capabilities/> to add the permission:
+Add the `pytauri-next:default` permission (it allows the `plugin:pytauri-next|pyfunc` command used by `pyInvoke`), see <https://tauri.app/security/capabilities/>:
 
 ```json title="src-tauri/capabilities/default.json"
 {
@@ -43,7 +43,7 @@ Refer to <https://tauri.app/security/capabilities/> to add the permission:
 
 ### install dependencies
 
-pytauri relies on [pydantic](https://github.com/pydantic/pydantic) for serialization and validation, and on [anyio](https://github.com/agronholm/anyio) for `asyncio`/`trio` support.
+PyTauri Next relies on [pydantic](https://github.com/pydantic/pydantic) for serialization and validation, and on [anyio](https://github.com/agronholm/anyio) for `asyncio`/`trio` support.
 
 Therefore, you need to install these dependencies:
 
@@ -78,7 +78,7 @@ see [concepts/ipc](../concepts/ipc.md) for more information.
 
 ## IPC in JavaScript
 
-pytauri provides an API similar to the [`invoke`](https://tauri.app/reference/javascript/api/namespacecore/#invoke) function in `@tauri-apps/api/core` through `tauri-plugin-pytauri-next-api`.
+The npm package `tauri-plugin-pytauri-next-api` provides `pyInvoke`, which works like the [`invoke`](https://tauri.app/reference/javascript/api/namespacecore/#invoke) function of `@tauri-apps/api/core`.
 
 First, install it: `#!bash pnpm add tauri-plugin-pytauri-next-api`.
 

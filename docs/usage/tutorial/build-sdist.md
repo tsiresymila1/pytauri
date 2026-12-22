@@ -1,8 +1,11 @@
 # Build Python Source (sdist) distribution
 
+!!! tip "Python only?"
+    With `pytauri-next-wheel`, `pytauri-next build` builds the wheel and sdist of your app (no Rust involved): see [Distribute](../../distribute/index.md).
+
 ## setuptools-rust
 
-When you want to distribute your app in Python format, you need to compile pytauri into a Python extension module file, instead of providing it in memory through `pytauri::standalone` in the `main.rs` executable.
+When you want to distribute your app in Python format, you need to compile your Rust code (the `ext_mod` of `lib.rs`) into a Python extension module file, instead of providing it in memory through `pytauri::standalone` in the `main.rs` executable.
 
 To do this, we need to use [setuptools-rust](https://github.com/PyO3/setuptools-rust).
 
@@ -84,7 +87,7 @@ You will also need to tell Setuptools that the Rust files are required to build 
 
 ## Build sdist
 
-- Build frontend assets first: `#!bash pnpm build` (see `build.beforeBuildCommand` in `tau.conf.json`).
+- Build frontend assets first: `#!bash pnpm build` (see `build.beforeBuildCommand` in `tauri.conf.json`).
 
 - Now you can build only sdist: `#!bash uv build src-tauri --sdist`.
 

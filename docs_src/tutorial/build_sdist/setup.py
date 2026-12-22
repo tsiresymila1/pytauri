@@ -18,7 +18,7 @@ setup(
                 # see: <https://pyo3.rs/v0.23.3/building-and-distribution.html#the-extension-module-feature>,
                 # required to build the extension module
                 "pyo3/extension-module",
-                # This feature tells Tauri to use embedded frontend assets instead of using a frontend development server.
+                # This feature tells the `tauri` crate to use embedded frontend assets instead of using a frontend development server.
                 # Usually, this feature is enabled by `tauri-cli`, here we enable it manually.
                 "tauri/custom-protocol",
             ],

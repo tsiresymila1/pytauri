@@ -4,10 +4,11 @@
 
 Ref:
 
-- <https://tauri.app/develop/calling-rust/>
 - [pytauri.ipc.Commands][]
+- [Calling Python from the Frontend](../../develop/calling-python.md): the task-oriented guide
+- <https://tauri.app/develop/calling-rust/>: the commands of the Rust `tauri` crate, which this API mirrors
 
-PyTauri implements IPC API consistent with rust tauri. Reading tauri's documentation is like reading PyTauri's documentation.
+The Python IPC API follows the command model of the Rust `tauri` crate, so its documentation applies to PyTauri Next as well.
 
 ### Commands
 
@@ -61,7 +62,7 @@ For types like `str`, it would be cumbersome to explicitly declare `#!python Str
 
 #### Generate Invoke Handler for App
 
-To execute async commands, we need an async runtime. We use [anyio.from_thread.BlockingPortal][] as the async runtime in a child thread (the main thread is used for the Tauri app's event loop).
+To execute async commands, we need an async runtime. We use [anyio.from_thread.BlockingPortal][] as the async runtime in a child thread (the main thread runs the app's window event loop).
 
 Refer to the [anyio docs](https://anyio.readthedocs.io/en/stable/threads.html#calling-asynchronous-code-from-an-external-thread) for more information.
 
@@ -70,7 +71,8 @@ You can obtain a `BlockingPortal` as follows:
 - [anyio.from_thread.start_blocking_portal][]
 - [anyio.from_thread.BlockingPortalProvider][]
 
-After that, you generate an `invoke_handler` and pass it to the `App`, similar to Rust's `tauri::generate_handler`:
+After that, you generate an `invoke_handler` and pass it to the `App`, similar to Rust's `tauri::generate_handler`.
+Projects created by `pytauri-next new` already do this in `main()` (see [Project Structure](../../start/project-structure.md)):
 
 ```python
 --8<-- "docs_src/concepts/ipc/gen_handler.py"
@@ -88,11 +90,13 @@ You can also spawn tasks in the async runtime (in the child thread) from the mai
 
 #### Calling Commands
 
+`pyInvoke` comes from the npm package `tauri-plugin-pytauri-next-api`. The frontend needs the `"pytauri-next:default"` permission in its capabilities (already granted in projects created by `pytauri-next new`).
+
 ```typescript
 --8<-- "docs_src/concepts/ipc/calling_cmd.ts"
 ```
 
-The usage of `pyInvoke` is exactly the same as Tauri's `invoke`:
+`pyInvoke` takes the same arguments as `invoke` from `@tauri-apps/api/core`:
 
 - <https://tauri.app/develop/calling-rust/#basic-example>
 - <https://tauri.app/reference/javascript/api/namespacecore/#invoke>
@@ -123,6 +127,7 @@ When passing binary data, you may find it useful to send and access custom reque
 
 Ref:
 
+- [Calling the Frontend from Python](../../develop/calling-frontend.md): the task-oriented guide
 - <https://tauri.app/develop/calling-frontend/>
 - [pytauri.ipc.JavaScriptChannelId][] and [pytauri.ipc.Channel][]
 - [pytauri.webview.WebviewWindow.eval][]
@@ -157,13 +162,13 @@ Ref:
 - [pytauri.Listener][]
 - [pytauri.Emitter][]
 
-> Tauri ships a simple event system you can use to have bi-directional communication between Rust and your frontend.
->
-> The event system was designed for situations where small amounts of data need to be streamed or you need to implement a multi consumer multi producer pattern (e.g. push notification system).
->
-> The event system is not designed for low latency or high throughput situations. See the channels section for the implementation optimized for streaming data.
->
-> The major differences between a Tauri command and a Tauri event are that events have no strong type support, event payloads are always JSON strings making them not suitable for bigger messages and there is no support of the capabilities system to fine grain control event data and channels.
+The event system provides bi-directional communication between the backend (Python or Rust) and your frontend.
+
+It is designed for situations where small amounts of data need to be streamed, or where you need a multi-consumer multi-producer pattern (e.g. a push notification system).
+
+It is not designed for low latency or high throughput: use [channels](#channels) to stream data.
+
+Compared to commands, events have no strong type support, their payloads are always JSON strings (unsuitable for big messages), and the capabilities system cannot restrict them.
 
 See:
 

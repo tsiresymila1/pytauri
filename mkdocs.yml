@@ -1,14 +1,19 @@
-site_name: PyTauri
-site_url: https://pytauri.github.io/pytauri/
+site_name: PyTauri Next
+site_description: Build small, fast desktop apps with Python and a web frontend.
+site_url: https://pytauri-next.vercel.app/
 
-repo_url: https://github.com/pytauri/pytauri/
-repo_name: pytauri/pytauri
+repo_url: https://github.com/tsiresymila1/pytauri/
+repo_name: tsiresymila1/pytauri
 
 edit_uri: edit/main/docs/
 
 theme:
   name: material
-  logo: assets/logo-white.svg
+  custom_dir: docs/overrides
+  logo: assets/logo.svg
+  font:
+    text: Inter
+    code: JetBrains Mono
   favicon: assets/favicon.png
   icon:
     repo: octicons/mark-github-24
@@ -21,6 +26,7 @@ theme:
     # # insiders for `9.6.16`: <https://squidfunk.github.io/mkdocs-material/insiders/benefits/#22000-habanero-orange>
     # - navigation.instant.preview
     - navigation.top
+    - navigation.sections
     - navigation.tabs
     - navigation.path
     # - navigation.expand
@@ -193,16 +199,13 @@ plugins:
       type: timeago
   - git-committers:
       enabled: !ENV [CI, false]
-      repository: pytauri/pytauri
+      repository: tsiresymila1/pytauri
       branch: main
 
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/pytauri/
-  # see: https://squidfunk.github.io/mkdocs-material/setup/setting-up-versioning/
-  version:
-    provider: mike
+      link: https://github.com/tsiresymila1/pytauri
 
 watch:
   - python/
@@ -231,35 +234,58 @@ validation:
 # It's used in utils/gen_ref_pages.py
 nav:
   - Home: index.md
-  - Usage:
-      - Tutorial:
-          - usage/tutorial/index.md
-          - usage/tutorial/getting-started.md
-          - usage/tutorial/using-pytauri.md
-          - usage/tutorial/py-js-ipc.md
-          - usage/tutorial/gen-ts.md
-          - usage/tutorial/state-management.md
-          - usage/tutorial/using-plugins.md
-          - usage/tutorial/debugging.md
-          - usage/tutorial/build-sdist.md
-          - usage/tutorial/build-wheel.md
-          - Build Standalone Binary:
-              - usage/tutorial/build-standalone.md
-              - usage/tutorial/build-standalone-cython.md
-      - PyTauri Wheel:
-          - usage/pytauri-wheel/index.md
-      - Concepts:
-          - usage/concepts/index.md
-          - usage/concepts/ipc.md
-          - usage/concepts/async.md
-          - usage/concepts/mutiprocessing.md
+  - Start:
+      - start/index.md
+      - Prerequisites: start/prerequisites.md
+      - Create a Project: start/create-project.md
+      - Project Structure: start/project-structure.md
+  - Develop:
+      - develop/index.md
+      - Calling Python from the Frontend: develop/calling-python.md
+      - Calling the Frontend from Python: develop/calling-frontend.md
+      - State Management: develop/state.md
+      - Configuration: develop/configuration.md
+      - Built-in Plugins: develop/plugins.md
+      - Python Plugins: develop/python-plugins.md
+      - Store: develop/store.md
+      - SQL Plugin: develop/sql.md
+      - TypeScript Client: develop/typescript.md
+      - Debugging: develop/debugging.md
+  - Distribute:
+      - distribute/index.md
+      - macOS: distribute/macos.md
+      - Linux: distribute/linux.md
+      - Windows: distribute/windows.md
+      - Updates: distribute/updates.md
+  - Concepts:
+      - usage/concepts/index.md
+      - usage/concepts/ipc.md
+      - usage/concepts/async.md
+      - usage/concepts/mutiprocessing.md
+  - Advanced (Rust):
+      - usage/tutorial/index.md
+      - usage/tutorial/getting-started.md
+      - usage/tutorial/using-pytauri.md
+      - usage/tutorial/py-js-ipc.md
+      - usage/tutorial/state-management.md
+      - usage/tutorial/using-plugins.md
+      - usage/tutorial/gen-ts.md
+      - usage/tutorial/debugging.md
+      - usage/tutorial/build-sdist.md
+      - usage/tutorial/build-wheel.md
+      - Build Standalone Binary:
+          - usage/tutorial/build-standalone.md
+          - usage/tutorial/build-standalone-cython.md
+      - PyTauri Wheel: usage/pytauri-wheel/index.md
       - Using Unreleased Commits: usage/using-unreleased-commits.md
-  - API Reference:
+  - Reference:
+      - CLI: reference/cli.md
+      - Configuration: reference/config.md
       # NOTE:
       # - DO NOT change `reference/py/`, it's also used in `utils/gen_ref_pages.py`.
       # - Note the trailing slash! see `mkdocs-literate-nav` docs.
-      - py: reference/py/
-      - rs: reference/rs.md
+      - Python API: reference/py/
+      - Rust API: reference/rs.md
   - Contributing:
       - CONTRIBUTING/index.md
   - Changelog:

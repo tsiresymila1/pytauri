@@ -1,5 +1,8 @@
 # Build Python Wheel distribution
 
+!!! tip "Python only?"
+    `pytauri-next-wheel` is the precompiled result of this page: abi3 wheels for Windows, macOS and Linux (CPython >= 3.10). With it, `pytauri-next build` makes a pure-Python wheel of your app (the platform binary comes from the `pytauri-next-wheel` dependency): see [Distribute](../../distribute/index.md).
+
 Although you have built the sdist in the previous step and can build the wheel using `setuptools-rust`, take a look at the output wheel file name `tauri-app-0.1.0-cp39-cp39-linux_x86_64.whl`.
 
 According to <https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/>, this indicates that the wheel can only be used on `CPython == 3.9`.
@@ -63,11 +66,11 @@ cd ..
 
 When you build on `ubuntu 22.04 (glibc 2.35)`, you will get a wheel file named `*-manylinux_2_35_*.whl`. The `manylinux_2_35` tag indicates that the wheel can run on systems with `glibc >= 2.35`.
 
-If you want to support as many systems as possible, you should build the wheel on an older system. However, please note that the dependencies of `tauri v2` require you to use `ubuntu 22+`.
+If you want to support as many systems as possible, you should build the wheel on an older system. However, please note that the system dependencies of the `tauri` crate (v2) require you to use `ubuntu 22+`.
 
 ## Bundle system dependencies with the wheel
 
-According to [PEP513](https://peps.python.org/pep-0513/), the manylinux wheel you built in the previous step can only link to a limited set of system libraries at runtime. To meet this requirement, maturin will copy and bundle these system libraries (including tauri's dependencies) during the build process, similar to how [AppImage](https://appimage.org/) works.
+According to [PEP513](https://peps.python.org/pep-0513/), the manylinux wheel you built in the previous step can only link to a limited set of system libraries at runtime. To meet this requirement, maturin will copy and bundle these system libraries (including the WebView/GTK dependencies of the `tauri` crate) during the build process, similar to how [AppImage](https://appimage.org/) works.
 
 !!! tip
     Not all linked libraries will be bundled. Some libraries commonly found in various Linux distributions will be whitelisted. See more:
@@ -96,7 +99,7 @@ ref: <https://tauri.app/distribute/debian/#debian>
 
 ref: <https://www.maturin.rs/bindings.html#py_limited_apiabi3>
 
-add pyo3 feature `pyo3/abi3-py3*`:
+add the pyo3 feature `pyo3/abi3-py3*`:
 
 ```toml title="src-tauri/pyproject.toml"
 [tool.maturin]
@@ -138,4 +141,4 @@ We indicate the extension module `mod ext_mod` in `lib.rs` to be compiled into t
 !!! Warning
     `pytauri` does not have any opinion on where you place the extension module, but note that in `lib.rs` we specified the extension module name with `#[pyo3(name = "ext_mod")]`, so your extension module file name must match this name.
 
-Finally, we tell pytauri how to find it through `project.entry-points.pytauri.ext_mod = "tauri_app.ext_mod"` in `pyproject.toml`.
+Finally, we tell `pytauri` how to find it through `project.entry-points.pytauri.ext_mod = "tauri_app.ext_mod"` in `pyproject.toml`.

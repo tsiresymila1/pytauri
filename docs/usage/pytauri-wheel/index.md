@@ -1,118 +1,121 @@
-# PyTauri Wheel
+# PyTauri Next Wheel
 
-The `pytauri-wheel` is built using the method described in [`tutorial/build-wheel`](../tutorial/build-wheel.md) to provide a precompiled [pytauri.EXT_MOD][]. This means you can use [pytauri][] without writing any Rust code and needing a Rust compiler.
+`pytauri-next-wheel` (import `pytauri_wheel`) provides a precompiled [pytauri.EXT_MOD][], built with the method described in [`tutorial/build-wheel`](../tutorial/build-wheel.md), together with the built-in plugins. This means you can use [pytauri][] without writing any Rust code and without a Rust compiler.
+
+It is the runtime of the recommended, Python-only path: the `pytauri-next` CLI (package `pytauri-next-cli`) creates, runs and bundles apps built on it. **If you are starting a new app, follow [Create a Project](../../start/create-project.md)**; this page describes what `pytauri-next-wheel` provides and how to use it by hand.
 
 ## Installation
 
-### PyPi
+### Prerequisites
 
-#### Prerequisites
+See [Prerequisites](../../start/prerequisites.md). In short, the system webview:
 
 === "windows"
 
-    Install WebView2 by visiting the [WebView2 Runtime download section](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section). Download the "Evergreen Bootstrapper" and install it.
+    WebView2, part of Windows 10 and 11. On older systems, install it from the [WebView2 Runtime download section](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section) ("Evergreen Bootstrapper").
 
 === "linux"
 
-    As mentioned in <https://tauri.app/distribute/debian/#debian>:
-
     - `libwebkit2gtk-4.1-0`
     - `libgtk-3-0`
-    - `libappindicator3-1`
+    - `libappindicator3-1` (if your app uses the system tray)
 
 === "macOS"
 
     *Nothing*
 
-#### Wheel
+### Wheel
 
-We provide precompiled Wheels for the following platforms and supported Python versions:
+We provide precompiled [abi3](https://docs.python.org/3/c-api/stable.html) wheels, one per platform, for **CPython >= 3.10**:
 
 | OS | Arch |
 | --- | --- |
-| windows-2022 | x64 |
-| windows-11 | arm64[^py-win-arm] |
-| manylinux_2_35 | x64, arm64 |
-| macOS-13 | intel |
-| macOS-14 | arm64 |
+| Windows | x64, arm64[^py-win-arm] |
+| manylinux_2_35 (glibc >= 2.35, e.g. Ubuntu 22.04+) | x64, arm64 |
+| macOS | Intel, Apple Silicon |
 
 [^py-win-arm]:
     Only Python >= 3.11 supports arm64 on Windows, refer to [setup-python](https://github.com/actions/setup-python/issues/715#issue-1846474433) and [python-build-standalone](https://github.com/astral-sh/python-build-standalone/pull/387#issuecomment-2818671913).
 
 ```bash
-pip install "pytauri-wheel == 0.8.*"  # (1)!
+pip install "pytauri-next-wheel == 0.9.*"  # (1)!
 ```
 
-1. This is the version at the time of writing this tutorial. There may be a newer version of pytauri available when you use it.
+1. This is the version at the time of writing. There may be a newer version available when you use it. It installs `pytauri-next` (the `pytauri`, `pytauri_plugins` and `pytauri_utils` modules) as a dependency.
+
+Projects created by `pytauri-next new` already depend on it.
 
 ### Sdist
 
-If the above platform and Python version requirements are not met, the `Wheel` will be automatically built (compiled) from the [`source distribution`](https://packaging.python.org/en/latest/discussions/package-formats/#what-is-a-source-distribution) when installing from `pypi`.
+If the above platform and Python version requirements are not met, the wheel will be automatically built (compiled) from the [`source distribution`](https://packaging.python.org/en/latest/discussions/package-formats/#what-is-a-source-distribution) when installing from PyPI.
 
-This requires you to meet the [`tutorial/#prerequisites`](../tutorial/index.md#prerequisites).
+This requires you to meet the [Rust prerequisites](../tutorial/index.md).
 
 ## Usage
 
-The development experience of `pytauri-wheel` is almost the same as Rust `tauri`. You can find a complete example in [examples/tauri-app-wheel].
+The CLI generates and manages everything below for you; see [Project Structure](../../start/project-structure.md) for the layout it creates. You can also find a complete example in [examples/tauri-app-wheel].
 
-[examples/tauri-app-wheel]: https://github.com/pytauri/pytauri/tree/main/examples/tauri-app-wheel
+[examples/tauri-app-wheel]: https://github.com/tsiresymila1/pytauri/tree/main/examples/tauri-app-wheel
 
-### Tauri Config
+### App config
 
-First, we need to create a `Tauri.toml`, refer to <https://tauri.app/develop/configuration-files/#tauri-config>:
+The app is configured by an `app.toml` file next to your Python code; see [Configuration](../../develop/configuration.md):
 
-```toml title="/Tauri.toml"
---8<-- "docs_src/pytauri_wheel/example/Tauri.toml"
+```toml title="app.toml"
+--8<-- "docs_src/pytauri_wheel/example/app.toml"
 ```
 
 !!! tip
-    `pytauri-wheel` also support `tauri.conf.json`, `tauri.conf.json5`, [`tauri.linux.conf.json`](https://tauri.app/develop/configuration-files/#platform-specific-configuration) and etc.
+    Without `app.toml`, `pytauri-next-wheel` reads a `Tauri.toml`, `tauri.conf.json` or `tauri.conf.json5` in the same directory instead (same schema). `app.toml` adds the `[plugins.<name>]` tables that enable the [built-in plugins](#plugins).
 
 ### Capabilities
 
-Refer to：
+Refer to:
 
-- <https://tauri.app/security/capabilities/>
-- [`tutorial/py-js-ipc`](../tutorial/py-js-ipc.md)
+- [Configuration: Capabilities](../../develop/configuration.md#capabilities)
+- [`tutorial/py-js-ipc`](../tutorial/py-js-ipc.md#enable-the-ipc-permission)
 
-Create the following capabilities file to enable `ipc` permissions:
+Create the following capabilities file to enable the `pyInvoke` permission (`pytauri-next:default`):
 
-```toml title="/capabilities/default.toml"
+```toml title="capabilities/default.toml"
 --8<-- "docs_src/pytauri_wheel/example/capabilities/default.toml"
 ```
 
 !!! tip
-    `pytauri-wheel` also support `json` and `json5` capabilities files.
+    `pytauri-next-wheel` also supports `json` and `json5` capabilities files.
 
-### PyTauri Wheel App
+### App code
 
-The final step, refer to:
+Refer to:
 
-- [`tutorial/using-pytauri`](../tutorial/using-pytauri.md)
-- [`tutorial/py-js-ipc/`](../tutorial/py-js-ipc.md)
+- [Calling Python from the Frontend](../../develop/calling-python.md)
+- [concepts/ipc](../concepts/ipc.md)
 - [pytauri][] API
 - [pytauri_wheel][] API
 
-```py title="/main.py"
+```py title="main.py"
 --8<-- "docs_src/pytauri_wheel/example/main.py:code"
 ```
 
-!!! note
-    The frontend assets directory must the same as the `[build].frontendDist` in `Tauri.toml`.
+- [context_factory(APP_DIR)][pytauri_wheel.lib.context_factory] reads `app.toml`, `capabilities/` and `icons/` from `APP_DIR`.
+- [plugins(APP_DIR)][pytauri_wheel.lib.plugins] returns the built-in plugins enabled in `app.toml`.
 
-```html title="/frontend/index.html"
+!!! note
+    The frontend assets directory must be the same as `[build].frontendDist` in `app.toml`.
+
+```html title="frontend/index.html"
 --8<-- "docs_src/pytauri_wheel/example/frontend/index.html"
 ```
 
-You get following directory structure:
+You get the following directory structure:
 
 ```
-📁 {SRC_TAURI_DIR}
+📁 {APP_DIR}
 ├── 📁 capabilities
 │   └─── 📄 default.toml
 ├── 📁 frontend
 │   └─── 📄 index.html
-├── 📄 Tauri.toml
+├── 📄 app.toml
 └── 📄 main.py
 ```
 
@@ -124,20 +127,17 @@ python main.py
 
 ## Development Mode
 
-If you want to use frontend dev server such as `vite` in development, or you want to dynamically/programmatically set tarui config, please refer to [pytauri_wheel.lib.context_factory(tauri_config)][]
+`pytauri-next dev` runs `build.beforeDevCommand`, points the app to `build.devUrl` and hot reloads your Python code: see [`pytauri-next dev`](../../reference/cli.md#dev).
 
-## PyTauri Plugins
+Without the CLI, pass the config to merge into `app.toml` with the `tauri_config` argument of [pytauri_wheel.lib.context_factory(tauri_config)][], as the `DEV_SERVER` variable does in the example above.
 
-`pytauri-wheel` enables all [pytauri plugin features](../tutorial/using-plugins.md#all-plugins-we-support).
+## Plugins
 
-As long as you have completed the Python and frontend initialization steps described in [tutorial/using-plugins](../tutorial/using-plugins.md#install-tauri-plugin):
+`pytauri-next-wheel` ships all the [plugins that have Python bindings](../tutorial/using-plugins.md#plugins-with-python-bindings), precompiled. Enable one with a `[plugins.<name>]` table in `app.toml` (or `pytauri-next add <name>`) and pass [plugins(APP_DIR)][pytauri_wheel.lib.plugins] to the builder: its default permissions are granted to every window. See [Built-in Plugins](../../develop/plugins.md).
 
-- Registering the plugin from Python
-- Adding the required permissions to your capabilities file
+Plugins that need code, such as `single-instance` (it takes a callback), are [registered from Python](../tutorial/using-plugins.md#install-the-plugin) instead.
 
-you can use plugins in both Python and the frontend.
-
-For example, the [tauri-plugin-dialog](https://tauri.app/plugin/dialog/) can be used in the frontend as follows:
+You can then use the plugins in both Python (`pytauri_plugins`) and the frontend. For example, the dialog plugin can be used in the frontend as follows:
 
 ```js
 import { ask } from '@tauri-apps/plugin-dialog';
@@ -147,9 +147,11 @@ import { ask } from '@tauri-apps/plugin-dialog';
 
 ## Best Practices
 
-Although the above example uses `pytauri-wheel` as a single-file script (`python main.py`), we strongly recommend that you organize your project in the [standard `pyproject.toml`](https://docs.astral.sh/uv/concepts/projects/) way as shown in [examples/tauri-app-wheel], and generate a venv *standalone*[^venv-standalone-exe] executable via [`[project.scripts]` / `[project.gui-scripts]`](https://docs.astral.sh/uv/concepts/projects/config/#command-line-interfaces) ([example](https://github.com/pytauri/pytauri/blob/10206e89f4925b35569c93d6797bfd401dea267b/examples/tauri-app-wheel/python/pyproject.toml#L14-L18)).
+Although the above example uses `pytauri-next-wheel` as a single-file script (`python main.py`), we strongly recommend organizing your project in the [standard `pyproject.toml`](https://docs.astral.sh/uv/concepts/projects/) way, as `pytauri-next new` does (see [Project Structure](../../start/project-structure.md) and [examples/tauri-app-wheel]), with a *standalone*[^venv-standalone-exe] executable generated via [`[project.scripts]` / `[project.gui-scripts]`](https://docs.astral.sh/uv/concepts/projects/config/#command-line-interfaces) ([example](https://github.com/tsiresymila1/pytauri/blob/main/examples/tauri-app-wheel/python/pyproject.toml)).
 
-Some Tauri APIs/plugins (such as `tauri-plugin-deep-link` and `tauri-plugin-single-instance`) assume your app is a *standalone*[^venv-standalone-exe] executable, rather than all scripts sharing the same `python(.exe)` executable.
+Some APIs/plugins (such as `deep-link` and `single-instance`) assume your app is a *standalone*[^venv-standalone-exe] executable, rather than all scripts sharing the same `python(.exe)` executable.
+
+To distribute the app, `pytauri-next build` makes installable bundles with an embedded Python: see [Distribute](../../distribute/index.md).
 
 [^venv-standalone-exe]:
-    Do not confuse this with the pytauri standalone app described in [tutorial/build-standalone](../tutorial/build-standalone.md). Executables generated via `[project.scripts]` / `[project.gui-scripts]` depend on the virtual environment and are not portable/distributable.
+    Do not confuse this with the bundles made by `pytauri-next build`, or with the Rust standalone app described in [tutorial/build-standalone](../tutorial/build-standalone.md). Executables generated via `[project.scripts]` / `[project.gui-scripts]` depend on the virtual environment and are not portable/distributable.

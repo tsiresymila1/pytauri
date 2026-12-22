@@ -4,7 +4,7 @@ When you use `uv pip install` to install your project into `pyembed/python`, you
 
 If you want to protect your source code, you can use [`Cython`](https://github.com/cython/cython/) or [`Nuitka`](https://github.com/Nuitka/Nuitka/) to compile your Python code into binary modules.
 
-We recommend `Cython` because it integrates well with the `setuptools` used by PyTauri.
+We recommend `Cython` because it integrates well with the `setuptools` build used in this tutorial.
 
 ![cythonized](https://github.com/user-attachments/assets/d4ecc6ae-b27f-4b8a-ad3e-28d406cd6ead)
 

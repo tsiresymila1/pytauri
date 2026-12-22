@@ -1,4 +1,3 @@
-"$schema" = "https://schema.tauri.app/config/2"
 productName = "pytauri-wheel-app"
 version = "0.1.0"
 identifier = "com.pytauri-wheel-app.app"
@@ -13,3 +12,6 @@ withGlobalTauri = true
 title = "pytauri-wheel-app"
 width = 800
 height = 600
+
+# enables the built-in dialog plugin and grants its default permissions
+[plugins.dialog]

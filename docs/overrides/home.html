@@ -1,0 +1,21 @@
+{% extends "main.html" %}
+{% block tabs %}
+{{ super() }}
+<section class="pt-hero">
+  <div class="pt-hero__inner">
+    <div class="pt-hero__text">
+      <h1>Build desktop apps<br>with <span class="pt-py">Python</span> + <span class="pt-tauri">Web</span></h1>
+      <p>A tiny native webview window, any web frontend, and your app logic in plain async
+        Python. Installers for macOS, Linux and Windows. No Electron, no Rust required.</p>
+      <div class="pt-hero__cta">
+        <a href="start/create-project/" class="md-button md-button--primary">Get started</a>
+        <a href="start/" class="md-button">What is PyTauri Next?</a>
+      </div>
+      <pre class="pt-hero__cmd"><code>uvx pytauri-next-cli new my-app -t react-ts
+cd my-app && npm install && uv sync
+uv run pytauri-next dev</code></pre>
+    </div>
+    <img class="pt-hero__logo" src="assets/logo.svg" alt="PyTauri Next logo">
+  </div>
+</section>
+{% endblock %}

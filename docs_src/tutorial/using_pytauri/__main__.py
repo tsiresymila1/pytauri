@@ -1,4 +1,4 @@
-"""The main entry point for the Tauri app."""
+"""The main entry point for the app."""
 
 import sys
 from multiprocessing import freeze_support

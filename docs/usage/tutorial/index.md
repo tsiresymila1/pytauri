@@ -1,28 +1,20 @@
 # Prerequisites
 
-!!! info "For Pythoneer"
-    For pure Python (i.e., without Rust) development, you might prefer to use [pytauri-wheel](../pytauri-wheel/index.md) ✨.
+!!! info "Python only? You don't need this section"
+    The recommended path is Python only: [`pytauri-next-wheel`](../pytauri-wheel/index.md) ships the native runtime precompiled, and the `pytauri-next` CLI creates, runs and bundles the app.
+    See [Create a Project](../../start/create-project.md).
+
+    This **Advanced (Rust)** section is for apps that need their own Rust code or Rust plugins: you write a Rust app (in `src-tauri/`, with the `tauri` crate and `cargo tauri`) and embed Python in it with the `pytauri-next` crate.
 
 ---
 
 ## Platforms
 
-- Tier 1: my(author's) primary development environment
-    - Windows 10
-- Tier 2: will got bugs fixed and tested on ci
-    - Linux (WSL2)
-- Tier 3: will not be tested, may not work
-    - MacOS
-    - Windows 7
-
-!!! info
-    I do not have MacOS, so I cannot debug issues on MacOS. That is why it is in Tier 3.
-
-    If you would like better support for MacOS, please consider becoming a maintainer.
+Windows, Linux and macOS. The test suite runs in CI on Ubuntu, Windows and macOS.
 
 ## Python
 
-We support all Python versions that are currently in their lifecycle[^requires-python]. The current version is `>= 3.9`.
+We support all Python versions that are currently in their lifecycle[^requires-python]. The `pytauri-next` package and crates currently support `>= 3.9` (`pytauri-next-wheel` requires `>= 3.10`).
 
 <https://www.python.org/downloads/>
 
@@ -34,7 +26,7 @@ We support all Python versions that are currently in their lifecycle[^requires-p
     To install the Python shared library on RPM based distributions (e.g. Fedora, Red Hat, SuSE), install the `python3-devel` package.
 
 [^requires-python]:
-    We typically (though sometimes earlier) drop support for a python version in the next pytauri minor release after it reaches end-of-life.
+    We typically (though sometimes earlier) drop support for a Python version in the next minor release after it reaches end-of-life.
 
 ## Rust
 
@@ -50,4 +42,6 @@ The *latest*[^msrv] stable version.
 
 ## System Dependencies
 
-- [Tauri Prerequisites](https://tauri.app/start/prerequisites/#system-dependencies)
+The Rust app is built with the `tauri` crate, so you need its system dependencies (C compiler, WebView development libraries, ...):
+
+- <https://tauri.app/start/prerequisites/#system-dependencies>
