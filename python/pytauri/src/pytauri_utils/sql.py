@@ -1,4 +1,4 @@
-"""SQLite for pytauri-next apps: a Python plugin modeled on `tauri-plugin-sql`.
+"""SQLite for pytauri-next apps: a Python plugin.
 
 ```python
 from pytauri import Commands
@@ -26,7 +26,7 @@ with sql.connection(app_handle, "sqlite:app.db") as conn:
 ```
 
 !!! warning
-    Like `tauri-plugin-sql`, the frontend can run any SQL on the databases of the
+    The frontend can run any SQL on the databases of the
     app data directory. Only install this plugin if your frontend is trusted.
 """
 
@@ -67,9 +67,9 @@ class Query(Database):
 
 
 class QueryResult(TypedDict):
-    """Result of `sql:execute`, the same shape as `tauri-plugin-sql`."""
+    """Result of `sql:execute`."""
 
-    rowsAffected: int  # JS naming, like tauri-plugin-sql
+    rowsAffected: int  # JS naming
     lastInsertId: Optional[int]
 
 

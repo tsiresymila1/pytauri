@@ -9,9 +9,11 @@ which means you can normally use the `pytauri` API, except for the following API
 - [pytauri.context_factory][] -> [pytauri_wheel.lib.context_factory][]
 """
 
-from collections.abc import Mapping
+import json
+import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Optional, Union, cast
 
 from pytauri import Builder, Context
 from pytauri import (
@@ -20,9 +22,34 @@ from pytauri import (
 from pytauri import (
     context_factory as pytauri_context_factory,
 )
+from pytauri.plugin import Plugin
 from typing_extensions import TypeAliasType, TypeVar
 
-__all__ = ["builder_factory", "context_factory"]
+if sys.version_info >= (3, 11):
+    from tomllib import loads as _toml_loads
+else:
+    from tomli import (  # pyright: ignore[reportMissingImports]
+        loads as _toml_loads,  # pyright: ignore[reportUnknownVariableType]
+    )
+
+_toml: Callable[[str], dict[str, Any]] = _toml_loads  # pyright: ignore[reportUnknownVariableType]
+
+__all__ = [
+    "APP_CONFIG",
+    "builder_factory",
+    "context_factory",
+    "load_app_config",
+    "plugins",
+]
+
+APP_CONFIG = "app.toml"
+"""The app config file, next to `capabilities/`: the config schema of
+<https://schema.tauri.app/config/2>, where each `[plugins.<name>]` table also
+enables that built-in plugin (see [pytauri_wheel.lib.plugins][])."""
+
+_NO_DEFAULT_PERMISSION = frozenset({"persisted-scope"})
+_CAPABILITY = "app-plugins"
+"""Identifier of the capability granting `<plugin>:default` to the enabled plugins."""
 
 
 _T = TypeVar("_T", infer_variance=True)
@@ -91,4 +118,150 @@ def context_factory(
     if not src_tauri_dir.is_absolute():
         raise ValueError("`src_tauri_dir` must be an absolute path.")
 
+    app_config = load_app_config(src_tauri_dir)
+    if app_config is not None:
+        config = _tauri_config(src_tauri_dir, app_config)
+        if tauri_config is not None:
+            override: Any = (
+                json.loads(tauri_config)
+                if isinstance(tauri_config, (str, bytes))
+                else tauri_config
+            )
+            config = _merge(config, override)
+        tauri_config = config
     return pytauri_context_factory(src_tauri_dir, tauri_config=tauri_config)
+
+
+def load_app_config(src_dir: Path, /) -> Optional[dict[str, Any]]:
+    """`app.toml` in `src_dir`, or `None` without one."""
+    path = src_dir / APP_CONFIG
+    if not path.is_file():
+        return None
+    return _toml(path.read_text("utf-8"))
+
+
+def _plugin_factories() -> dict[str, Callable[[], Plugin]]:
+    from pytauri_plugins import (  # noqa: PLC0415
+        autostart,
+        clipboard_manager,
+        deep_link,
+        dialog,
+        fs,
+        global_shortcut,
+        http,
+        notification,
+        opener,
+        os,
+        persisted_scope,
+        positioner,
+        process,
+        shell,
+        updater,
+        upload,
+        websocket,
+        window_state,
+    )
+
+    return {
+        "autostart": autostart.init,
+        "clipboard-manager": clipboard_manager.init,
+        "deep-link": deep_link.init,
+        "dialog": dialog.init,
+        "fs": fs.init,
+        "global-shortcut": global_shortcut.Builder.build,
+        "http": http.init,
+        "notification": notification.init,
+        "opener": opener.init,
+        "os": os.init,
+        "persisted-scope": persisted_scope.init,
+        "positioner": positioner.init,
+        "process": process.init,
+        "shell": shell.init,
+        "updater": updater.Builder.build,
+        "upload": upload.init,
+        "websocket": websocket.init,
+        "window-state": window_state.Builder.build,
+    }
+
+
+def _enabled(app_config: Mapping[str, Any]) -> list[str]:
+    names = list(app_config.get("plugins", {}))
+    unknown = sorted(set(names) - set(_plugin_factories()))
+    if unknown:
+        raise ValueError(
+            f"{APP_CONFIG}: unknown plugins {unknown}, "
+            f"available: {sorted(_plugin_factories())} "
+            "(single-instance needs a callback: initialize it in code)"
+        )
+    return names
+
+
+def plugins(src_dir: Path, /) -> list[Plugin]:
+    """The built-in plugins enabled in `app.toml`, one `[plugins.<name>]` table each.
+
+    ```toml
+    [plugins.dialog]   # an empty table enables the plugin
+    [plugins.fs]
+    requireLiteralLeadingDot = false   # the plugin's own config
+    ```
+
+    Their `<name>:default` permissions are granted to every window
+    (see [pytauri_wheel.lib.context_factory][]).
+    """
+    app_config = load_app_config(src_dir)
+    if app_config is None:
+        return []
+    factories = _plugin_factories()
+    return [factories[name]() for name in _enabled(app_config)]
+
+
+def _capability_ids(src_dir: Path) -> list[str]:
+    """Identifiers of the capability files in `src_dir/capabilities`."""
+    ids: list[str] = []
+    for path in sorted((src_dir / "capabilities").rglob("*")):
+        if path.suffix == ".toml":
+            data: Any = _toml(path.read_text("utf-8"))
+        elif path.suffix == ".json":
+            data = json.loads(path.read_text("utf-8"))
+        else:
+            continue
+        caps = cast(
+            "list[Any]",
+            data if isinstance(data, list) else data.get("capabilities", [data]),
+        )
+        ids += [str(c["identifier"]) for c in caps if "identifier" in c]
+    return ids
+
+
+def _tauri_config(src_dir: Path, app_config: Mapping[str, Any]) -> dict[str, Any]:
+    """`app_config` as a Tauri config, with a capability for the enabled plugins."""
+    config = dict(app_config)
+    enabled = _enabled(app_config)
+    # an empty table only enables the plugin: plugins without a config reject `{}`
+    config["plugins"] = {k: v for k, v in app_config.get("plugins", {}).items() if v}
+    permissions = [f"{n}:default" for n in enabled if n not in _NO_DEFAULT_PERMISSION]
+    if permissions:
+        app = config["app"] = dict(config.get("app", {}))
+        security = app["security"] = dict(app.get("security", {}))
+        # listing capabilities in the config disables the files that are not listed
+        listed = security.get("capabilities") or _capability_ids(src_dir)
+        security["capabilities"] = [
+            *listed,
+            {"identifier": _CAPABILITY, "windows": ["*"], "permissions": permissions},
+        ]
+    return config
+
+
+def _merge(target: Any, patch: Any) -> Any:
+    """JSON merge patch (RFC 7386), like Tauri's `--config`."""
+    if not isinstance(patch, Mapping):
+        return patch
+    result: dict[Any, Any] = (
+        dict(cast("Mapping[Any, Any]", target)) if isinstance(target, Mapping) else {}
+    )
+    for key, value in cast("Mapping[Any, Any]", patch).items():
+        if value is None:
+            result.pop(key, None)
+        else:
+            result[key] = _merge(result.get(key), value)
+    return result

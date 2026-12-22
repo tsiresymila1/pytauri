@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.3]
+
+### Added
+
+- `pytauri_utils.store.Store`: persistent JSON key-value stores in the app data directory (`store:get`, `store:set`, `store:has`, `store:delete`, `store:keys`, `store:entries`, `store:clear`), shared with Python code.
+
 ## [0.9.2]
 
 ### Changed

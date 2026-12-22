@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.9.4]
+
+### Added
+
+- `app.toml`: the app config, next to `capabilities/`. Without `tauri.conf.json` / `Tauri.toml`, `context_factory` reads it (requires `tomli` on Python 3.10).
+- Built-in plugins enabled from `app.toml`: each `[plugins.<name>]` table enables one (its keys configure it) and grants its `<name>:default` permissions to every window. `pytauri_wheel.lib.plugins(app_dir)` returns them for `builder.build(plugins=...)`.
+
 ## [0.9.3]
 
 ### Fixed

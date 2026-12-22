@@ -22,8 +22,8 @@ from pytauri.webview import WebviewWindow
 from pytauri_wheel.lib import builder_factory, context_factory
 from yt_dlp.utils import DownloadError
 
-# the directory of `Tauri.toml`, `capabilities/`, `icons/` and the built `frontend/`
-SRC_TAURI_DIR = Path(__file__).parent.absolute()
+# the directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`
+APP_DIR = Path(__file__).parent.absolute()
 
 # Apps started from Finder/Explorer get a minimal PATH: also look where package
 # managers install deno/node (YouTube's JS challenges) and ffmpeg (HD merging).
@@ -228,7 +228,7 @@ def main() -> int:
     """Run the app."""
     with start_blocking_portal("asyncio") as portal:
         app = builder_factory().build(
-            context=context_factory(SRC_TAURI_DIR),
+            context=context_factory(APP_DIR),
             invoke_handler=commands.generate_handler(portal),
         )
         return app.run_return()

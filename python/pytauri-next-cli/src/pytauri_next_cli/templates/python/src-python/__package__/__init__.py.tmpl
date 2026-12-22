@@ -10,10 +10,10 @@ from pydantic import BaseModel, RootModel
 from pytauri import AppHandle, Commands, Emitter
 from pytauri.ipc import JavaScriptChannelId
 from pytauri.webview import WebviewWindow
-from pytauri_wheel.lib import builder_factory, context_factory
+from pytauri_wheel.lib import builder_factory, context_factory, plugins
 
-# the directory of `Tauri.toml`, `capabilities/`, `icons/` and the built `frontend/`
-SRC_TAURI_DIR = Path(__file__).parent.absolute()
+# the directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`
+APP_DIR = Path(__file__).parent.absolute()
 
 commands = Commands()
 
@@ -67,8 +67,9 @@ def main() -> int:
     # commands and background tasks run on this asyncio event loop (in its own thread)
     with start_blocking_portal("asyncio") as portal:
         app = builder_factory().build(
-            context=context_factory(SRC_TAURI_DIR),
+            context=context_factory(APP_DIR),
             invoke_handler=commands.generate_handler(portal),
+            plugins=plugins(APP_DIR),  # the `[plugins.*]` of `app.toml`
         )
         background = portal.start_task_soon(ticker, app.handle())
         try:

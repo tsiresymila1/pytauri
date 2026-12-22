@@ -4,17 +4,19 @@
   hot reload of Python commands (cold restart on config changes).
 - `pytauri-next build`: build the frontend, then the Python sdist/wheel.
 
-The Tauri config (`Tauri.toml` / `tauri.conf.json`) is the single source of
-truth for the frontend (`build.devUrl`, `build.beforeDevCommand`,
-`build.beforeBuildCommand`), exactly like `tauri dev` / `tauri build`.
-Python-specific settings live in `pyproject.toml`:
+The app config (`app.toml`, shipped inside the Python package) is the single
+source of truth for the app and its frontend (`build.devUrl`,
+`build.beforeDevCommand`, `build.beforeBuildCommand`). Settings of the tooling
+live in `pyproject.toml`:
 
 ```toml
 [tool.pytauri-next]
 app = "my_app:main"        # required: entry point, `module:function`
-tauri-dir = "src/my_app"   # optional: directory of the Tauri config
+app-dir = "src/my_app"     # optional: directory of `app.toml`
 frontend-dir = ".."        # optional: where frontend commands run
 ```
+
+`Tauri.toml` / `tauri.conf.json` are still read in place of `app.toml`.
 """
 
 from __future__ import annotations
@@ -49,7 +51,7 @@ _toml: Callable[[str], dict[str, Any]] = tomllib.loads  # pyright: ignore[report
 
 __all__ = ["Project", "is_config_file", "load_project", "main", "new"]
 
-TAURI_CONFIG_NAMES = ("Tauri.toml", "tauri.conf.json")
+CONFIG_NAMES = ("app.toml", "Tauri.toml", "tauri.conf.json")
 _IGNORED_DIRS = frozenset(
     {".git", ".venv", "venv", "node_modules", "target", "__pycache__", "dist"}
 )
@@ -61,7 +63,7 @@ class CliError(Exception):
 
 @dataclass(frozen=True)
 class Command:
-    """A `beforeDevCommand` / `beforeBuildCommand` from the Tauri config."""
+    """A `beforeDevCommand` / `beforeBuildCommand` from the app config."""
 
     script: str
     cwd: Path
@@ -99,33 +101,34 @@ def _find_pyproject(start: Path) -> Path:
 
 
 def _find_tauri_dir(root: Path) -> Path:
-    """The shallowest directory under `root` holding a Tauri config."""
+    """The shallowest directory under `root` holding an app config."""
     found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in _IGNORED_DIRS]
-        if any(n in filenames for n in TAURI_CONFIG_NAMES):
+        if any(n in filenames for n in CONFIG_NAMES):
             found.append(Path(dirpath))
     if not found:
         raise CliError(
-            f"no {' / '.join(TAURI_CONFIG_NAMES)} found under {root}, "
-            "set `tauri-dir` in [tool.pytauri-next]"
+            f"no {' / '.join(CONFIG_NAMES)} found under {root}, "
+            "set `app-dir` in [tool.pytauri-next]"
         )
     return min(found, key=lambda p: len(p.parts))
 
 
 def _read_tauri_config(tauri_dir: Path) -> dict[str, Any]:
-    toml_path = tauri_dir / "Tauri.toml"
-    if toml_path.is_file():
-        return _toml(toml_path.read_text("utf-8"))
+    for name in ("app.toml", "Tauri.toml"):
+        toml_path = tauri_dir / name
+        if toml_path.is_file():
+            return _toml(toml_path.read_text("utf-8"))
     json_path = tauri_dir / "tauri.conf.json"
     if json_path.is_file():
         config: dict[str, Any] = json.loads(json_path.read_text("utf-8"))
         return config
-    raise CliError(f"no {' / '.join(TAURI_CONFIG_NAMES)} in {tauri_dir}")
+    raise CliError(f"no {' / '.join(CONFIG_NAMES)} in {tauri_dir}")
 
 
 def _parse_command(raw: object, frontend_dir: Path) -> Command | None:
-    """Parse a Tauri `BeforeDevCommand`: a string or `{script, cwd, wait}`."""
+    """Parse a `beforeDevCommand`: a string or `{script, cwd, wait}`."""
     if raw is None or raw == "":
         return None
     if isinstance(raw, str):
@@ -154,14 +157,14 @@ def load_project(start: Path) -> Project:
         raise CliError('[tool.pytauri-next] `app` must be "module:function"')
 
     tauri_dir = (
-        (root / tool["tauri-dir"]).resolve()
-        if "tauri-dir" in tool
+        (root / tool.get("app-dir", tool.get("tauri-dir", ""))).resolve()
+        if "app-dir" in tool or "tauri-dir" in tool
         else _find_tauri_dir(root)
     )
     if "frontend-dir" in tool:
         frontend_dir = (root / tool["frontend-dir"]).resolve()
     else:
-        # like tauri-cli: the nearest ancestor with a `package.json`
+        # the nearest ancestor with a `package.json`
         frontend_dir = next(
             (
                 d
@@ -255,10 +258,11 @@ def _log(msg: str) -> None:
 
 
 def is_config_file(path: Path, tauri_dir: Path) -> bool:
-    """Whether a change to `path` needs a cold restart (Tauri config, capabilities)."""
+    """Whether a change to `path` needs a cold restart (app config, capabilities)."""
     name = path.name
-    if name.startswith(("Tauri.", "tauri.")) and name.endswith(
-        (".toml", ".json", ".json5")
+    if name == "app.toml" or (
+        name.startswith(("Tauri.", "tauri."))
+        and name.endswith((".toml", ".json", ".json5"))
     ):
         return True
     try:
@@ -307,7 +311,7 @@ def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
 
         runner = start()
         mode = "cold restart" if cold else "hot reload"
-        _log(f"watching {project.root} ({mode} on .py, cold restart on Tauri config)")
+        _log(f"watching {project.root} ({mode} on .py, cold restart on app config)")
 
         def interesting(_change: object, path: str) -> bool:
             p = Path(path)

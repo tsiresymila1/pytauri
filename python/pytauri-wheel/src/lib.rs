@@ -186,9 +186,18 @@ pub fn context_factory(
         // Load config from file dynamically.
         // TODO: unify the error type
         // ref: <https://github.com/tauri-apps/tauri/blob/339a075e33292dab67766d56a8b988e46640f490/crates/tauri-codegen/src/lib.rs#L57-L99>
-        let mut config = tauri_utils::config::parse::read_from(target, &src_tauri_dir)
-            .map_err(|e| PyValueError::new_err(format!("Failed to read tauri config: {e}")))?
-            .0;
+        // No `tauri.conf.json` / `Tauri.toml`: the whole config comes from `tauri_config`
+        // (e.g. `app.toml`, read by the Python side).
+        let mut config = if tauri_utils::config::parse::does_supported_file_name_exist(
+            target,
+            src_tauri_dir.join("tauri.conf.json"),
+        ) {
+            tauri_utils::config::parse::read_from(target, &src_tauri_dir)
+                .map_err(|e| PyValueError::new_err(format!("Failed to read tauri config: {e}")))?
+                .0
+        } else {
+            serde_json::Value::Object(Default::default())
+        };
         if let Some(tauri_config) = tauri_config {
             json_patch::merge(&mut config, &tauri_config.into_inner());
         }

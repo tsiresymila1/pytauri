@@ -48,6 +48,7 @@ def test_hot_reload_keeps_live_registry(tmp_path: Path, monkeypatch: Any) -> Non
 
 
 def test_is_config_file(tmp_path: Path) -> None:
+    assert is_config_file(tmp_path / "app.toml", tmp_path)
     assert is_config_file(tmp_path / "Tauri.toml", tmp_path)
     assert is_config_file(tmp_path / "tauri.macos.conf.json", tmp_path)
     assert is_config_file(tmp_path / "capabilities" / "default.toml", tmp_path)
@@ -61,7 +62,7 @@ def test_load_project(tmp_path: Path) -> None:
     tauri_dir = root / "src" / "my_app"
     tauri_dir.mkdir(parents=True)
     (root / "pyproject.toml").write_text('[tool.pytauri-next]\napp = "my_app:main"\n')
-    (tauri_dir / "Tauri.toml").write_text(
+    (tauri_dir / "app.toml").write_text(
         '[build]\ndevUrl = "http://localhost:1420"\n'
         'beforeDevCommand = "pnpm dev"\n'
         'beforeBuildCommand = { script = "pnpm build", cwd = "web" }\n'
@@ -92,6 +93,8 @@ def test_new(tmp_path: Path) -> None:
     assert not list(dest.rglob("*.tmpl"))
     pkg = dest / "src-python" / "my_app"
     assert (pkg / "icons" / "icon.png").is_file()
+    assert (pkg / "app.toml").is_file()
+    assert not (pkg / "Tauri.toml").exists()
     assert "{{" not in (pkg / "__init__.py").read_text()
     app_tsx = (dest / "src" / "App.tsx").read_text()
     assert "<h1>my-app</h1>" in app_tsx

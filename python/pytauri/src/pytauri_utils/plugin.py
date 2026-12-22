@@ -1,4 +1,4 @@
-"""Python plugins: reusable groups of commands, namespaced like Tauri plugins.
+"""Python plugins: reusable groups of commands, named `<plugin>:<command>`.
 
 ```python
 from pytauri import Commands
