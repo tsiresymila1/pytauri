@@ -23,9 +23,12 @@ jobs:
       matrix:
         include:
           - { os: macos-15, bundles: "app,dmg" }
+          - { os: macos-15-intel, bundles: "app,dmg" }
           # the .deb would need its own update payload: AppImage only
           - { os: ubuntu-22.04, bundles: appimage }
+          - { os: ubuntu-22.04-arm, bundles: appimage }
           - { os: windows-2022, bundles: nsis }
+          - { os: windows-11-arm, bundles: nsis }
     defaults:
       run:
         # job defaults replace the workflow's: repeat the shell
@@ -83,19 +86,30 @@ jobs:
           mkdir release
           python3 - <<'EOF'
           import json, pathlib, shutil, urllib.parse
-          merged = {}
+
+          def asset(name, target):
+              """GitHub turns spaces into dots; macOS files get their arch (2 Macs)."""
+              name = name.replace(" ", ".")
+              if target.startswith("darwin-"):
+                  arch = target.split("-")[1]
+                  for ext in (".app.tar.gz.sig", ".app.tar.gz", ".dmg"):
+                      if name.endswith(ext):
+                          return f"{name[: -len(ext)]}_{arch}{ext}"
+              return name
+
+          merged = {"platforms": {}}
           for manifest in pathlib.Path("bundles").glob("*/latest.json"):
               data = json.loads(manifest.read_text())
-              for target, entry in data.pop("platforms").items():
-                  # GitHub replaces spaces in asset names with dots
-                  base, name = entry["url"].rsplit("/", 1)
-                  name = urllib.parse.unquote(name).replace(" ", ".")
-                  entry["url"] = f"{base}/{urllib.parse.quote(name)}"
-                  merged.setdefault("platforms", {})[target] = entry
-              merged = data | merged
-          for f in pathlib.Path("bundles").rglob("*"):
-              if f.is_file() and f.name != "latest.json":
-                  shutil.copy(f, pathlib.Path("release", f.name.replace(" ", ".")))
+              platforms = data.pop("platforms")
+              (target,) = platforms  # one per build
+              entry = platforms[target]
+              base, name = entry["url"].rsplit("/", 1)
+              entry["url"] = f"{base}/{urllib.parse.quote(asset(urllib.parse.unquote(name), target))}"
+              merged["platforms"][target] = entry
+              merged |= data
+              for f in manifest.parent.rglob("*"):
+                  if f.is_file() and f.name != "latest.json":
+                      shutil.copy(f, pathlib.Path("release", asset(f.name, target)))
           pathlib.Path("release/latest.json").write_text(json.dumps(merged, indent=2))
           print(json.dumps(merged, indent=2))
           EOF
@@ -108,6 +122,6 @@ jobs:
             --title "Video Downloader ${GITHUB_REF_NAME##*/}" \
             --notes "Video Downloader, a PyTauri Next example app (Python + yt-dlp). Installed apps update to this version by themselves.
 
-          - macOS (Apple Silicon): \`.dmg\` — not notarized yet: right-click the app, then Open
-          - Linux (x86_64): \`.AppImage\` — \`chmod +x\`, then run it
-          - Windows (x64): \`-setup.exe\` — not code-signed: More info, then Run anyway"
+          - macOS (\`aarch64\`: Apple Silicon, \`x64\`: Intel): \`.dmg\` — not notarized yet: right-click the app, then Open
+          - Linux (\`x86_64\`, \`aarch64\`): \`.AppImage\` — \`chmod +x\`, then run it
+          - Windows (\`x64\`, \`arm64\`): \`-setup.exe\` — not code-signed: More info, then Run anyway"
