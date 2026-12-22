@@ -116,18 +116,28 @@ Background tasks run on the app's asyncio event loop:
 
 ## Bundles
 
-`build` (and `bundle`) make a standalone application with an embedded Python, from the
-`productName`, `version`, `identifier` and `bundle` sections of `app.toml`:
+`build` makes the bundles of the OS it runs on, from the `productName`, `version`,
+`identifier` and `bundle` sections of `app.toml`, each with an embedded Python
+([python-build-standalone](https://github.com/astral-sh/python-build-standalone),
+managed by `uv`; version: `[tool.pytauri-next] python`, default the current one):
 
-- **macOS**: `target/bundle/macos/<productName>.app` and `<productName>_<version>.dmg`
-  (drag-and-drop install). The Python is a relocatable
-  [python-build-standalone](https://github.com/astral-sh/python-build-standalone) build
-  managed by `uv`; its version is `[tool.pytauri-next] python` (default: the current one).
-  The app is ad-hoc signed: for distribution, sign it with your Developer ID and
-  notarize it.
-- Windows and Linux: not supported yet.
+| OS | `-b/--bundles` | Output in `target/bundle/` |
+|---|---|---|
+| macOS | `app`, `dmg` | `macos/<productName>.app`, `macos/<productName>_<version>.dmg` |
+| Linux | `deb`, `appimage` | `deb/<name>_<version>_<arch>.deb`, `appimage/<name>_<version>_<arch>.AppImage` |
+| Windows | `app`, `nsis` | `app/<productName>/<productName>.exe`, `nsis/<productName>_<version>_<arch>-setup.exe` |
 
-`uv` is required. Nothing is compiled: no Rust, no C compiler.
+Nothing is compiled: no Rust, no C compiler. Like with Tauri, each OS builds its own
+bundles (use CI runners for the others).
+
+- **macOS**: the app is ad-hoc signed; sign it with your Developer ID and notarize
+  it for distribution.
+- **Linux**: the `.deb` depends on the system WebKitGTK (`libwebkit2gtk-4.1-0`);
+  the AppImage expects it too. `appimagetool` is downloaded on first use.
+- **Windows**: the NSIS installer installs for the current user (no admin rights),
+  with Start menu and desktop shortcuts and an uninstaller. It needs
+  [NSIS](https://nsis.sourceforge.io) (`makensis`); the exe icon is set with
+  `rcedit`, downloaded on first use. WebView2 ships with Windows 10 and 11.
 
 ## Python plugins
 

@@ -418,19 +418,31 @@ def build(project: Project) -> int:
     ).returncode
 
 
-BUNDLES = ("app", "dmg")
+PLATFORM_BUNDLES = {
+    "darwin": ("app", "dmg"),
+    "linux": ("deb", "appimage"),
+    "win32": ("app", "nsis"),
+}
+"""Bundles made on each OS (all by default), like tauri-cli's `--bundles`."""
+BUNDLES: tuple[str, ...] = PLATFORM_BUNDLES.get(
+    "linux" if sys.platform.startswith("linux") else sys.platform, ()
+)
 
 
 def bundle(
     project: Project, *, bundles: list[str] | None = None, build_first: bool = True
 ) -> int:
     """Build the app (unless `build_first` is false), then standalone bundles."""
-    from pytauri_next_cli.bundle import BundleError, bundle_macos  # noqa: PLC0415
+    from pytauri_next_cli import bundle as bundler  # noqa: PLC0415
 
+    if not BUNDLES:
+        raise CliError(f"no bundle can be made on {sys.platform}")
     bundles = bundles or list(BUNDLES)
     unknown = sorted(set(bundles) - set(BUNDLES))
     if unknown:
-        raise CliError(f"unknown bundles {unknown}, choose from {', '.join(BUNDLES)}")
+        raise CliError(
+            f"unknown bundles {unknown} on this OS, choose from {', '.join(BUNDLES)}"
+        )
     if build_first:
         code = build(project)
         if code != 0:
@@ -443,22 +455,28 @@ def bundle(
         raise CliError(
             f"no wheel in {project.target / 'wheels'}: run `pytauri-next build` first"
         )
-    if sys.platform != "darwin":
-        raise CliError("`bundle` currently supports macOS only (.app and .dmg)")
-    out_dir = project.target / "bundle" / "macos"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    _log(f"bundling {wheels[-1].name} with Python {project.python}")
+    out_dir = project.target / "bundle"
+    _log(
+        f"bundling {wheels[-1].name} with Python {project.python}: {', '.join(bundles)}"
+    )
+    common: dict[str, Any] = {
+        "entry": project.app,
+        "wheel": wheels[-1],
+        "tauri_config": _read_tauri_config(project.tauri_dir),
+        "tauri_dir": project.tauri_dir,
+        "python_version": project.python,
+    }
     try:
-        created = bundle_macos(
-            entry=project.app,
-            wheel=wheels[-1],
-            tauri_config=_read_tauri_config(project.tauri_dir),
-            tauri_dir=project.tauri_dir,
-            python_version=project.python,
-            out_dir=out_dir,
-            dmg="dmg" in bundles,
-        )
-    except BundleError as e:
+        if sys.platform == "darwin":
+            (out_dir / "macos").mkdir(parents=True, exist_ok=True)
+            created = bundler.bundle_macos(
+                **common, out_dir=out_dir / "macos", dmg="dmg" in bundles
+            )
+        elif sys.platform == "win32":
+            created = bundler.bundle_windows(**common, out_dir=out_dir, bundles=bundles)
+        else:
+            created = bundler.bundle_linux(**common, out_dir=out_dir, bundles=bundles)
+    except bundler.BundleError as e:
         raise CliError(str(e)) from e
     for path in created:
         _log(f"created {path}")
@@ -698,9 +716,6 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             )
         if args.command == "build":
             if args.no_bundle:
-                return build(project)
-            if sys.platform != "darwin":
-                _log("bundles are only made on macOS for now: building the wheel only")
                 return build(project)
             return bundle(project, bundles=args.bundles)
         if args.command == "bundle":

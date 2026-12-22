@@ -1,0 +1,105 @@
+name: Bundle e2e
+
+# `pytauri-next new` -> `build` (wheel + bundles) -> install and run the bundled
+# app on each OS, then drive its UI (command, channel, event).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "python/pytauri-next-cli/**"
+      - ".github/e2e/**"
+      - ".github/workflows/bundle-e2e.yml"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bundle:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, macos-15]
+    env:
+      APP: ${{ runner.temp }}/e2e-app
+      DRIVE: ${{ github.workspace }}/.github/e2e/drive.py
+      CLI: ${{ github.workspace }}/python/pytauri-next-cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Linux runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb
+
+      - name: Create a project
+        working-directory: ${{ runner.temp }}
+        run: uvx --from "$CLI" pytauri-next new e2e-app -m npm -t vanilla-ts -y
+
+      - name: Build the wheel and the bundles
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: |
+          npm install
+          uv sync
+          uv run --with "$CLI" pytauri-next build
+          find target/bundle -maxdepth 2
+          du -sh target/bundle/*/* || true
+
+      - name: Install and run the .deb
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: |
+          sudo apt-get install -y ./target/bundle/deb/*.deb
+          xvfb-run -a /usr/lib/e2e-app/bin/e2e-app "$DRIVE" e2e_app
+          # started without arguments (menu entry): the app itself runs and stays open
+          code=0; timeout 20 xvfb-run -a e2e-app || code=$?
+          test "$code" = 124
+
+      - name: Run the AppImage
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/e2e-app
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: xvfb-run -a ./target/bundle/appimage/*.AppImage "$DRIVE" e2e_app
+
+      - name: Install (NSIS) and run the Windows app
+        if: runner.os == 'Windows'
+        working-directory: ${{ runner.temp }}/e2e-app
+        shell: pwsh
+        run: |
+          $setup = Get-Item target/bundle/nsis/*-setup.exe
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S'
+          $dir = "$env:LOCALAPPDATA\Programs\e2e-app"
+          Get-ChildItem $dir | Select-Object -First 12
+          if (-not (Test-Path "$dir\e2e-app.exe")) { throw "e2e-app.exe not installed" }
+          & "$dir\python.exe" "$env:DRIVE" e2e_app
+          if ($LASTEXITCODE -ne 0) { throw "e2e failed" }
+          # the app itself (no console), started like from the Start menu
+          $p = Start-Process -FilePath "$dir\e2e-app.exe" -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "e2e-app.exe exited with $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+
+      - name: Run the macOS app
+        if: runner.os == 'macOS'
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: target/bundle/macos/e2e-app.app/Contents/MacOS/e2e-app "$DRIVE" e2e_app
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bundles-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/e2e-app/target/bundle/deb/*.deb
+            ${{ runner.temp }}/e2e-app/target/bundle/appimage/*.AppImage
+            ${{ runner.temp }}/e2e-app/target/bundle/nsis/*-setup.exe
+            ${{ runner.temp }}/e2e-app/target/bundle/macos/*.dmg
+          if-no-files-found: ignore
