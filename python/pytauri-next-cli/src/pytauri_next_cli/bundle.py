@@ -395,7 +395,7 @@ if sys.argv == [""] and not sys.flags.interactive:
 '''
 
 
-def _icns(icons: list[Path], out: Path) -> bool:
+def write_icns(icons: list[Path], out: Path) -> bool:
     """Write `out` from an `.icns` icon, or convert the largest `.png` (macOS tools)."""
     for icon in icons:
         if icon.suffix == ".icns" and icon.is_file():
@@ -464,7 +464,7 @@ def bundle_macos(
     _install(exe, wheel, contents / "lib" / pyver / "site-packages", entry)
 
     icons = [tauri_dir / i for i in bundle_cfg.get("icon", [])]
-    has_icon = _icns(icons, contents / "Resources" / "icon.icns")
+    has_icon = write_icns(icons, contents / "Resources" / "icon.icns")
     macos_cfg: dict[str, Any] = bundle_cfg.get("macOS", {})
     info: dict[str, Any] = {
         "CFBundleDevelopmentRegion": "en",

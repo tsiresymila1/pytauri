@@ -303,8 +303,82 @@ def is_config_file(path: Path, tauri_dir: Path) -> bool:
         return False
 
 
-def _runner_cmd() -> list[str]:
+def _runner_cmd(project: Project) -> list[str]:
+    """The command running the app in dev: in a dev `.app` on macOS (see `_macos_dev_app`)."""
+    if sys.platform == "darwin":
+        app_exe = _macos_dev_app(project)
+        if app_exe is not None:
+            import sysconfig  # noqa: PLC0415
+
+            # the copy of the interpreter is outside the venv: add its packages
+            bootstrap = (
+                "import runpy, site; "
+                f"site.addsitedir({sysconfig.get_paths()['purelib']!r}); "
+                "runpy.run_module('pytauri_next_cli._runner', run_name='__main__', alter_sys=True)"
+            )
+            return [str(app_exe), "-c", bootstrap]
     return [sys.executable, "-m", "pytauri_next_cli._runner"]
+
+
+def _macos_dev_app(project: Project) -> Path | None:
+    """A dev `<productName>.app`: macOS shows the app's name and icon in the Dock.
+
+    Run as is, the venv's Python shows a generic icon and "Python 3.X"; it also has no
+    bundle identifier (needed by notifications). The `.app` holds a copy of the
+    interpreter (`Contents/lib` links to its standard library) and an `Info.plist`
+    from `app.toml`. `None` when the interpreter is not a standalone build (then the
+    app runs on the venv's Python as is).
+    """
+    import plistlib  # noqa: PLC0415
+
+    from pytauri_next_cli.bundle import write_icns  # noqa: PLC0415
+
+    base = Path(os.path.realpath(sys.executable))
+    lib = base.parent.parent / "lib"
+    pyver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    if not (lib / pyver / "os.py").is_file():
+        return None
+    config = _read_tauri_config(project.tauri_dir)
+    product = str(config.get("productName") or project.root.name)
+    identifier = str(config.get("identifier", f"com.example.{product}"))
+    # outside the project: frontend dev servers would watch the linked standard library
+    contents = (
+        Path.home()
+        / "Library"
+        / "Caches"
+        / "pytauri-next"
+        / "dev"
+        / identifier
+        / f"{product}.app"
+        / "Contents"
+    )
+    exe = contents / "MacOS" / product
+    (contents / "MacOS").mkdir(parents=True, exist_ok=True)
+    if not exe.is_file() or exe.stat().st_size != base.stat().st_size:
+        shutil.copy2(base, exe)
+    link = contents / "lib"
+    if not link.is_symlink() or os.readlink(link) != str(lib):
+        link.unlink(missing_ok=True)
+        link.symlink_to(lib)
+    icons = [project.tauri_dir / i for i in config.get("bundle", {}).get("icon", [])]
+    icns = contents / "Resources" / "icon.icns"
+    newest = max((i.stat().st_mtime for i in icons if i.is_file()), default=0)
+    if not icns.is_file() or icns.stat().st_mtime < newest:
+        icns.parent.mkdir(exist_ok=True)
+        write_icns(icons, icns)
+    info = {
+        "CFBundleExecutable": product,
+        "CFBundleIdentifier": identifier,
+        "CFBundleName": product,
+        "CFBundleDisplayName": product,
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": str(config.get("version", "0.1.0")),
+        "NSHighResolutionCapable": True,
+        **({"CFBundleIconFile": "icon.icns"} if icns.is_file() else {}),
+    }
+    with (contents / "Info.plist").open("wb") as f:
+        plistlib.dump(info, f)
+    return exe
 
 
 def dev(  # noqa: C901, PLR0912, PLR0915
@@ -354,7 +428,11 @@ def dev(  # noqa: C901, PLR0912, PLR0915
         def start() -> subprocess.Popen[str]:
             _log(f"starting {project.app}")
             return _spawn(
-                _runner_cmd(), project.root, env, stdin=subprocess.PIPE, text=True
+                _runner_cmd(project),
+                project.root,
+                env,
+                stdin=subprocess.PIPE,
+                text=True,
             )
 
         runner = start()
