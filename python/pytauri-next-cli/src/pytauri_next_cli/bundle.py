@@ -153,14 +153,41 @@ def find_python(version: str) -> Path:
         raise BundleError(
             "uv is required to bundle Python (https://docs.astral.sh/uv/)"
         )
-    find = [uv, "python", "find", "--no-project", "--managed-python", version]
-    result = subprocess.run(find, capture_output=True, text=True, check=False)
+    # `--system` and no `VIRTUAL_ENV`: not the project's venv (run through `uv run`), whose
+    # interpreter is a launcher on Windows and may be the OS Python on Linux
+    find = [
+        uv,
+        "python",
+        "find",
+        "--no-project",
+        "--system",
+        "--managed-python",
+        version,
+    ]
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+
+    def run_find() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            find, capture_output=True, text=True, env=env, check=False
+        )
+
+    result = run_find()
     if result.returncode != 0:
         _run([uv, "python", "install", version])
-        result = subprocess.run(find, capture_output=True, text=True, check=False)
+        result = run_find()
     if result.returncode != 0:
         raise BundleError(f"no uv-managed Python {version}: {result.stderr.strip()}")
-    return Path(os.path.realpath(result.stdout.strip()))
+    python = Path(os.path.realpath(result.stdout.strip()))
+    stdlib = (
+        python.parent / "Lib" / "os.py"
+        if sys.platform == "win32"
+        else python.parent.parent / "lib" / f"python{version}" / "os.py"
+    )
+    if not stdlib.is_file():
+        raise BundleError(
+            f"{python} is not a standalone (python-build-standalone) Python"
+        )
+    return python
 
 
 def sitecustomize_source(entry: str) -> str:
