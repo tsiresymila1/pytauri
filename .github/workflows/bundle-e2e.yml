@@ -87,6 +87,21 @@ jobs:
           find target/bundle -maxdepth 2
           du -sh target/bundle/*/* || true
 
+      - name: Bundle sizes
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: |
+          # ponytail: a fixed ceiling catches a big regression; tighten it as bundles shrink
+          limit_mb=80
+          echo "### Bundles (${{ matrix.os }})" >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          for f in target/bundle/*/*.{deb,rpm,AppImage,dmg,msi,exe}; do
+            [ -f "$f" ] || continue
+            mb=$(( $(wc -c < "$f") / 1000000 ))
+            echo "- \`$(basename "$f")\`: $mb MB" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$mb" -gt "$limit_mb" ]; then echo "::error::$f is $mb MB (> $limit_mb)"; status=1; fi
+          done
+          exit $status
+
       - name: Check the signed update payload
         working-directory: ${{ runner.temp }}/e2e-app
         run: |
