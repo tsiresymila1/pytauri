@@ -87,9 +87,12 @@ jobs:
       - name: pnpm build frontend
         run: pnpm -r build
 
+      # trusted publishing (OIDC, no token): npm >= 11.5.1, which `pnpm publish` runs
+      - name: Update npm
+        run: npm install -g npm@latest
+
       - name: release
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
           # issue: <https://github.com/pnpm/pnpm/issues/6607#issuecomment-2075092418>
           NPM_CONFIG_PROVENANCE: true
         run: python ./release.py --no-dry-run ${{ env.RELEASE_TAG }}
