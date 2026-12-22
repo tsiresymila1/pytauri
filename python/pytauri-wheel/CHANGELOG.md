@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.1]
+
 ### Changed
 
 - Build one `abi3` wheel per platform (`cp310-abi3`, CPython >= 3.10) instead of one wheel per Python version: 6 builds per release instead of 28, and new Python versions work without a new release.
@@ -154,6 +156,7 @@ You can now provide a JSON `str`, `bytes`, or a `dict` as the input to `context_
 the first release
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
+[0.9.1]: https://github.com/tsiresymila1/pytauri/releases/tag/py/pytauri-next-wheel/v0.9.1
 [0.9.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.9.0
 [0.8.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.8.0
 [0.7.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.7.0

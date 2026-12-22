@@ -4,7 +4,7 @@
 [package]
 name = "pytauri-wheel"
 # ❗ when bumping, remember to update workspace dependencies
-version = "0.9.0"
+version = "0.9.1"
 description = "Precompiled wheels for PyTauri"
 authors = ["Sean Wang <126865849+WSH032@users.noreply.github.com>"]
 edition = "2021"
