@@ -8,13 +8,24 @@ Command line for [pytauri-next](https://github.com/tsiresymila1/pytauri) apps bu
 `pytauri-next-wheel`: Python + a frontend, **no Rust toolchain needed**.
 
 ```bash
-pip install pytauri-next-cli
-pytauri-next new my-app -f react   # vanilla | react | vue | svelte | solid | preact
+uvx pytauri-next-cli new          # asks for the name, identifier, package manager, template...
 cd my-app && npm install && uv sync
-uv run pytauri-next dev   # frontend dev server + app, with hot reload
-uv run pytauri-next build # beforeBuildCommand, then sdist + wheel
-uv run pytauri-next bundle # standalone app: .app + .dmg (macOS)
+uv run pytauri-next dev           # frontend dev server + app, with hot reload
+uv run pytauri-next build         # frontend, wheel, then the bundles (.app, .dmg)
 ```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `new [NAME] [DIR]` | Create a project. Asks for what is not given: `-m/--manager` (npm, pnpm, yarn, bun), `-t/--template` (`vanilla`, `react`, `vue`, `svelte`, `solid`, `preact`, each with a `-ts` variant), `--identifier`. `-y/--yes` takes the defaults, `-f/--force` overwrites the directory. |
+| `init` | Add the Python app to an existing frontend project. Asks for the app name, window title, web assets, dev server URL, dev and build commands (`--app-name`, `--window-title`, `--frontend-dist`, `--dev-url`, `--before-dev-command`, `--before-build-command`; `--ci` takes the defaults). |
+| `dev` | Run `beforeDevCommand`, then the app with hot reload. `-c/--config` merges JSON (or a `.json`/`.toml` file) into `app.toml`, `--no-watch`, `--cold`, `--no-dev-server-wait`; arguments after `--` go to the app (`sys.argv`). |
+| `build` | Run `beforeBuildCommand`, build the sdist and wheel into `target/wheels/`, then the bundles into `target/bundle/` (`-b/--bundles app,dmg`, `--no-bundle`). |
+| `bundle` | Make the bundles from the last built wheel (`-b/--bundles`). |
+| `add PLUGIN` / `remove PLUGIN` | Enable or disable a built-in plugin in `app.toml` and install or remove its JavaScript API with the project's package manager. |
+| `info` | Show the environment (OS, Python, uv, Node, package managers), the installed packages and the app config. |
+| `icon [IMAGE]` | Generate `icons/` (PNG sizes, `.ico`, `.icns`) from a square image (default `app-icon.png`). |
 
 ## Configuration
 
@@ -103,12 +114,12 @@ frontend talk to each other:
 Background tasks run on the app's asyncio event loop:
 `portal.start_task_soon(ticker, app.handle())` in `main()`.
 
-## `pytauri-next bundle`
+## Bundles
 
-Builds the app, then a standalone application with an embedded Python, from the
+`build` (and `bundle`) make a standalone application with an embedded Python, from the
 `productName`, `version`, `identifier` and `bundle` sections of `app.toml`:
 
-- **macOS**: `dist/bundle/macos/<productName>.app` and `<productName>_<version>.dmg`
+- **macOS**: `target/bundle/macos/<productName>.app` and `<productName>_<version>.dmg`
   (drag-and-drop install). The Python is a relocatable
   [python-build-standalone](https://github.com/astral-sh/python-build-standalone) build
   managed by `uv`; its version is `[tool.pytauri-next] python` (default: the current one).

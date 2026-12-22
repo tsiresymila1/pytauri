@@ -4,15 +4,14 @@ version = "0.1.0"
 identifier = "{{identifier}}"
 
 [build]
-# relative to this file: `beforeBuildCommand` builds the frontend here,
-# so that it ships inside the Python package
+# relative to this file: the built frontend ships inside the Python package
 frontendDist = "./frontend"
-devUrl = "http://localhost:1420"
-beforeDevCommand = "npm run dev -- --port 1420 --strictPort"
-beforeBuildCommand = "npm run build -- --outDir src-python/{{package}}/frontend --emptyOutDir"
+devUrl = "{{dev_url}}"
+beforeDevCommand = "{{before_dev}}"
+beforeBuildCommand = "{{before_build}}"
 
 [[app.windows]]
-title = "{{name}}"
+title = "{{title}}"
 width = 800
 height = 600
 

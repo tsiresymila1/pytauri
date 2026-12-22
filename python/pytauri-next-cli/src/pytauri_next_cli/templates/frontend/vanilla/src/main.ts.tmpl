@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 import "./style.css";
 
-document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
+document.querySelector{{ts:<HTMLDivElement>}}("#app"){{ts:!}}.innerHTML = `
   <main class="container">
     <h1>{{name}}</h1>
     <p>Python time: <span id="time"></span></p>
@@ -16,19 +16,19 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
   </main>
 `;
 
-const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const $ = {{ts:<T extends HTMLElement>}}(selector{{ts:: string}}) => document.querySelector{{ts:<T>}}(selector){{ts:!}};
 
 // Python -> frontend: events emitted by the `ticker` background task
-listen<{ time: string }>("tick", (e) => ($("#time").textContent = e.payload.time));
+listen{{ts:<{ time: string }>}}("tick", (e) => ($("#time").textContent = e.payload.time));
 
 // frontend -> Python: the `greet` command
-$<HTMLFormElement>("#greet-form").addEventListener("submit", async (e) => {
+${{ts:<HTMLFormElement>}}("#greet-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = $<HTMLInputElement>("#greet-input").value;
-  $("#greeting").textContent = await pyInvoke<string>("greet", { name });
+  const name = ${{ts:<HTMLInputElement>}}("#greet-input").value;
+  $("#greeting").textContent = await pyInvoke{{ts:<string>}}("greet", { name });
 });
 
 // Python -> frontend: values streamed by the `count` command
 $("#count").addEventListener("click", async () => {
-  await pyInvoke("count", new Channel<number>((n) => ($("#count").textContent = `Count: ${n}`)));
+  await pyInvoke("count", new Channel{{ts:<number>}}((n) => ($("#count").textContent = `Count: ${n}`)));
 });

@@ -71,8 +71,21 @@ def hot_reload(
     return reloaded
 
 
-def _patch_context_factory(dev_url: str) -> None:
-    """Make `pytauri_wheel.lib.context_factory` serve the frontend from `dev_url`."""
+def _merge(target: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
+    result = dict(target)
+    for key, value in patch.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _merge(result[key], value)  # pyright: ignore[reportUnknownArgumentType]
+        else:
+            result[key] = value
+    return result
+
+
+def _patch_context_factory(dev_url: str | None, extra: dict[str, Any]) -> None:
+    """Make `pytauri_wheel.lib.context_factory` merge `extra` and use `dev_url`.
+
+    `extra` comes from `dev --config`; `dev_url` serves the frontend.
+    """
     from pytauri_wheel import lib  # noqa: PLC0415
 
     original = lib.context_factory
@@ -82,7 +95,9 @@ def _patch_context_factory(dev_url: str) -> None:
             config: dict[str, Any] = json.loads(tauri_config)
         else:
             config = dict(tauri_config or {})
-        config["build"] = {**config.get("build", {}), "frontendDist": dev_url}
+        config = _merge(config, extra)
+        if dev_url is not None:
+            config["build"] = {**config.get("build", {}), "frontendDist": dev_url}
         return original(src_tauri_dir, tauri_config=config)
 
     lib.context_factory = context_factory  # pyright: ignore[reportAttributeAccessIssue]
@@ -113,8 +128,11 @@ def main() -> int:
     # must be set before anything imports `pytauri`
     os.environ.setdefault("_PYTAURI_DIST", "pytauri-next-wheel")
 
-    if dev_url is not None:
-        _patch_context_factory(dev_url)
+    extra: dict[str, Any] = json.loads(os.environ.get("PYTAURI_NEXT_CONFIG") or "{}")
+    if dev_url is not None or extra:
+        _patch_context_factory(dev_url, extra)
+    # `pytauri-next dev -- <args>`: the app sees them in `sys.argv`
+    sys.argv = [app, *json.loads(os.environ.get("PYTAURI_NEXT_ARGS") or "[]")]
 
     module_name, _, func_name = app.partition(":")
     func = getattr(importlib.import_module(module_name), func_name)

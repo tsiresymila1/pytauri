@@ -21,7 +21,7 @@ uv run pytauri-next dev      # hot reload of the Python commands and the React U
 ## Package
 
 ```bash
-uv run pytauri-next bundle   # dist/bundle/macos/Video Downloader.app + .dmg
+uv run pytauri-next build    # target/bundle/macos/Video Downloader.app + .dmg
 ```
 
 Optional tools, found in `PATH` (and in `/opt/homebrew/bin`, `/usr/local/bin` when the

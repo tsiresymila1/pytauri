@@ -27,3 +27,4 @@ dist-ssr
 .venv/
 __pycache__/
 src-python/video_downloader/frontend/
+target/

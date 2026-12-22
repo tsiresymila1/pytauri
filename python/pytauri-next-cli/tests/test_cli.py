@@ -10,7 +10,9 @@ from typing import Any
 import pytest
 from pytauri_next_cli._runner import hot_reload
 from pytauri_next_cli.bundle import sitecustomize_source
-from pytauri_next_cli.cli import CliError, is_config_file, load_project, new
+from pytauri_next_cli.cli import build_parser, is_config_file, load_project, main
+from pytauri_next_cli.create import CreateError, init, new
+from pytauri_next_cli.tools import add_plugin, remove_plugin
 
 
 class Registry(UserDict[str, Any]):
@@ -80,15 +82,21 @@ def test_load_project(tmp_path: Path) -> None:
     assert project.before_build.cwd == tmp_path.resolve() / "web"
 
 
-def test_new(tmp_path: Path) -> None:
-    dest = tmp_path / "my-app"
-    # what create-vite leaves (skipped here: no network in unit tests)
+def _vite_stub(dest: Path, framework: str) -> None:
+    """What create-vite leaves (skipped here: no network in unit tests)."""
     (dest / "src").mkdir(parents=True)
     (dest / "package.json").write_text(
-        '{"name": "my-app", "dependencies": {"react": "^19"}}'
+        f'{{"name": "x", "dependencies": {{"{framework}": "^1"}}}}'
     )
     (dest / ".gitignore").write_text("node_modules\n")
-    new("my-app", dest, "react", create_vite=False)
+
+
+def test_new(tmp_path: Path) -> None:
+    dest = tmp_path / "my-app"
+    _vite_stub(dest, "react")
+    new(
+        "my-app", dest, template="react-ts", manager="pnpm", yes=True, create_vite=False
+    )
 
     assert not list(dest.rglob("*.tmpl"))
     pkg = dest / "src-python" / "my_app"
@@ -96,13 +104,20 @@ def test_new(tmp_path: Path) -> None:
     assert (pkg / "app.toml").is_file()
     assert not (pkg / "Tauri.toml").exists()
     assert "{{" not in (pkg / "__init__.py").read_text()
+    assert 'identifier = "com.my-app.app"' in (pkg / "app.toml").read_text()
     app_tsx = (dest / "src" / "App.tsx").read_text()
     assert "<h1>my-app</h1>" in app_tsx
     assert 'listen<{ time: string }>("tick"' in app_tsx
+    assert "{{ts:" not in app_tsx
     package_json = json.loads((dest / "package.json").read_text())
-    assert package_json["dependencies"]["react"] == "^19"  # kept
+    assert package_json["name"] == "my-app"
+    assert package_json["dependencies"]["react"] == "^1"  # kept
     assert "tauri-plugin-pytauri-next-api" in package_json["dependencies"]
     assert "src-python/my_app/frontend/" in (dest / ".gitignore").read_text()
+    assert (
+        'artifacts = ["src-python/my_app/frontend/"]'
+        in (dest / "pyproject.toml").read_text()
+    )
 
     # the generated project is understood by `dev` / `build`
     project = load_project(dest)
@@ -110,13 +125,112 @@ def test_new(tmp_path: Path) -> None:
     assert project.tauri_dir == pkg.resolve()
     assert project.frontend_dir == dest.resolve()
     assert project.dev_url == "http://localhost:1420"
+    assert project.before_dev is not None
+    assert project.before_dev.script == "pnpm dev --port 1420 --strictPort"
     assert project.before_build is not None
-    assert "--outDir src-python/my_app/frontend" in project.before_build.script
+    assert project.before_build.script == (
+        "pnpm build --outDir src-python/my_app/frontend --emptyOutDir"
+    )
 
-    with pytest.raises(CliError):
-        new("My_App", tmp_path / "bad", create_vite=False)
-    with pytest.raises(CliError):
-        new("ok", tmp_path / "ok", "angular", create_vite=False)
+    with pytest.raises(CreateError):
+        new("My_App", tmp_path / "bad", yes=True, create_vite=False)
+    with pytest.raises(CreateError, match="standard library"):
+        new("json", tmp_path / "json", yes=True, create_vite=False)
+    with pytest.raises(CreateError):
+        new("ok", tmp_path / "ok", template="angular", yes=True, create_vite=False)
+    with pytest.raises(CreateError):
+        new("ok", tmp_path / "ok", identifier="nope", yes=True, create_vite=False)
+
+
+def test_new_javascript_flavor(tmp_path: Path) -> None:
+    for framework, source in [
+        ("vanilla", "src/main.js"),
+        ("react", "src/App.jsx"),
+        ("vue", "src/App.vue"),
+        ("svelte", "src/App.svelte"),
+    ]:
+        dest = tmp_path / framework
+        _vite_stub(dest, framework)
+        new(
+            framework,
+            dest,
+            template=framework,
+            manager="npm",
+            yes=True,
+            create_vite=False,
+        )
+        text = (dest / source).read_text()
+        for ts_only in ("<string>", "<number>", 'lang="ts"', ": SubmitEvent", "!;"):
+            assert ts_only not in text, (framework, ts_only)
+        assert "pyInvoke(" in text
+        assert not list(dest.rglob("*.ts")), framework
+        assert (
+            "npm run dev -- --port 1420"
+            in (dest / "src-python" / framework / "app.toml").read_text()
+        )
+
+
+def test_init(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text('{"name": "@acme/My Site"}')
+    (tmp_path / "pnpm-lock.yaml").write_text("")
+    app_dir = init(tmp_path, ci=True)
+    assert app_dir == tmp_path / "src-python" / "acme-my-site".replace("-", "_")
+    app_toml = (app_dir / "app.toml").read_text()
+    assert 'beforeDevCommand = "pnpm dev"' in app_toml
+    assert 'devUrl = "http://localhost:5173"' in app_toml
+    pyproject = (tmp_path / "pyproject.toml").read_text()
+    assert 'frontend-dist = "dist"' in pyproject
+    assert 'artifacts = ["src-python/acme_my_site/frontend/"]' in pyproject
+    project = load_project(tmp_path)
+    assert project.app == "acme_my_site:main"
+    assert project.frontend_dist == (tmp_path / "dist").resolve()
+    assert project.target == tmp_path.resolve() / "target"
+    with pytest.raises(CreateError):  # pyproject.toml exists
+        init(tmp_path, ci=True)
+    with pytest.raises(CreateError):
+        init(tmp_path / "nowhere", ci=True)
+
+
+def test_add_remove_plugin(tmp_path: Path) -> None:
+    app_toml = tmp_path / "app.toml"
+    app_toml.write_text('productName = "x"\n\n[plugins.opener]\n')
+    add_plugin("fs", app_toml, tmp_path)  # no package.json: config only
+    add_plugin("fs", app_toml, tmp_path)  # once
+    assert app_toml.read_text().count("[plugins.fs]") == 1
+    app_toml.write_text(app_toml.read_text() + "requireLiteralLeadingDot = false\n")
+    remove_plugin("fs", app_toml, tmp_path)
+    assert app_toml.read_text() == 'productName = "x"\n\n[plugins.opener]\n'
+
+
+def testbuild_parser() -> None:
+    args = build_parser().parse_args(
+        [
+            "dev",
+            "-c",
+            '{"app": {"withGlobalTauri": true}}',
+            "--no-watch",
+            "--",
+            "--flag",
+            "x",
+        ]
+    )
+    assert args.config == [{"app": {"withGlobalTauri": True}}]
+    assert args.no_watch
+    assert args.args == ["--flag", "x"]
+    args = build_parser().parse_args(
+        ["new", "my-app", "-m", "bun", "-t", "solid-ts", "-y"]
+    )
+    assert (args.name, args.manager, args.template, args.yes) == (
+        "my-app",
+        "bun",
+        "solid-ts",
+        True,
+    )
+    args = build_parser().parse_args(["build", "-b", "app,dmg"])
+    assert args.bundles == ["app", "dmg"]
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["add", "nope"])
+    assert main(["new", "Bad Name", "-y"]) == 1
 
 
 def test_sitecustomize_autorun(tmp_path: Path) -> None:

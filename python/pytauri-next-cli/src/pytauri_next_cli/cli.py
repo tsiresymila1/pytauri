@@ -2,7 +2,7 @@
 
 - `pytauri-next dev`: run the app against the frontend dev server, with
   hot reload of Python commands (cold restart on config changes).
-- `pytauri-next build`: build the frontend, then the Python sdist/wheel.
+- `pytauri-next build`: build the frontend, the Python sdist/wheel, then the bundles.
 
 The app config (`app.toml`, shipped inside the Python package) is the single
 source of truth for the app and its frontend (`build.devUrl`,
@@ -24,7 +24,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -49,7 +48,16 @@ else:
 _toml: Callable[[str], dict[str, Any]] = tomllib.loads  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
 
 
-__all__ = ["Project", "is_config_file", "load_project", "main", "new"]
+__all__ = [
+    "BUNDLES",
+    "Project",
+    "build",
+    "bundle",
+    "dev",
+    "is_config_file",
+    "load_project",
+    "main",
+]
 
 CONFIG_NAMES = ("app.toml", "Tauri.toml", "tauri.conf.json")
 _IGNORED_DIRS = frozenset(
@@ -85,6 +93,14 @@ class Project:
     before_build: Command | None
     python: str
     """Python version embedded by `bundle` (`[tool.pytauri-next] python`)."""
+    frontend_dist: Path | None = None
+    """Built frontend copied into the app's `frontend/` by `build`
+    (`[tool.pytauri-next] frontend-dist`, set by `init`)."""
+
+    @property
+    def target(self) -> Path:
+        """Where `build` and `bundle` write: wheels in `wheels/`, bundles in `bundle/`."""
+        return self.root / "target"
 
 
 def _find_pyproject(start: Path) -> Path:
@@ -184,6 +200,11 @@ def load_project(start: Path) -> Project:
         dev_url=dev_url if isinstance(dev_url, str) else None,
         before_dev=_parse_command(build.get("beforeDevCommand"), frontend_dir),
         before_build=_parse_command(build.get("beforeBuildCommand"), frontend_dir),
+        frontend_dist=(
+            (root / tool["frontend-dist"]).resolve()
+            if "frontend-dist" in tool
+            else None
+        ),
         python=str(
             tool.get("python", f"{sys.version_info.major}.{sys.version_info.minor}")
         ),
@@ -275,7 +296,15 @@ def _runner_cmd() -> list[str]:
     return [sys.executable, "-m", "pytauri_next_cli._runner"]
 
 
-def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
+def dev(  # noqa: C901, PLR0912
+    project: Project,
+    *,
+    cold: bool = False,
+    watch_files: bool = True,
+    wait_dev_server: bool = True,
+    config: dict[str, Any] | None = None,
+    args: list[str] | None = None,
+) -> int:
     """Run the app with the frontend dev server; hot reload `.py`, restart on config."""
     frontend = None
     runner: subprocess.Popen[str] | None = None
@@ -292,7 +321,7 @@ def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
                 if frontend.wait() != 0:
                     raise CliError("beforeDevCommand failed")
                 frontend = None
-        if project.dev_url is not None:
+        if project.dev_url is not None and wait_dev_server:
             _log(f"waiting for {project.dev_url}")
             _wait_for_url(project.dev_url, frontend, timeout=120)
 
@@ -300,6 +329,8 @@ def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
             **os.environ,
             "PYTAURI_NEXT_APP": project.app,
             "PYTAURI_NEXT_DEV_URL": project.dev_url or "",
+            "PYTAURI_NEXT_CONFIG": json.dumps(config or {}),
+            "PYTAURI_NEXT_ARGS": json.dumps(args or []),
             "PYTHONUNBUFFERED": "1",
         }
 
@@ -310,6 +341,8 @@ def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
             )
 
         runner = start()
+        if not watch_files:
+            return runner.wait()
         mode = "cold restart" if cold else "hot reload"
         _log(f"watching {project.root} ({mode} on .py, cold restart on app config)")
 
@@ -357,6 +390,7 @@ def dev(project: Project, *, cold: bool) -> int:  # noqa: C901
 
 
 def build(project: Project) -> int:
+    """Run `beforeBuildCommand`, then build the sdist and wheel into `target/wheels/`."""
     if project.before_build is not None:
         _log(f"running `{project.before_build.script}` in {project.before_build.cwd}")
         code = subprocess.run(
@@ -367,8 +401,15 @@ def build(project: Project) -> int:
         ).returncode
         if code != 0:
             return code
+    if project.frontend_dist is not None:
+        if not project.frontend_dist.is_dir():
+            raise CliError(f"no built frontend in {project.frontend_dist}")
+        frontend = project.tauri_dir / "frontend"
+        _log(f"copying {project.frontend_dist} -> {frontend}")
+        shutil.rmtree(frontend, ignore_errors=True)
+        shutil.copytree(project.frontend_dist, frontend)
     uv = shutil.which("uv")
-    out_dir = project.root / "dist"
+    out_dir = project.target / "wheels"
     # `uv build` defaults to the uv workspace root `dist/`, keep it in the project
     args = [uv, "build", "-o"] if uv else [sys.executable, "-m", "build", "--outdir"]
     _log(f"building {project.root} -> {out_dir}")
@@ -377,22 +418,34 @@ def build(project: Project) -> int:
     ).returncode
 
 
-def bundle(project: Project, *, dmg: bool) -> int:
-    """Build the app, then a standalone bundle with an embedded Python."""
+BUNDLES = ("app", "dmg")
+
+
+def bundle(
+    project: Project, *, bundles: list[str] | None = None, build_first: bool = True
+) -> int:
+    """Build the app (unless `build_first` is false), then standalone bundles."""
     from pytauri_next_cli.bundle import BundleError, bundle_macos  # noqa: PLC0415
 
-    code = build(project)
-    if code != 0:
-        return code
+    bundles = bundles or list(BUNDLES)
+    unknown = sorted(set(bundles) - set(BUNDLES))
+    if unknown:
+        raise CliError(f"unknown bundles {unknown}, choose from {', '.join(BUNDLES)}")
+    if build_first:
+        code = build(project)
+        if code != 0:
+            return code
     wheels = sorted(
-        (project.root / "dist").glob("*-py3-none-any.whl"),
+        (project.target / "wheels").glob("*-py3-none-any.whl"),
         key=lambda p: p.stat().st_mtime,
     )
     if not wheels:
-        raise CliError(f"no wheel found in {project.root / 'dist'}")
+        raise CliError(
+            f"no wheel in {project.target / 'wheels'}: run `pytauri-next build` first"
+        )
     if sys.platform != "darwin":
         raise CliError("`bundle` currently supports macOS only (.app and .dmg)")
-    out_dir = project.root / "dist" / "bundle" / "macos"
+    out_dir = project.target / "bundle" / "macos"
     out_dir.mkdir(parents=True, exist_ok=True)
     _log(f"bundling {wheels[-1].name} with Python {project.python}")
     try:
@@ -403,7 +456,7 @@ def bundle(project: Project, *, dmg: bool) -> int:
             tauri_dir=project.tauri_dir,
             python_version=project.python,
             out_dir=out_dir,
-            dmg=dmg,
+            dmg="dmg" in bundles,
         )
     except BundleError as e:
         raise CliError(str(e)) from e
@@ -413,148 +466,262 @@ def bundle(project: Project, *, dmg: bool) -> int:
 
 
 # ---------------------------------------------------------------------------
-# new
-
-_TEMPLATES = Path(__file__).parent / "templates"
-_NAME_RE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
-FRONTENDS = ("vanilla", "react", "vue", "svelte", "solid", "preact")
-_JS_DEPENDENCIES = {
-    "@tauri-apps/api": "^2.8",
-    "tauri-plugin-pytauri-next-api": "^0.9.0",
-}
-_GITIGNORE = "\n# pytauri-next\n.venv/\n__pycache__/\nsrc-python/{package}/frontend/\n"
+# command line
 
 
-def _render(src: Path, dest: Path, values: dict[str, str]) -> None:
-    """Copy `src` into `dest`: `*.tmpl` files get `{{key}}` replaced and lose their suffix."""
-    for path in sorted(src.rglob("*")):
-        if path.is_dir():
-            continue
-        parts = [
-            values["package"] if p == "__package__" else p
-            for p in path.relative_to(src).parts
-        ]
-        target = dest.joinpath(*parts)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if path.suffix != ".tmpl":
-            shutil.copyfile(path, target)
-            continue
-        text = path.read_text("utf-8")
-        for key, value in values.items():
-            text = text.replace("{{" + key + "}}", value)
-        target.with_suffix("").write_text(text, "utf-8")
+def _config_arg(value: str) -> dict[str, Any]:
+    """`--config`: a JSON string, or a `.json` / `.toml` file, merged into `app.toml`."""
+    path = Path(value)
+    try:
+        if not value.lstrip().startswith("{") and path.is_file():
+            text = path.read_text("utf-8")
+            data: Any = _toml(text) if path.suffix == ".toml" else json.loads(text)
+        else:
+            data = json.loads(value)
+    except (ValueError, OSError) as e:
+        raise argparse.ArgumentTypeError(f"invalid config {value!r}: {e}") from e
+    if not isinstance(data, dict):
+        raise argparse.ArgumentTypeError(f"config must be an object, got {value!r}")
+    return data  # pyright: ignore[reportUnknownVariableType]
 
 
-def _create_vite(dest: Path, frontend: str) -> None:
-    npm = shutil.which("npm")
-    if npm is None:
-        raise CliError("npm is required to create the frontend (https://nodejs.org)")
-    _log(f"creating the {frontend} frontend with create-vite")
-    code = subprocess.run(
-        [
-            npm,
-            "create",
-            "-y",
-            "vite@latest",
-            dest.name,
-            "--",
-            "--template",
-            f"{frontend}-ts",
-        ],
-        cwd=dest.parent,
-        stdin=subprocess.DEVNULL,
-        check=False,
-    ).returncode
-    if code != 0 or not (dest / "package.json").is_file():
-        raise CliError("create-vite failed")
+def _merge(target: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
+    result = dict(target)
+    for key, value in patch.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _merge(result[key], value)  # pyright: ignore[reportUnknownArgumentType]
+        else:
+            result[key] = value
+    return result
 
 
-def new(
-    name: str, dest: Path, frontend: str = "vanilla", *, create_vite: bool = True
-) -> None:
-    """Create a project: a create-vite frontend + the pytauri-next Python app.
+def _version() -> str:
+    from importlib.metadata import version  # noqa: PLC0415
 
-    The frontend is generated by create-vite (`{frontend}-ts` template), then the
-    Python package (`src-python/`), `pyproject.toml` and a demo of commands,
-    channels and events for `frontend` are added on top.
-    """
-    if not _NAME_RE.fullmatch(name):
-        raise CliError(
-            f"invalid name {name!r}: use lowercase letters, digits and '-' (e.g. my-app)"
-        )
-    if frontend not in FRONTENDS:
-        raise CliError(
-            f"unknown frontend {frontend!r}, choose one of {', '.join(FRONTENDS)}"
-        )
-    if create_vite and dest.exists() and any(dest.iterdir()):
-        raise CliError(f"{dest} already exists and is not empty")
-    package = name.replace("-", "_")
-    values = {"name": name, "package": package, "identifier": f"com.example.{name}"}
-
-    if create_vite:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        _create_vite(dest, frontend)
-    _render(_TEMPLATES / "python", dest, values)
-    _render(_TEMPLATES / "frontend" / frontend, dest, values)
-
-    package_json = dest / "package.json"
-    data: dict[str, Any] = json.loads(package_json.read_text("utf-8"))
-    data["name"] = name
-    data.setdefault("dependencies", {}).update(_JS_DEPENDENCIES)
-    package_json.write_text(json.dumps(data, indent=2) + "\n", "utf-8")
-    with (dest / ".gitignore").open("a", encoding="utf-8") as f:
-        f.write(_GITIGNORE.format(package=package))
+    return f"pytauri-next-cli {version('pytauri-next-cli')}"
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Entry point of the `pytauri-next` command."""
-    parser = argparse.ArgumentParser(prog="pytauri-next")
-    sub = parser.add_subparsers(dest="command", required=True)
-    p_new = sub.add_parser(
-        "new", help="create a new project (Python + Vite + TypeScript)"
+def build_parser() -> argparse.ArgumentParser:
+    from pytauri_next_cli.create import MANAGERS, TEMPLATES  # noqa: PLC0415
+    from pytauri_next_cli.tools import PLUGINS  # noqa: PLC0415
+
+    parser = argparse.ArgumentParser(
+        prog="pytauri-next",
+        description="Build desktop apps with Python and a web frontend.",
     )
-    p_new.add_argument("name", help="project name, e.g. my-app")
-    p_new.add_argument(
-        "--frontend",
-        "-f",
-        choices=FRONTENDS,
-        default="vanilla",
-        help="frontend framework",
+    parser.add_argument("-V", "--version", action="version", version=_version())
+    sub = parser.add_subparsers(dest="command", required=True, metavar="<command>")
+
+    templates = [t for base in TEMPLATES for t in (base, f"{base}-ts")]
+    p = sub.add_parser("new", help="create a new project (asks what is not given)")
+    p.add_argument("name", nargs="?", help="project name, e.g. my-app")
+    p.add_argument(
+        "directory", nargs="?", type=Path, help="target directory (default: ./NAME)"
     )
-    p_new.add_argument("--dir", type=Path, help="target directory (default: ./NAME)")
-    p_dev = sub.add_parser(
+    p.add_argument("-m", "--manager", choices=list(MANAGERS), help="package manager")
+    p.add_argument(
+        "-t",
+        "--template",
+        choices=templates,
+        metavar="TEMPLATE",
+        help=f"UI template: {', '.join(templates)}",
+    )
+    p.add_argument("--identifier", help="app identifier, e.g. com.example.my-app")
+    p.add_argument("-y", "--yes", action="store_true", help="use defaults, do not ask")
+    p.add_argument(
+        "-f", "--force", action="store_true", help="overwrite the target directory"
+    )
+
+    p = sub.add_parser("init", help="add a Python app to an existing frontend project")
+    p.add_argument("--app-name", "-A", help="app name, e.g. my-app")
+    p.add_argument("--window-title", "-W", help="window title")
+    p.add_argument(
+        "--frontend-dist", "-D", help="built web assets, relative to the project"
+    )
+    p.add_argument("--dev-url", "-P", help="dev server URL")
+    p.add_argument("--before-dev-command", help="frontend dev command")
+    p.add_argument("--before-build-command", help="frontend build command")
+    p.add_argument("--identifier", help="app identifier")
+    p.add_argument("--ci", action="store_true", help="do not ask, use defaults")
+    p.add_argument(
+        "-f", "--force", action="store_true", help="overwrite pyproject.toml"
+    )
+    p.add_argument(
+        "-d", "--directory", type=Path, default=Path(), help="project directory"
+    )
+
+    p = sub.add_parser(
         "dev", help="run the app with the frontend dev server and hot reload"
     )
-    p_dev.add_argument(
+    p.add_argument(
+        "-c",
+        "--config",
+        type=_config_arg,
+        action="append",
+        default=[],
+        help="JSON string or .json/.toml file merged into app.toml (repeatable)",
+    )
+    p.add_argument(
         "--cold", action="store_true", help="restart the app on every .py change"
     )
-    sub.add_parser("build", help="build the frontend, then the sdist and wheel")
-    p_bundle = sub.add_parser(
-        "bundle",
-        help="build a standalone app with an embedded Python (macOS: .app, .dmg)",
+    p.add_argument(
+        "--no-watch", action="store_true", help="do not watch files for changes"
     )
-    p_bundle.add_argument("--no-dmg", action="store_true", help="only build the .app")
-    args = parser.parse_args(argv)
+    p.add_argument(
+        "--no-dev-server-wait",
+        action="store_true",
+        help="do not wait for the dev server to answer",
+    )
+    p.add_argument("args", nargs="*", help="arguments for the app, after `--`")
 
+    p = sub.add_parser("build", help="build the frontend, the wheel, then the bundles")
+    p.add_argument(
+        "-b",
+        "--bundles",
+        type=lambda v: v.split(","),
+        default=None,
+        help=f"bundles to make, comma separated: {', '.join(BUNDLES)}",
+    )
+    p.add_argument(
+        "--no-bundle", action="store_true", help="only build the sdist and wheel"
+    )
+
+    p = sub.add_parser("bundle", help="make standalone bundles of the built app")
+    p.add_argument(
+        "-b",
+        "--bundles",
+        type=lambda v: v.split(","),
+        default=None,
+        help=f"bundles to make, comma separated: {', '.join(BUNDLES)}",
+    )
+    p.add_argument("--no-dmg", action="store_true", help=argparse.SUPPRESS)
+
+    p = sub.add_parser(
+        "add", help="enable a built-in plugin and install its JavaScript API"
+    )
+    p.add_argument(
+        "plugin",
+        choices=list(PLUGINS),
+        metavar="PLUGIN",
+        help=f"one of: {', '.join(PLUGINS)}",
+    )
+    p = sub.add_parser("remove", help="disable a built-in plugin")
+    p.add_argument("plugin", choices=list(PLUGINS), metavar="PLUGIN")
+
+    sub.add_parser("info", help="show the environment, packages and app config")
+
+    p = sub.add_parser("icon", help="generate the app icons from a square PNG")
+    p.add_argument(
+        "input",
+        type=Path,
+        nargs="?",
+        default=Path("app-icon.png"),
+        help="source image (default: ./app-icon.png)",
+    )
+    p.add_argument(
+        "-o", "--output", type=Path, help="output directory (default: the app's icons/)"
+    )
+    return parser
+
+
+def _next_steps(dest: Path, install: str) -> None:
+    try:
+        where = dest.relative_to(Path.cwd())
+    except ValueError:
+        where = dest
+    print(
+        "\nTemplate created! To get started run:\n"
+        f"  cd {where}\n"
+        f"  {install}\n"
+        "  uv sync\n"
+        "  uv run pytauri-next dev\n"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
+    """Entry point of the `pytauri-next` command."""
+    from pytauri_next_cli import create, tools  # noqa: PLC0415
+
+    args = build_parser().parse_args(argv)
     try:
         if args.command == "new":
-            dest: Path = args.dir or Path.cwd() / args.name
-            new(args.name, dest, args.frontend)
-            _log(f"created {dest}")
-            print(
-                "\nnext steps:\n"
-                f"  cd {dest}\n"
-                "  npm install\n"
-                "  uv sync              # or: pip install -e . pytauri-next-cli\n"
-                "  uv run pytauri-next dev"
+            dest, manager = create.new(
+                args.name,
+                args.directory,
+                manager=args.manager,
+                template=args.template,
+                identifier=args.identifier,
+                yes=args.yes,
+                force=args.force,
             )
+            _next_steps(dest, manager.install)
             return 0
+        if args.command == "init":
+            app_dir = create.init(
+                args.directory.resolve(),
+                app_name=args.app_name,
+                window_title=args.window_title,
+                frontend_dist=args.frontend_dist,
+                dev_url=args.dev_url,
+                before_dev_command=args.before_dev_command,
+                before_build_command=args.before_build_command,
+                identifier=args.identifier,
+                ci=args.ci,
+                force=args.force,
+            )
+            _log(f"created {app_dir}, run `uv sync` then `uv run pytauri-next dev`")
+            return 0
+        if args.command == "info":
+            try:
+                project = load_project(Path.cwd())
+                info_config, app_dir = (
+                    _read_tauri_config(project.tauri_dir),
+                    project.tauri_dir,
+                )
+            except CliError:
+                info_config, app_dir = None, None
+            print(tools.info(info_config, app_dir))
+            return 0
+
         project = load_project(Path.cwd())
         if args.command == "dev":
-            return dev(project, cold=args.cold)
+            config: dict[str, Any] = {}
+            for patch in args.config:
+                config = _merge(config, patch)
+            return dev(
+                project,
+                cold=args.cold,
+                watch_files=not args.no_watch,
+                wait_dev_server=not args.no_dev_server_wait,
+                config=config,
+                args=args.args,
+            )
+        if args.command == "build":
+            if args.no_bundle:
+                return build(project)
+            if sys.platform != "darwin":
+                _log("bundles are only made on macOS for now: building the wheel only")
+                return build(project)
+            return bundle(project, bundles=args.bundles)
         if args.command == "bundle":
-            return bundle(project, dmg=not args.no_dmg)
-        return build(project)
-    except CliError as e:
+            bundles = ["app"] if args.no_dmg else args.bundles
+            return bundle(project, bundles=bundles, build_first=False)
+        app_toml = project.tauri_dir / "app.toml"
+        if args.command in ("add", "remove"):
+            if not app_toml.is_file():
+                raise CliError(f"no app.toml in {project.tauri_dir}")
+            action = tools.add_plugin if args.command == "add" else tools.remove_plugin
+            action(args.plugin, app_toml, project.frontend_dir)
+            return 0
+        if args.command == "icon":
+            for path in tools.icon(
+                args.input, args.output or project.tauri_dir / "icons"
+            ):
+                _log(f"created {path}")
+            return 0
+        raise AssertionError(args.command)
+    except (CliError, create.CreateError, tools.ToolError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        return 130

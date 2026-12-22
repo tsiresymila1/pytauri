@@ -1,4 +1,4 @@
-<script lang="ts">
+<script{{ts: lang="ts"}}>
   import { onMount } from "svelte";
   import { Channel } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
@@ -11,19 +11,19 @@
 
   // Python -> frontend: events emitted by the `ticker` background task
   onMount(() => {
-    const unlisten = listen<{ time: string }>("tick", (e) => (time = e.payload.time));
+    const unlisten = listen{{ts:<{ time: string }>}}("tick", (e) => (time = e.payload.time));
     return () => void unlisten.then((stop) => stop());
   });
 
   // frontend -> Python: the `greet` command
-  async function greet(e: SubmitEvent) {
+  async function greet(e{{ts:: SubmitEvent}}) {
     e.preventDefault();
-    greeting = await pyInvoke<string>("greet", { name: person });
+    greeting = await pyInvoke{{ts:<string>}}("greet", { name: person });
   }
 
   // Python -> frontend: values streamed by the `count` command
   async function count() {
-    await pyInvoke("count", new Channel<number>((n) => (progress = n)));
+    await pyInvoke("count", new Channel{{ts:<number>}}((n) => (progress = n)));
   }
 </script>
 

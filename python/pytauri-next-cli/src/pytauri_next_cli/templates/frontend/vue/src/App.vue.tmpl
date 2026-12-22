@@ -1,7 +1,7 @@
-<script setup lang="ts">
+<script setup{{ts: lang="ts"}}>
 import { onMounted, onUnmounted, ref } from "vue";
 import { Channel } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen{{ts:, type UnlistenFn}} } from "@tauri-apps/api/event";
 import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 
 const person = ref("");
@@ -10,20 +10,20 @@ const progress = ref(0);
 const time = ref("");
 
 // Python -> frontend: events emitted by the `ticker` background task
-let unlisten: UnlistenFn | undefined;
+let unlisten{{ts:: UnlistenFn | undefined}};
 onMounted(async () => {
-  unlisten = await listen<{ time: string }>("tick", (e) => (time.value = e.payload.time));
+  unlisten = await listen{{ts:<{ time: string }>}}("tick", (e) => (time.value = e.payload.time));
 });
 onUnmounted(() => unlisten?.());
 
 // frontend -> Python: the `greet` command
 async function greet() {
-  greeting.value = await pyInvoke<string>("greet", { name: person.value });
+  greeting.value = await pyInvoke{{ts:<string>}}("greet", { name: person.value });
 }
 
 // Python -> frontend: values streamed by the `count` command
 async function count() {
-  await pyInvoke("count", new Channel<number>((n) => (progress.value = n)));
+  await pyInvoke("count", new Channel{{ts:<number>}}((n) => (progress.value = n)));
 }
 </script>
 

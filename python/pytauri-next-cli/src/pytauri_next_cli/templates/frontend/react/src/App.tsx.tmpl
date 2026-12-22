@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState{{ts:, type FormEvent}} } from "react";
 import { Channel } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { pyInvoke } from "tauri-plugin-pytauri-next-api";
@@ -12,19 +12,19 @@ export default function App() {
 
   // Python -> frontend: events emitted by the `ticker` background task
   useEffect(() => {
-    const unlisten = listen<{ time: string }>("tick", (e) => setTime(e.payload.time));
+    const unlisten = listen{{ts:<{ time: string }>}}("tick", (e) => setTime(e.payload.time));
     return () => void unlisten.then((stop) => stop());
   }, []);
 
   // frontend -> Python: the `greet` command
-  async function greet(e: FormEvent) {
+  async function greet(e{{ts:: FormEvent}}) {
     e.preventDefault();
-    setGreeting(await pyInvoke<string>("greet", { name }));
+    setGreeting(await pyInvoke{{ts:<string>}}("greet", { name }));
   }
 
   // Python -> frontend: values streamed by the `count` command
   async function count() {
-    await pyInvoke("count", new Channel<number>(setProgress));
+    await pyInvoke("count", new Channel{{ts:<number>}}(setProgress));
   }
 
   return (
