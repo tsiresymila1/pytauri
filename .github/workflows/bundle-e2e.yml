@@ -9,6 +9,16 @@ on:
     branches: [main]
     paths:
       - "python/pytauri-next-cli/**"
+      - "python/pytauri-wheel/python/**"
+      - "python/pytauri/src/**"
+      - ".github/e2e/**"
+      - ".github/workflows/bundle-e2e.yml"
+  # catch an OS-specific breakage before merging
+  pull_request:
+    paths:
+      - "python/pytauri-next-cli/**"
+      - "python/pytauri-wheel/python/**"
+      - "python/pytauri/src/**"
       - ".github/e2e/**"
       - ".github/workflows/bundle-e2e.yml"
 
@@ -38,7 +48,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb
+          # rpm: rpmbuild, for the .rpm bundle
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb rpm
+      - name: WiX (for the .msi bundle)
+        if: runner.os == 'Windows'
+        run: dotnet tool install --global wix
 
       - name: Create a project
         working-directory: ${{ runner.temp }}
@@ -97,6 +111,16 @@ jobs:
           code=0; timeout 20 xvfb-run -a e2e-app || code=$?
           test "$code" = 124
 
+      - name: Install and run the .rpm (Fedora)
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: |
+          rpm -qpR target/bundle/rpm/*.rpm
+          docker run --rm -v "$PWD/target/bundle/rpm:/rpm" -v "$DRIVE:/drive.py" fedora:41 bash -c '
+            dnf install -y -q /rpm/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth util-linux >/dev/null &&
+            rpm -ql e2e-app | head -3 &&
+            Xvfb :99 & sleep 2; DISPLAY=:99 WEBKIT_DISABLE_DMABUF_RENDERER=1 /usr/bin/e2e-app /drive.py e2e_app'
+
       - name: Run the AppImage
         if: runner.os == 'Linux'
         working-directory: ${{ runner.temp }}/e2e-app
@@ -122,6 +146,14 @@ jobs:
           if (-not (Test-Path "$dir\e2e-app.exe")) { throw "e2e-app.exe not installed" }
           & "$dir\python.exe" "$env:DRIVE" e2e_app
           if ($LASTEXITCODE -ne 0) { throw "e2e failed" }
+          # the MSI: per machine, silently (IT deployment)
+          $msi = Get-Item target/bundle/msi/*.msi
+          if ((Get-AuthenticodeSignature $msi.FullName).SignerCertificate.Subject -ne "CN=PyTauri Next Test") { throw "msi not signed" }
+          Start-Process -Wait msiexec -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v $env:RUNNER_TEMP\msi.log"
+          $machine = "$env:ProgramFiles\e2e-app"
+          if (-not (Test-Path "$machine\e2e-app.exe")) { Get-Content $env:RUNNER_TEMP\msi.log -Tail 30; throw "msi did not install" }
+          & "$machine\python.exe" "$env:DRIVE" e2e_app
+          if ($LASTEXITCODE -ne 0) { throw "e2e (msi) failed" }
           # the app itself (no console), started like from the Start menu
           $p = Start-Process -FilePath "$dir\e2e-app.exe" -PassThru
           Start-Sleep 15
@@ -141,5 +173,7 @@ jobs:
             ${{ runner.temp }}/e2e-app/target/bundle/deb/*.deb
             ${{ runner.temp }}/e2e-app/target/bundle/appimage/*.AppImage
             ${{ runner.temp }}/e2e-app/target/bundle/nsis/*-setup.exe
+            ${{ runner.temp }}/e2e-app/target/bundle/msi/*.msi
+            ${{ runner.temp }}/e2e-app/target/bundle/rpm/*.rpm
             ${{ runner.temp }}/e2e-app/target/bundle/macos/*.dmg
           if-no-files-found: ignore

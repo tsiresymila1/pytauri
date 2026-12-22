@@ -80,8 +80,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      CARGO_BUILD_TARGET: ${{ matrix.target }}
     outputs:
       package: ${{ steps.dry-run.outputs.package }}
     steps:
@@ -119,7 +117,10 @@ jobs:
 
       - name: Build a binary wheel and a source tarball (e.g., dry-run)
         id: dry-run
-        run: python ./release.py ${{ env.RELEASE_TAG }}
+        run: |
+          # cross-compiling (macOS arm64 on Intel): cargo and setup.py follow it
+          if [ -n "${{ matrix.target }}" ]; then export CARGO_BUILD_TARGET="${{ matrix.target }}"; fi
+          python ./release.py ${{ env.RELEASE_TAG }}
 
       - name: Store the distribution packages
         uses: actions/upload-artifact@v4

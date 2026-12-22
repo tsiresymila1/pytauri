@@ -548,8 +548,8 @@ def build(project: Project) -> int:
 
 PLATFORM_BUNDLES = {
     "darwin": ("app", "dmg"),
-    "linux": ("deb", "appimage"),
-    "win32": ("app", "nsis"),
+    "linux": ("deb", "appimage", "rpm"),
+    "win32": ("app", "nsis", "msi"),
 }
 """Bundles made on each OS (all by default), like tauri-cli's `--bundles`."""
 BUNDLES: tuple[str, ...] = PLATFORM_BUNDLES.get(
@@ -557,7 +557,7 @@ BUNDLES: tuple[str, ...] = PLATFORM_BUNDLES.get(
 )
 
 
-def bundle(  # noqa: C901
+def bundle(  # noqa: C901, PLR0912
     project: Project, *, bundles: list[str] | None = None, build_first: bool = True
 ) -> int:
     """Build the app (unless `build_first` is false), then standalone bundles."""
@@ -565,7 +565,12 @@ def bundle(  # noqa: C901
 
     if not BUNDLES:
         raise CliError(f"no bundle can be made on {sys.platform}")
-    bundles = bundles or list(BUNDLES)
+    if not bundles:
+        bundles = list(BUNDLES)
+        # optional by default: made when their tool is installed (rpmbuild, WiX)
+        for name, tool in (("rpm", "rpmbuild"), ("msi", "wix")):
+            if name in bundles and shutil.which(tool) is None:
+                bundles.remove(name)
     unknown = sorted(set(bundles) - set(BUNDLES))
     if unknown:
         raise CliError(

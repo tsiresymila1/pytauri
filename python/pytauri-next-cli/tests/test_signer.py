@@ -70,9 +70,29 @@ def test_updater_artifacts(tmp_path: Path) -> None:
 
     with pytest.raises(bundle.BundleError, match="no updater payload"):
         bundle.updater_artifacts(
-            [tmp_path / "x.deb"],
+            [tmp_path / "x.rpm"],
             tauri_config={},
             out_dir=tmp_path,
             key=None,
             base_url=None,
         )
+
+
+def test_updater_artifacts_linux(tmp_path: Path) -> None:
+    secret, public = signer.generate("")
+    appimage = tmp_path / "my-app_1.0.0_x86_64.AppImage"
+    deb = tmp_path / "my-app_1.0.0_amd64.deb"
+    appimage.write_bytes(b"appimage")
+    deb.write_bytes(b"deb")
+    *_, latest = bundle.updater_artifacts(
+        [deb, appimage],
+        tauri_config={"version": "1.0.0"},
+        out_dir=tmp_path,
+        key=signer.SecretKey.load(secret, ""),
+        base_url=None,
+    )
+    platforms = json.loads(latest.read_text())["platforms"]
+    target = bundle.updater_target()
+    assert platforms[target]["url"] == appimage.name
+    assert platforms[f"{target}-deb"]["url"] == deb.name
+    assert signer.verify(deb, platforms[f"{target}-deb"]["signature"], public)

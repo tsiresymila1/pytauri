@@ -651,6 +651,81 @@ def _tar_gz(root: Path) -> bytes:
     return buffer.getvalue()
 
 
+_RPM_REQUIRES = "webkit2gtk4.1, gtk3"
+
+
+def _rpm(
+    data: Path,
+    topdir: Path,
+    out_dir: Path,
+    tauri_config: dict[str, Any],
+    slug: str,
+    version: str,
+) -> Path:
+    """An `.rpm` of the files in `data` (built with `rpmbuild`)."""
+    rpmbuild = shutil.which("rpmbuild")
+    if rpmbuild is None:
+        raise BundleError(
+            "rpmbuild is required for the .rpm bundle (apt install rpm / dnf install rpm-build)"
+        )
+    files = "\n".join(
+        f'"/{p.relative_to(data).as_posix()}"'
+        for p in sorted(data.glob("usr/*/*"))
+        if p.relative_to(data).parts[1] != "share"
+    )
+    share = "\n".join(
+        f'"/{p.relative_to(data).as_posix()}"'
+        for p in sorted((data / "usr" / "share").rglob("*"))
+        if p.is_file()
+    )
+    summary = str(
+        tauri_config.get("shortDescription") or tauri_config.get("productName") or slug
+    )
+    spec = topdir / f"{slug}.spec"
+    topdir.mkdir(parents=True)
+    spec.write_text(
+        f"""Name: {slug}
+Version: {version.replace("-", "~")}
+Release: 1
+Summary: {summary}
+License: Proprietary
+Requires: {_RPM_REQUIRES}
+AutoReqProv: no
+%global debug_package %{{nil}}
+%global __os_install_post %{{nil}}
+%global _build_id_links none
+
+%description
+{summary}
+
+%install
+cp -a "{data}/." "%{{buildroot}}/"
+
+%files
+{files}
+{share}
+""",
+        "utf-8",
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _run(
+        [
+            rpmbuild,
+            "-bb",
+            "--define",
+            f"_topdir {topdir}",
+            "--define",
+            f"_rpmdir {out_dir}",
+            "--define",
+            "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm",
+            str(spec),
+        ],
+        quiet=True,
+    )
+    (rpm,) = out_dir.glob(f"{slug}-{version.replace('-', '~')}-1.*.rpm")
+    return rpm
+
+
 def bundle_linux(  # noqa: PLR0915
     *,
     entry: str,
@@ -661,7 +736,7 @@ def bundle_linux(  # noqa: PLR0915
     out_dir: Path,
     bundles: Sequence[str] = ("deb", "appimage"),
 ) -> list[Path]:
-    """Build a `.deb` and/or an AppImage in `out_dir/<kind>/`; returns the created paths."""
+    """Build a `.deb`, an `.rpm` and/or an AppImage in `out_dir/<kind>/`."""
     if not sys.platform.startswith("linux"):
         raise BundleError("Linux bundles can only be built on Linux")
     product, version, _, slug = _meta(tauri_config, wheel)
@@ -674,8 +749,9 @@ def bundle_linux(  # noqa: PLR0915
     created: list[Path] = []
 
     with tempfile.TemporaryDirectory() as tmp:
-        if "deb" in bundles:
-            data = Path(tmp) / "deb"
+        # the files installed under /usr, shared by the .deb and the .rpm
+        data = Path(tmp) / "data"
+        if "deb" in bundles or "rpm" in bundles:
             app_root = data / "usr" / "lib" / slug
             _linux_tree(python, app_root, slug, wheel, entry, pyver)
             launcher = data / "usr" / "bin" / slug
@@ -693,6 +769,20 @@ def bundle_linux(  # noqa: PLR0915
                 icon_dir = share / "icons" / "hicolor" / "512x512" / "apps"
                 icon_dir.mkdir(parents=True)
                 shutil.copyfile(png, icon_dir / f"{slug}.png")
+
+        if "rpm" in bundles:
+            created.append(
+                _rpm(
+                    data,
+                    Path(tmp) / "rpmbuild",
+                    out_dir / "rpm",
+                    tauri_config,
+                    slug,
+                    version,
+                )
+            )
+
+        if "deb" in bundles:
             size_kb = (
                 sum(p.stat().st_size for p in data.rglob("*") if p.is_file()) // 1024
             )
@@ -798,6 +888,7 @@ Function .onInit
 FunctionEnd
 
 Section
+{webview2}
   SetOutPath "$INSTDIR"
   File /r "{source}\\*"
   WriteUninstaller "$INSTDIR\\uninstall.exe"
@@ -881,6 +972,133 @@ def _windows_signer(tauri_config: dict[str, Any]) -> Any:
     return sign
 
 
+_WEBVIEW2_BOOTSTRAPPER = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+_WEBVIEW2_KEY = "Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+
+
+def _webview2_section(tauri_config: dict[str, Any]) -> str:
+    """NSIS lines installing the WebView2 runtime when it is missing (old Windows 10).
+
+    Like tauri-cli's `bundle.windows.webviewInstallMode`: `embedBootstrapper` (default
+    here: Microsoft's 1.7 MB web installer ships in the setup) or `skip`.
+    """
+    mode = (
+        tauri_config.get("bundle", {})
+        .get("windows", {})
+        .get("webviewInstallMode", {})
+        .get("type", "embedBootstrapper")
+    )
+    if mode == "skip":
+        return ""
+    if mode != "embedBootstrapper":
+        raise BundleError(f"webviewInstallMode {mode!r}: use embedBootstrapper or skip")
+    bootstrapper = _cached_tool(
+        "MicrosoftEdgeWebview2Setup.exe", _WEBVIEW2_BOOTSTRAPPER
+    )
+    key = _WEBVIEW2_KEY
+    return f"""  ; WebView2: preinstalled on Windows 11 and recent Windows 10
+  ReadRegStr $0 HKLM "SOFTWARE\\WOW6432Node\\{key}" "pv"
+  ${{If}} $0 == ""
+    ReadRegStr $0 HKLM "SOFTWARE\\{key}" "pv"
+  ${{EndIf}}
+  ${{If}} $0 == ""
+    ReadRegStr $0 HKCU "Software\\{key}" "pv"
+  ${{EndIf}}
+  ${{If}} $0 == ""
+  ${{OrIf}} $0 == "0.0.0.0"
+    DetailPrint "Installing the WebView2 runtime..."
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "{bootstrapper}"
+    ExecWait '"$PLUGINSDIR\\MicrosoftEdgeWebview2Setup.exe" /silent /install' $1
+    DetailPrint "WebView2 installer exited with $1"
+  ${{EndIf}}"""
+
+
+_WXS = """<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="{product}" Manufacturer="{manufacturer}" Version="{version}"
+           UpgradeCode="{upgrade_code}" Scope="perMachine" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of {product} is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+{icon}
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="{product}" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="AppShortcut" Name="{product}" Target="[INSTALLFOLDER]{product}.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\\{identifier}" Name="installed"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Main">
+      <Files Directory="INSTALLFOLDER" Include="{source}\\**" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+</Wix>
+"""
+
+
+def _msi(
+    root: Path,
+    out_dir: Path,
+    tauri_config: dict[str, Any],
+    product: str,
+    version: str,
+    identifier: str,
+    ico: Path | None,
+    arch: str,
+) -> Path:
+    """A per-machine MSI of the app folder `root` (WiX v5: `dotnet tool install -g wix`)."""
+    import uuid  # noqa: PLC0415
+    from xml.sax.saxutils import escape  # noqa: PLC0415
+
+    wix = shutil.which("wix")
+    if wix is None:
+        raise BundleError(
+            "WiX is required for the .msi bundle: dotnet tool install --global wix"
+        )
+    # MSI versions are numeric: major.minor.build
+    numbers = re.findall(r"\d+", version)[:3]
+    msi_version = ".".join([*numbers, "0", "0", "0"][:3])
+    publisher = str(tauri_config.get("publisher") or product)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wxs = out_dir / "app.wxs"
+    wxs.write_text(
+        _WXS.format(
+            product=escape(product, {'"': "&quot;"}),
+            manufacturer=escape(publisher, {'"': "&quot;"}),
+            version=msi_version,
+            # the same for every version of the app: newer MSIs replace older ones
+            upgrade_code=uuid.uuid5(uuid.NAMESPACE_DNS, identifier),
+            identifier=escape(identifier),
+            source=root,
+            icon=(
+                f'    <Icon Id="AppIcon" SourceFile="{ico}" />\n'
+                '    <Property Id="ARPPRODUCTICON" Value="AppIcon" />'
+                if ico
+                else ""
+            ),
+        ),
+        "utf-8",
+    )
+    msi = out_dir / f"{product}_{version}_{arch}_en-US.msi"
+    _run(
+        [
+            wix,
+            "build",
+            str(wxs),
+            "-arch",
+            "arm64" if arch == "arm64" else "x64",
+            "-o",
+            str(msi),
+        ]
+    )
+    return msi
+
+
 def _makensis() -> str | None:
     found = shutil.which("makensis")
     if found:
@@ -891,7 +1109,7 @@ def _makensis() -> str | None:
     return None
 
 
-def bundle_windows(
+def bundle_windows(  # noqa: C901
     *,
     entry: str,
     wheel: Path,
@@ -901,7 +1119,7 @@ def bundle_windows(
     out_dir: Path,
     bundles: Sequence[str] = ("app", "nsis"),
 ) -> list[Path]:
-    """Build `out_dir/app/<productName>/<productName>.exe` and an NSIS installer."""
+    """Build `out_dir/app/<productName>/<productName>.exe`, an NSIS installer and an MSI."""
     if sys.platform != "win32":
         raise BundleError("Windows bundles can only be built on Windows")
     product, version, identifier, _ = _meta(tauri_config, wheel)
@@ -977,6 +1195,7 @@ def bundle_windows(
                 icon=f'!define MUI_ICON "{ico}"\n!define MUI_UNICON "{ico}"'
                 if ico
                 else "",
+                webview2=_webview2_section(tauri_config),
             ),
             "utf-8",
         )
@@ -984,6 +1203,14 @@ def bundle_windows(
         if sign is not None:
             sign(setup)
         created.append(setup)
+
+    if "msi" in bundles:
+        msi = _msi(
+            root, out_dir / "msi", tauri_config, product, version, identifier, ico, arch
+        )
+        if sign is not None:
+            sign(msi)
+        created.append(msi)
     return created
 
 
@@ -1026,29 +1253,42 @@ def updater_artifacts(
 
     from pytauri_next_cli.signer import sign_file  # noqa: PLC0415
 
-    payload: Path | None = None
+    # the target the updater asks for, and its payload
+    payloads: dict[str, Path] = {}
     for path in created:
         if path.suffix == ".app":
             payload = path.with_name(f"{path.name}.tar.gz")
             with tarfile.open(payload, "w:gz", format=tarfile.GNU_FORMAT) as tar:
                 tar.add(path, path.name)
+            payloads[updater_target()] = payload
         elif path.suffix == ".AppImage" or path.name.endswith("-setup.exe"):
-            payload = path
-    if payload is None:
+            payloads[updater_target()] = path
+        elif path.suffix == ".deb":
+            # apps installed from the .deb check with `target: "linux-<arch>-deb"`
+            payloads[f"{updater_target()}-deb"] = path
+    if not payloads:
         raise BundleError(
-            "no updater payload: build the `app` (macOS), `appimage` (Linux) or "
-            "`nsis` (Windows) bundle"
+            "no updater payload: build the `app` (macOS), `appimage` or `deb` (Linux) "
+            "or `nsis` (Windows) bundle"
         )
-    signature = sign_file(payload, key)
-    url = f"{base_url.rstrip('/')}/{quote(payload.name)}" if base_url else payload.name
+    platforms: dict[str, dict[str, str]] = {}
+    files: list[Path] = []
+    for target, payload in payloads.items():
+        url = (
+            f"{base_url.rstrip('/')}/{quote(payload.name)}"
+            if base_url
+            else payload.name
+        )
+        platforms[target] = {"signature": sign_file(payload, key), "url": url}
+        files += [payload, Path(f"{payload}.sig")]
     manifest = {
         "version": str(tauri_config.get("version", "0.1.0")),
         "notes": notes,
         "pub_date": datetime.datetime.now(datetime.timezone.utc).isoformat(
             timespec="seconds"
         ),
-        "platforms": {updater_target(): {"signature": signature, "url": url}},
+        "platforms": platforms,
     }
     latest = out_dir / "latest.json"
     latest.write_text(json.dumps(manifest, indent=2) + "\n", "utf-8")
-    return [payload, Path(f"{payload}.sig"), latest]
+    return [*files, latest]
