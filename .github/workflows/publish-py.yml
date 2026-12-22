@@ -122,6 +122,12 @@ jobs:
           if [ -n "${{ matrix.target }}" ]; then export CARGO_BUILD_TARGET="${{ matrix.target }}"; fi
           python ./release.py ${{ env.RELEASE_TAG }}
 
+      - name: Keep one sdist
+        # every build makes the same sdist: merging several copies of one file name
+        # can corrupt it, so only one job uploads it
+        if: ${{ matrix.name != 'linux-x86_64' && matrix.name != 'any' }}
+        run: rm -f dist/*.tar.gz
+
       - name: Store the distribution packages
         uses: actions/upload-artifact@v4
         with:
