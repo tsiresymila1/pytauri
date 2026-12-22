@@ -96,6 +96,9 @@ class Project:
     frontend_dist: Path | None = None
     """Built frontend copied into the app's `frontend/` by `build`
     (`[tool.pytauri-next] frontend-dist`, set by `init`)."""
+    updater_url: str | None = None
+    """Where the update payloads are hosted (`[tool.pytauri-next] updater-url`),
+    used for the URLs of `latest.json`."""
 
     @property
     def target(self) -> Path:
@@ -205,6 +208,8 @@ def load_project(start: Path) -> Project:
             if "frontend-dist" in tool
             else None
         ),
+        updater_url=os.environ.get("PYTAURI_NEXT_UPDATER_URL")
+        or tool.get("updater-url"),
         python=str(
             tool.get("python", f"{sys.version_info.major}.{sys.version_info.minor}")
         ),
@@ -429,7 +434,7 @@ BUNDLES: tuple[str, ...] = PLATFORM_BUNDLES.get(
 )
 
 
-def bundle(
+def bundle(  # noqa: C901
     project: Project, *, bundles: list[str] | None = None, build_first: bool = True
 ) -> int:
     """Build the app (unless `build_first` is false), then standalone bundles."""
@@ -480,7 +485,48 @@ def bundle(
         raise CliError(str(e)) from e
     for path in created:
         _log(f"created {path}")
+    if common["tauri_config"].get("bundle", {}).get("createUpdaterArtifacts"):
+        _updater_artifacts(project, created, common["tauri_config"], out_dir)
     return 0
+
+
+def _updater_artifacts(
+    project: Project, created: list[Path], config: dict[str, Any], out_dir: Path
+) -> None:
+    """`bundle.createUpdaterArtifacts`: signed update payload and `latest.json`."""
+    from pytauri_next_cli import bundle as bundler  # noqa: PLC0415
+    from pytauri_next_cli.signer import (  # noqa: PLC0415
+        SignerError,
+        secret_key_from_env,
+    )
+
+    try:
+        key = secret_key_from_env()
+    except SignerError as e:
+        raise CliError(f"PYTAURI_NEXT_SIGNING_PRIVATE_KEY: {e}") from e
+    if key is None:
+        raise CliError(
+            "bundle.createUpdaterArtifacts needs PYTAURI_NEXT_SIGNING_PRIVATE_KEY "
+            "(and _PASSWORD): create a key with `pytauri-next signer generate`"
+        )
+    if project.updater_url is None:
+        _log(
+            "warning: no `updater-url` in [tool.pytauri-next]: latest.json has bare "
+            "file names, edit its URLs before publishing it"
+        )
+    try:
+        files = bundler.updater_artifacts(
+            created,
+            tauri_config=config,
+            out_dir=out_dir,
+            key=key,
+            base_url=project.updater_url,
+            notes=os.environ.get("PYTAURI_NEXT_UPDATER_NOTES", ""),
+        )
+    except bundler.BundleError as e:
+        raise CliError(str(e)) from e
+    for path in files:
+        _log(f"created {path}")
 
 
 # ---------------------------------------------------------------------------
@@ -519,7 +565,7 @@ def _version() -> str:
     return f"pytauri-next-cli {version('pytauri-next-cli')}"
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     from pytauri_next_cli.create import MANAGERS, TEMPLATES  # noqa: PLC0415
     from pytauri_next_cli.tools import PLUGINS  # noqa: PLC0415
 
@@ -628,6 +674,37 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("info", help="show the environment, packages and app config")
 
+    p = sub.add_parser("signer", help="update signing keys and signatures")
+    signer_sub = p.add_subparsers(
+        dest="signer_command", required=True, metavar="<command>"
+    )
+    p = signer_sub.add_parser("generate", help="create a key pair for signing updates")
+    p.add_argument(
+        "-w",
+        "--write-keys",
+        type=Path,
+        help="secret key file (default: ~/.pytauri-next/<name>.key)",
+    )
+    p.add_argument(
+        "-p", "--password", help="password of the secret key (asked if not given)"
+    )
+    p.add_argument("-f", "--force", action="store_true", help="overwrite existing keys")
+    p.add_argument(
+        "--ci", action="store_true", help="do not ask: empty password unless -p"
+    )
+    p = signer_sub.add_parser("sign", help="sign a file with your secret key")
+    p.add_argument("file", type=Path)
+    p.add_argument(
+        "-k",
+        "--private-key",
+        help="secret key or its path (default: $PYTAURI_NEXT_SIGNING_PRIVATE_KEY)",
+    )
+    p.add_argument(
+        "-p",
+        "--password",
+        help="password (default: $PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD)",
+    )
+
     p = sub.add_parser("icon", help="generate the app icons from a square PNG")
     p.add_argument(
         "input",
@@ -640,6 +717,63 @@ def build_parser() -> argparse.ArgumentParser:
         "-o", "--output", type=Path, help="output directory (default: the app's icons/)"
     )
     return parser
+
+
+def _signer(args: argparse.Namespace) -> int:
+    import getpass  # noqa: PLC0415
+
+    from pytauri_next_cli import signer  # noqa: PLC0415
+
+    if args.signer_command == "generate":
+        if args.write_keys is None:
+            try:
+                name = load_project(Path.cwd()).root.name
+            except CliError:
+                name = "app"
+            key_path = Path.home() / ".pytauri-next" / f"{name}.key"
+        else:
+            key_path = args.write_keys
+        pub_path = Path(f"{key_path}.pub")
+        if key_path.exists() and not args.force:
+            raise CliError(f"{key_path} already exists (use --force to replace it)")
+        password = args.password
+        if password is None:
+            password = (
+                ""
+                if args.ci or not sys.stdin.isatty()
+                else getpass.getpass("Password for the secret key (empty for none): ")
+            )
+        secret, public = signer.generate(password)
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        key_path.write_text(secret, "utf-8")
+        key_path.chmod(0o600)
+        pub_path.write_text(public, "utf-8")
+        print(
+            f"Secret key: {key_path}  (keep it private; losing it means no more updates)\n"
+            f"Public key: {pub_path}\n\n"
+            "In app.toml:\n\n"
+            "[plugins.updater]\n"
+            f'pubkey = "{public}"\n'
+            'endpoints = ["https://example.com/latest.json"]\n\n'
+            "[bundle]\ncreateUpdaterArtifacts = true\n\n"
+            "When building:\n"
+            f"  PYTAURI_NEXT_SIGNING_PRIVATE_KEY={key_path}\n"
+            "  PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD=<password>"
+        )
+        return 0
+    encoded = args.private_key or os.environ.get("PYTAURI_NEXT_SIGNING_PRIVATE_KEY")
+    if not encoded:
+        raise CliError("no secret key: pass -k or set PYTAURI_NEXT_SIGNING_PRIVATE_KEY")
+    password = args.password
+    if password is None:
+        password = os.environ.get("PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD", "")
+    try:
+        key = signer.SecretKey.load(encoded, password)
+    except signer.SignerError as e:
+        raise CliError(str(e)) from e
+    print(signer.sign_file(args.file, key))
+    _log(f"created {args.file}.sig")
+    return 0
 
 
 def _next_steps(dest: Path, install: str) -> None:
@@ -689,6 +823,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             )
             _log(f"created {app_dir}, run `uv sync` then `uv run pytauri-next dev`")
             return 0
+        if args.command == "signer":
+            return _signer(args)
         if args.command == "info":
             try:
                 project = load_project(Path.cwd())

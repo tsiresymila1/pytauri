@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pytauri-next-cli"
-version = "0.5.0"
+version = "0.6.0"
 description = "Command line for pytauri-next apps: new, init, dev with hot reload, build, bundle, add, info, icon"
 readme = "README.md"
 license = "Apache-2.0"
@@ -13,6 +13,7 @@ dependencies = [
     "watchfiles >= 1",
     "questionary >= 2",  # interactive `new` / `init`
     "pillow >= 11.1",  # `icon`
+    "cryptography >= 42",  # `signer`: Ed25519 update signatures
     "tomli >= 2; python_version < '3.11'",
 ]
 

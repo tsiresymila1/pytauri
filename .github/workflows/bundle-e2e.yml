@@ -44,6 +44,23 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: uvx --from "$CLI" pytauri-next new e2e-app -m npm -t vanilla-ts -y
 
+      - name: Update signing key, updater artifacts on
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: |
+          uv run --with "$CLI" pytauri-next signer generate -w "$RUNNER_TEMP/upd.key" --ci
+          uv run python -c "import pathlib; p = pathlib.Path('src-python/e2e_app/app.toml'); p.write_text(p.read_text().replace('[bundle]\n', '[bundle]\ncreateUpdaterArtifacts = true\n'))"
+          echo "PYTAURI_NEXT_SIGNING_PRIVATE_KEY=$RUNNER_TEMP/upd.key" >> "$GITHUB_ENV"
+
+      - name: Windows code signing certificate (self-signed)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=PyTauri Next Test" -CertStoreLocation Cert:\CurrentUser\My
+          $password = ConvertTo-SecureString -String "pw" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\c.pfx" -Password $password | Out-Null
+          "WINDOWS_CERTIFICATE=$([Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\c.pfx")))" >> $env:GITHUB_ENV
+          "WINDOWS_CERTIFICATE_PASSWORD=pw" >> $env:GITHUB_ENV
+
       - name: Build the wheel and the bundles
         working-directory: ${{ runner.temp }}/e2e-app
         run: |
@@ -52,6 +69,21 @@ jobs:
           uv run --with "$CLI" pytauri-next build
           find target/bundle -maxdepth 2
           du -sh target/bundle/*/* || true
+
+      - name: Check the signed update payload
+        working-directory: ${{ runner.temp }}/e2e-app
+        run: |
+          cat target/bundle/latest.json
+          uv run --with "$CLI" python -c "
+          import json, os, pathlib
+          from pytauri_next_cli import signer
+          manifest = json.loads(pathlib.Path('target/bundle/latest.json').read_text())
+          (target, entry), = manifest['platforms'].items()
+          payload = next(pathlib.Path('target/bundle').rglob(entry['url']))
+          public = pathlib.Path(os.environ['RUNNER_TEMP'], 'upd.key.pub').read_text()
+          assert signer.verify(payload, entry['signature'], public), 'bad signature'
+          print(target, payload, 'signature OK')
+          "
 
       - name: Install and run the .deb
         if: runner.os == 'Linux'
@@ -76,7 +108,13 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-Item target/bundle/nsis/*-setup.exe
-          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S'
+          foreach ($file in @($setup.FullName, "target/bundle/app/e2e-app/e2e-app.exe")) {
+            $signature = Get-AuthenticodeSignature $file
+            if ($signature.SignerCertificate.Subject -ne "CN=PyTauri Next Test") { throw "$file is not signed" }
+            Write-Output "$file signed by $($signature.SignerCertificate.Subject)"
+          }
+          # `/P`: the passive mode the updater uses
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/P'
           $dir = "$env:LOCALAPPDATA\Programs\e2e-app"
           Get-ChildItem $dir | Select-Object -First 12
           if (-not (Test-Path "$dir\e2e-app.exe")) { throw "e2e-app.exe not installed" }

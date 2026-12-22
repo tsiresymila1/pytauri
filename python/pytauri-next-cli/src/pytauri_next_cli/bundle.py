@@ -30,7 +30,9 @@ import tarfile
 import tempfile
 import urllib.request
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -123,15 +125,184 @@ def _install(python: Path, wheel: Path, site_packages: Path, entry: str) -> None
     )
 
 
-def _slim(contents: Path, exe: Path, pyver: str) -> None:
+def _slim(contents: Path, exe: Path, pyver: str, signing: _MacSigning) -> None:
     """macOS: bytecode only, zipped standard library, stripped and re-signed binaries."""
     lib = contents / "lib"
     _compile_and_zip(exe, lib / pyver, lib / f"{pyver.replace('.', '')}.zip")
     machos = [exe, *lib.rglob("*.so"), *lib.rglob("*.dylib")]
     machos = [m for m in machos if m.is_file() and not m.is_symlink()]
-    # stripping invalidates signatures: each binary is re-signed (ad hoc) below
+    # stripping invalidates signatures: each binary is re-signed below
     _run(["strip", "-x", *map(str, machos)], quiet=True)
-    _run(["codesign", "--force", "--sign", "-", *map(str, machos)], quiet=True)
+    signing.sign(machos)
+
+
+# what an embedded Python needs under the hardened runtime: native extensions from
+# PyPI (signed by others, or not at all) and ctypes/cffi callbacks
+_ENTITLEMENTS = {
+    "com.apple.security.cs.disable-library-validation": True,
+    "com.apple.security.cs.allow-unsigned-executable-memory": True,
+}
+
+
+@dataclass
+class _MacSigning:
+    """`codesign` with an identity: ad hoc (`-`) by default, or a Developer ID.
+
+    Like tauri-cli: `APPLE_SIGNING_IDENTITY` (or `bundle.macOS.signingIdentity`) names
+    the identity; `APPLE_CERTIFICATE` (base64 `.p12`) and `APPLE_CERTIFICATE_PASSWORD`
+    import it into a temporary keychain first (CI).
+    """
+
+    identity: str = "-"
+    keychain: Path | None = None
+    entitlements: Path | None = None
+
+    @property
+    def adhoc(self) -> bool:
+        return self.identity == "-"
+
+    def sign(self, paths: Sequence[Path], *, entitlements: bool = False) -> None:
+        args = ["codesign", "--force", "--sign", self.identity]
+        if not self.adhoc:
+            args += ["--options", "runtime", "--timestamp"]
+        if self.keychain is not None:
+            args += ["--keychain", str(self.keychain)]
+        if entitlements and self.entitlements is not None:
+            args += ["--entitlements", str(self.entitlements)]
+        _run([*args, *map(str, paths)], quiet=self.adhoc)
+
+
+@contextmanager
+def _mac_signing(
+    bundle_cfg: dict[str, Any], app_dir: Path
+) -> Generator[_MacSigning, None, None]:
+    macos_cfg: dict[str, Any] = bundle_cfg.get("macOS", {})
+    identity = (
+        os.environ.get("APPLE_SIGNING_IDENTITY")
+        or macos_cfg.get("signingIdentity")
+        or "-"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        signing = _MacSigning(identity)
+        custom = macos_cfg.get("entitlements")
+        signing.entitlements = Path(tmp) / "entitlements.plist"
+        if custom:
+            shutil.copyfile(app_dir / custom, signing.entitlements)
+        else:
+            with signing.entitlements.open("wb") as f:
+                plistlib.dump(_ENTITLEMENTS, f)
+        certificate = os.environ.get("APPLE_CERTIFICATE")
+        if certificate and not signing.adhoc:
+            import base64  # noqa: PLC0415
+
+            keychain = Path(tmp) / "signing.keychain-db"
+            password = _token()
+            p12 = Path(tmp) / "certificate.p12"
+            p12.write_bytes(base64.b64decode(certificate))
+            _run(
+                ["security", "create-keychain", "-p", password, str(keychain)],
+                quiet=True,
+            )
+            _run(["security", "set-keychain-settings", str(keychain)], quiet=True)
+            _run(
+                ["security", "unlock-keychain", "-p", password, str(keychain)],
+                quiet=True,
+            )
+            _run(
+                [
+                    "security",
+                    "import",
+                    str(p12),
+                    "-k",
+                    str(keychain),
+                    "-P",
+                    os.environ.get("APPLE_CERTIFICATE_PASSWORD", ""),
+                    "-T",
+                    "/usr/bin/codesign",
+                ],
+                quiet=True,
+            )
+            _run(
+                [
+                    "security",
+                    "set-key-partition-list",
+                    "-S",
+                    "apple-tool:,apple:,codesign:",
+                    "-s",
+                    "-k",
+                    password,
+                    str(keychain),
+                ],
+                quiet=True,
+            )
+            signing.keychain = keychain
+        try:
+            yield signing
+        finally:
+            if signing.keychain is not None:
+                subprocess.run(
+                    ["security", "delete-keychain", str(signing.keychain)],
+                    capture_output=True,
+                    check=False,
+                )
+
+
+def _token() -> str:
+    import secrets  # noqa: PLC0415
+
+    return secrets.token_urlsafe(24)
+
+
+def _notarize(app: Path) -> bool:
+    """Notarize and staple `app` when Apple credentials are set; returns whether it did.
+
+    Like tauri-cli: `APPLE_API_KEY`, `APPLE_API_ISSUER` and `APPLE_API_KEY_PATH` (an App
+    Store Connect API key), or `APPLE_ID`, `APPLE_PASSWORD` (app-specific password) and
+    `APPLE_TEAM_ID`.
+    """
+    env = os.environ
+    if (
+        env.get("APPLE_API_KEY")
+        and env.get("APPLE_API_ISSUER")
+        and env.get("APPLE_API_KEY_PATH")
+    ):
+        credentials = [
+            "--key",
+            env["APPLE_API_KEY_PATH"],
+            "--key-id",
+            env["APPLE_API_KEY"],
+            "--issuer",
+            env["APPLE_API_ISSUER"],
+        ]
+    elif env.get("APPLE_ID") and env.get("APPLE_PASSWORD") and env.get("APPLE_TEAM_ID"):
+        credentials = [
+            "--apple-id",
+            env["APPLE_ID"],
+            "--password",
+            env["APPLE_PASSWORD"],
+            "--team-id",
+            env["APPLE_TEAM_ID"],
+        ]
+    else:
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / f"{app.stem}.zip"
+        _run(["ditto", "-c", "-k", "--keepParent", str(app), str(archive)], quiet=True)
+        print(
+            f"notarizing {app.name} (this takes a few minutes)",
+            file=sys.stderr,
+            flush=True,
+        )
+        result = subprocess.run(
+            ["xcrun", "notarytool", "submit", str(archive), "--wait", *credentials],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0 or "status: Accepted" not in result.stdout:
+            raise BundleError(f"notarization failed:\n{result.stdout}{result.stderr}")
+    _run(["xcrun", "stapler", "staple", str(app)], quiet=True)
+    return True
 
 
 class BundleError(Exception):
@@ -313,36 +484,48 @@ def bundle_macos(
     with (contents / "Info.plist").open("wb") as f:
         plistlib.dump(info, f)
 
-    _slim(contents, exe, pyver)
-
-    # ad-hoc signature: required to run on Apple Silicon once files were added
-    _run(["codesign", "--force", "--deep", "--sign", "-", str(app)], quiet=True)
-    created = [app]
-
-    if dmg:
-        image = out_dir / f"{product}_{version}.dmg"
-        image.unlink(missing_ok=True)
-        with tempfile.TemporaryDirectory() as tmp:
-            staging = Path(tmp)
-            shutil.copytree(app, staging / app.name, symlinks=True)
-            (staging / "Applications").symlink_to("/Applications")
-            _run(
-                [
-                    "hdiutil",
-                    "create",
-                    "-volname",
-                    product,
-                    "-srcfolder",
-                    str(staging),
-                    "-ov",
-                    "-format",
-                    "ULMO",  # lzma: smallest image, macOS 10.15+
-                    str(image),
-                ],
-                quiet=True,
-            )
-        created.append(image)
+    with _mac_signing(bundle_cfg, tauri_dir) as signing:
+        _slim(contents, exe, pyver, signing)
+        # the binaries inside are signed by `_slim`; the main executable gets the
+        # entitlements (ad hoc signature: required to run on Apple Silicon at all)
+        signing.sign([app], entitlements=True)
+        _run(["codesign", "--verify", "--deep", "--strict", str(app)], quiet=True)
+        if not signing.adhoc:
+            _notarize(app)
+        created = [app]
+        if dmg:
+            created.append(_dmg(app, product, version, out_dir, signing))
     return created
+
+
+def _dmg(
+    app: Path, product: str, version: str, out_dir: Path, signing: _MacSigning
+) -> Path:
+    """A compressed drag-and-drop disk image of `app`, signed like it."""
+    image = out_dir / f"{product}_{version}.dmg"
+    image.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        staging = Path(tmp)
+        shutil.copytree(app, staging / app.name, symlinks=True)
+        (staging / "Applications").symlink_to("/Applications")
+        _run(
+            [
+                "hdiutil",
+                "create",
+                "-volname",
+                product,
+                "-srcfolder",
+                str(staging),
+                "-ov",
+                "-format",
+                "ULMO",  # lzma: smallest image, macOS 10.15+
+                str(image),
+            ],
+            quiet=True,
+        )
+    if not signing.adhoc:
+        signing.sign([image])
+    return image
 
 
 # --- shared by Linux and Windows ----------------------------------------------
@@ -582,6 +765,8 @@ _WINDOWS_IGNORE = shutil.ignore_patterns(
 _RCEDIT = "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe"
 _NSIS = """Unicode true
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
 Name "{product}"
 OutFile "{out}"
 InstallDir "$LOCALAPPDATA\\Programs\\{product}"
@@ -597,6 +782,21 @@ RequestExecutionLevel user
 
 !define UNINSTALL_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{identifier}"
 
+; options passed by the updater: /P passive, /S silent, /R restart, /UPDATE
+Function .onInit
+  ${{GetParameters}} $R0
+  ClearErrors
+  ${{GetOptions}} $R0 "/P" $R1
+  ${{IfNot}} ${{Errors}}
+    SetSilent silent
+  ${{EndIf}}
+  ClearErrors
+  ${{GetOptions}} $R0 "/UPDATE" $R1
+  ${{IfNot}} ${{Errors}}
+    Sleep 2000 ; let the running app exit and release its files
+  ${{EndIf}}
+FunctionEnd
+
 Section
   SetOutPath "$INSTDIR"
   File /r "{source}\\*"
@@ -609,6 +809,12 @@ Section
   WriteRegStr HKCU "${{UNINSTALL_KEY}}" "UninstallString" '"$INSTDIR\\uninstall.exe"'
   WriteRegDWORD HKCU "${{UNINSTALL_KEY}}" "NoModify" 1
   WriteRegDWORD HKCU "${{UNINSTALL_KEY}}" "NoRepair" 1
+  ${{GetParameters}} $R0
+  ClearErrors
+  ${{GetOptions}} $R0 "/R" $R1
+  ${{IfNot}} ${{Errors}}
+    Exec '"$INSTDIR\\{product}.exe"'
+  ${{EndIf}}
 SectionEnd
 
 Section "Uninstall"
@@ -618,6 +824,61 @@ Section "Uninstall"
   DeleteRegKey HKCU "${{UNINSTALL_KEY}}"
 SectionEnd
 """
+
+
+def _signtool() -> str | None:
+    found = shutil.which("signtool")
+    if found:
+        return found
+    kits = (
+        Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"))
+        / "Windows Kits"
+        / "10"
+        / "bin"
+    )
+    arch = "arm64" if platform.machine() == "ARM64" else "x64"
+    candidates = sorted(kits.glob(f"10.*/{arch}/signtool.exe"))
+    return str(candidates[-1]) if candidates else None
+
+
+def _windows_signer(tauri_config: dict[str, Any]) -> Any:
+    """`signtool sign` with the configured certificate, or `None` to not sign.
+
+    Like tauri-cli: `bundle.windows.certificateThumbprint` (a certificate of the
+    Windows certificate store), `digestAlgorithm` (default `sha256`) and
+    `timestampUrl`; or, for CI, `WINDOWS_CERTIFICATE` (base64 `.pfx`) and
+    `WINDOWS_CERTIFICATE_PASSWORD`.
+    """
+    windows_cfg: dict[str, Any] = tauri_config.get("bundle", {}).get("windows", {})
+    thumbprint = windows_cfg.get("certificateThumbprint")
+    pfx = os.environ.get("WINDOWS_CERTIFICATE")
+    if not thumbprint and not pfx:
+        return None
+    signtool = _signtool()
+    if signtool is None:
+        raise BundleError("signtool is required to sign: install the Windows SDK")
+    args = [signtool, "sign", "/fd", str(windows_cfg.get("digestAlgorithm", "sha256"))]
+    timestamp = windows_cfg.get("timestampUrl")
+    if timestamp:
+        args += ["/tr", str(timestamp), "/td", "sha256"]
+    if pfx:
+        import base64  # noqa: PLC0415
+
+        certificate = Path(tempfile.mkdtemp()) / "certificate.pfx"
+        certificate.write_bytes(base64.b64decode(pfx))
+        args += [
+            "/f",
+            str(certificate),
+            "/p",
+            os.environ.get("WINDOWS_CERTIFICATE_PASSWORD", ""),
+        ]
+    else:
+        args += ["/sha1", str(thumbprint)]
+
+    def sign(path: Path) -> None:
+        _run([*args, str(path)], quiet=True)
+
+    return sign
 
 
 def _makensis() -> str | None:
@@ -692,6 +953,9 @@ def bundle_windows(
             print(
                 f"warning: could not set the icon of {exe.name}: {e}", file=sys.stderr
             )
+    sign = _windows_signer(tauri_config)
+    if sign is not None:
+        sign(exe)
     created = [root] if "app" in bundles else []
 
     if "nsis" in bundles:
@@ -717,5 +981,74 @@ def bundle_windows(
             "utf-8",
         )
         _run([makensis, "/V2", str(script)])
+        if sign is not None:
+            sign(setup)
         created.append(setup)
     return created
+
+
+# --- updater artifacts --------------------------------------------------------
+
+_UPDATER_OS = {"darwin": "darwin", "win32": "windows"}
+_UPDATER_ARCH = {
+    "x86_64": "x86_64",
+    "amd64": "x86_64",
+    "arm64": "aarch64",
+    "aarch64": "aarch64",
+}
+
+
+def updater_target() -> str:
+    """The `latest.json` platform key of this machine, e.g. `darwin-aarch64`."""
+    os_name = _UPDATER_OS.get(sys.platform, "linux")
+    machine = platform.machine().lower()
+    return f"{os_name}-{_UPDATER_ARCH.get(machine, machine)}"
+
+
+def updater_artifacts(
+    created: Sequence[Path],
+    *,
+    tauri_config: dict[str, Any],
+    out_dir: Path,
+    key: Any,
+    base_url: str | None,
+    notes: str = "",
+) -> list[Path]:
+    """Sign the update payload of `created` and write `out_dir/latest.json`.
+
+    The payload is what the updater plugin installs: `<App>.app.tar.gz` on macOS, the
+    AppImage on Linux, the NSIS `setup.exe` on Windows. `key` is a
+    `pytauri_next_cli.signer.SecretKey`.
+    """
+    import datetime  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    from urllib.parse import quote  # noqa: PLC0415
+
+    from pytauri_next_cli.signer import sign_file  # noqa: PLC0415
+
+    payload: Path | None = None
+    for path in created:
+        if path.suffix == ".app":
+            payload = path.with_name(f"{path.name}.tar.gz")
+            with tarfile.open(payload, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+                tar.add(path, path.name)
+        elif path.suffix == ".AppImage" or path.name.endswith("-setup.exe"):
+            payload = path
+    if payload is None:
+        raise BundleError(
+            "no updater payload: build the `app` (macOS), `appimage` (Linux) or "
+            "`nsis` (Windows) bundle"
+        )
+    signature = sign_file(payload, key)
+    url = f"{base_url.rstrip('/')}/{quote(payload.name)}" if base_url else payload.name
+    manifest = {
+        "version": str(tauri_config.get("version", "0.1.0")),
+        "notes": notes,
+        "pub_date": datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec="seconds"
+        ),
+        "platforms": {updater_target(): {"signature": signature, "url": url}},
+    }
+    latest = out_dir / "latest.json"
+    latest.write_text(json.dumps(manifest, indent=2) + "\n", "utf-8")
+    return [payload, Path(f"{payload}.sig"), latest]
