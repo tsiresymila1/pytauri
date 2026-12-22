@@ -2,7 +2,7 @@
 name = "video-downloader"
 version = "0.1.0"
 description = "Download videos with yt-dlp: a pytauri-next example app"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "pytauri-next == 0.9.*",
     "pytauri-next-wheel >= 0.9.1",

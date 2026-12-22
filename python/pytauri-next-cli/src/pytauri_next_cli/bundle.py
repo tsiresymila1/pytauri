@@ -32,8 +32,47 @@ __all__ = ["bundle_macos", "sitecustomize_source"]
 
 # not needed by a GUI app: keeps the bundle smaller
 _STDLIB_IGNORE = shutil.ignore_patterns(
-    "test", "tests", "idle_test", "idlelib", "turtledemo", "tkinter", "ensurepip"
+    "test",
+    "tests",
+    "idle_test",
+    "idlelib",
+    "turtledemo",
+    "tkinter",
+    "ensurepip",
+    "lib2to3",
+    "pydoc_data",
+    "pip",
+    "pip-*",
+    "tcl*",
+    "tk*",
+    "itcl*",
+    "thread2*",
+    "pkgconfig",
+    "_tkinter*",
 )
+
+
+def _slim(contents: Path, exe: Path, pyver: str) -> None:
+    """Make the bundle smaller: bytecode only, stripped binaries.
+
+    Each module is shipped once as a `.pyc` next to where its `.py` was (no source,
+    no `__pycache__`): about half the size of the Python files. Tracebacks then show
+    no source lines.
+    """
+    lib = contents / "lib"
+    stdlib = lib / pyver
+    # ponytail: optimize level 0, `-OO` would strip docstrings some libraries read
+    _run([str(exe), "-I", "-m", "compileall", "-q", "-b", "-j0", str(stdlib)])
+    for path in list(stdlib.rglob("*")):
+        if path.name == "__pycache__" and path.is_dir():
+            shutil.rmtree(path)
+        elif path.suffix == ".py" and path.with_suffix(".pyc").is_file():
+            path.unlink()
+    machos = [exe, *lib.rglob("*.so"), *lib.rglob("*.dylib")]
+    machos = [m for m in machos if m.is_file() and not m.is_symlink()]
+    # stripping invalidates signatures: each binary is re-signed (ad hoc) below
+    _run(["strip", "-x", *map(str, machos)], quiet=True)
+    _run(["codesign", "--force", "--sign", "-", *map(str, machos)], quiet=True)
 
 
 class BundleError(Exception):
@@ -171,7 +210,6 @@ def bundle_macos(
             "pip",
             "install",
             "--quiet",
-            "--compile-bytecode",
             "--python",
             str(exe),
             "--break-system-packages",
@@ -205,6 +243,8 @@ def bundle_macos(
     with (contents / "Info.plist").open("wb") as f:
         plistlib.dump(info, f)
 
+    _slim(contents, exe, pyver)
+
     # ad-hoc signature: required to run on Apple Silicon once files were added
     _run(["codesign", "--force", "--deep", "--sign", "-", str(app)], quiet=True)
     created = [app]
@@ -226,7 +266,7 @@ def bundle_macos(
                     str(staging),
                     "-ov",
                     "-format",
-                    "UDZO",
+                    "ULMO",  # lzma: smallest image, macOS 10.15+
                     str(image),
                 ],
                 quiet=True,
