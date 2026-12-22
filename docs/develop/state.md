@@ -9,7 +9,7 @@ Register one object per type, typically once the app is built:
 
 ```python
 from dataclasses import dataclass
-from pytauri import Manager
+from pytauri_wheel import Manager, run
 
 
 @dataclass
@@ -18,14 +18,10 @@ class Counter:
 
 
 def main() -> int:
-    with start_blocking_portal("asyncio") as portal:
-        app = builder_factory().build(
-            context=context_factory(APP_DIR),
-            invoke_handler=commands.generate_handler(portal),
-        )
-        Manager.manage(app.handle(), Counter())
-        return app.run_return()
+    return run(commands, setup=lambda app: Manager.manage(app, Counter()))
 ```
+
+`setup` runs once the app is built, before any command.
 
 ## Inject into commands
 

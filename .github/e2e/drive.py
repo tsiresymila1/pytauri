@@ -61,7 +61,10 @@ def drive(handle: Any) -> None:
     handle.exit(1)  # error or timeout: never leave the app running
 
 
-real_factory = app_module.builder_factory
+# `run()` builds the app with `pytauri_wheel.lib.builder_factory`; older apps import it
+from pytauri_wheel import lib as wheel_lib  # noqa: E402
+
+real_factory = wheel_lib.builder_factory
 
 
 class _Builder:
@@ -74,7 +77,9 @@ class _Builder:
         return app
 
 
-app_module.builder_factory = _Builder
+wheel_lib.builder_factory = _Builder  # pyright: ignore[reportAttributeAccessIssue]
+if hasattr(app_module, "builder_factory"):
+    app_module.builder_factory = _Builder
 code = app_module.main()
 text = result.get("text", "")
 checks = {

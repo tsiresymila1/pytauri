@@ -242,6 +242,7 @@ nav:
       - Commands: develop/calling-python.md
       - Events & Channels: develop/calling-frontend.md
       - State: develop/state.md
+      - Background Tasks: develop/background.md
       - Configuration: develop/configuration.md
       - Plugins:
           - develop/plugins.md

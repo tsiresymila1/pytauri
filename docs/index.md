@@ -73,7 +73,7 @@ hide:
 
     ```python
     from pydantic import BaseModel
-    from pytauri import Commands
+    from pytauri_wheel import Commands
 
     commands = Commands()
 

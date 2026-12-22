@@ -2058,7 +2058,7 @@ requires-dist = [
 
 [[package]]
 name = "pytauri-next-wheel"
-version = "0.9.7"
+version = "0.9.8"
 source = { editable = "python/pytauri-wheel" }
 dependencies = [
     { name = "pytauri-next" },

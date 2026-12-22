@@ -48,11 +48,8 @@ ts-client = "src/client"
 json2ts = "npx json2ts"    # optional: found in node_modules/.bin by default
 ```
 
-```python
-commands = Commands(experimental_gen_ts=True)  # records the types of the commands
-```
-
-and `json-schema-to-typescript` in the frontend's `devDependencies`, which converts the
+`Commands()` of `pytauri_wheel` records the types of the commands, and
+`json-schema-to-typescript` in the frontend's `devDependencies`, which converts the
 JSON schemas of your models to TypeScript (new projects have all three).
 
 ## Channels and plugins

@@ -52,7 +52,8 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb rpm
       - name: WiX (for the .msi bundle)
         if: runner.os == 'Windows'
-        run: dotnet tool install --global wix
+        # WiX 7 requires accepting a paid maintenance fee EULA (WIX7015): use WiX 6
+        run: dotnet tool install --global wix --version 6.0.2
 
       - name: Create a project
         working-directory: ${{ runner.temp }}
@@ -94,11 +95,11 @@ jobs:
           import json, os, pathlib
           from pytauri_next_cli import signer
           manifest = json.loads(pathlib.Path('target/bundle/latest.json').read_text())
-          (target, entry), = manifest['platforms'].items()
-          payload = next(pathlib.Path('target/bundle').rglob(entry['url']))
           public = pathlib.Path(os.environ['RUNNER_TEMP'], 'upd.key.pub').read_text()
-          assert signer.verify(payload, entry['signature'], public), 'bad signature'
-          print(target, payload, 'signature OK')
+          for target, entry in manifest['platforms'].items():
+              payload = next(pathlib.Path('target/bundle').rglob(entry['url']))
+              assert signer.verify(payload, entry['signature'], public), 'bad signature'
+              print(target, payload, 'signature OK')
           "
 
       - name: Install and run the .deb

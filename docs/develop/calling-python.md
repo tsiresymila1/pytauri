@@ -6,7 +6,7 @@ Frontend code calls Python **commands** with `pyInvoke()`. A command is an `asyn
 ## Your first command
 
 ```python title="src-python/my_app/__init__.py"
-from pytauri import Commands
+from pytauri_wheel import Commands
 
 commands = Commands()
 

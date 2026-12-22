@@ -1,6 +1,6 @@
 [project]
 name = "pytauri-next-wheel"
-version = "0.9.7" # ❗ when bumping, remember to update workspace dependencies
+version = "0.9.8" # ❗ when bumping, remember to update workspace dependencies
 readme = "README.md"
 license = "Apache-2.0"
 authors = [
@@ -14,7 +14,7 @@ dependencies = [
     "typing-extensions >= 4.14",
     "tomli >= 1.1; python_version < '3.11'",  # `app.toml`
     # ❗ workspaces, must use `==`
-    "pytauri-next == 0.9.*", # NOTE: must keep the same version as crate `pytauri` in `Cargo.toml`
+    "pytauri-next >= 0.9.8, < 0.10", # NOTE: same minor as crate `pytauri` in `Cargo.toml`
 ]
 
 [project.urls]

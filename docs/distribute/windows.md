@@ -46,7 +46,8 @@ WebView2 bootstrapper (1.7 MB) and runs it when the runtime is missing; set
 
 For IT deployment (Group Policy, Intune...): a **per-machine** installer into
 `C:\Program Files\My App`, with a Start menu shortcut, built when
-[WiX](https://wixtoolset.org) is installed (`dotnet tool install --global wix`).
+[WiX](https://wixtoolset.org) 6 is installed (`dotnet tool install --global wix --version 6.0.2`;
+WiX 7 requires accepting a paid maintenance-fee license).
 A newer `.msi` of the same app (same `identifier`) replaces the installed one.
 
 ```powershell

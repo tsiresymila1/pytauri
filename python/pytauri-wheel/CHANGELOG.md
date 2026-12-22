@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.9.8]
+
+### Added
+
+- One import for an app: `from pytauri_wheel import Commands, run, AppHandle, Emitter, Channel, ...` (loaded on first use, so `pytauri_wheel` still never imports `pytauri` eagerly).
+- `Commands()`: the app's commands; finds `app.toml` next to the module creating it, adds the commands of its Python plugins and keeps its native plugins; records the types for the TypeScript client.
+- `run(commands, background=[...], setup=...)`: runs the app; background tasks share the commands' event loop, are cancelled when the app closes (one failing does not stop the others) and awaited for up to `shutdown_timeout` seconds.
+
+### Changed
+
+- Depends on `pytauri-next >= 0.9.8`: apps only need `pytauri-next-wheel` as dependency.
+
 ## [0.9.7]
 
 ### Changed

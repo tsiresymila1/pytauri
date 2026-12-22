@@ -10,24 +10,29 @@ which means you can normally use the `pytauri` API, except for the following API
 """
 
 import json
+import logging
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from concurrent.futures import wait as futures_wait
 from inspect import signature
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional, Union, cast
+from typing import Any, Optional, Union, cast
 
-from pytauri import Builder, Context
+from anyio import TASK_STATUS_IGNORED, CancelScope, create_task_group
+from anyio.abc import TaskStatus
+from anyio.from_thread import start_blocking_portal
+from pytauri import AppHandle, Builder, Context, Emitter, Listener, Manager
+from pytauri import Commands as _PyCommands
 from pytauri import (
     builder_factory as pytauri_builder_factory,
 )
 from pytauri import (
     context_factory as pytauri_context_factory,
 )
+from pytauri.ipc import Channel, InvokeException, JavaScriptChannelId
 from pytauri.plugin import Plugin
+from pytauri.webview import WebviewWindow
 from typing_extensions import TypeAliasType, TypeVar
-
-if TYPE_CHECKING:
-    from pytauri import Commands
 
 if sys.version_info >= (3, 11):
     from tomllib import loads as _toml_loads
@@ -41,10 +46,21 @@ _toml: Callable[[str], dict[str, Any]] = _toml_loads  # pyright: ignore[reportUn
 __all__ = [
     "APP_CONFIG",
     "PLUGIN_ENTRY_POINTS",
+    "AppHandle",
+    "Background",
+    "Channel",
+    "Commands",
+    "Emitter",
+    "InvokeException",
+    "JavaScriptChannelId",
+    "Listener",
+    "Manager",
+    "WebviewWindow",
     "builder_factory",
     "context_factory",
     "load_app_config",
     "plugins",
+    "run",
 ]
 
 APP_CONFIG = "app.toml"
@@ -229,7 +245,7 @@ def _enabled(app_config: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     return [n for n in names if n in native], [n for n in names if n in python]
 
 
-def plugins(src_dir: Path, commands: Optional["Commands"] = None, /) -> list[Plugin]:
+def plugins(src_dir: Path, commands: Optional[_PyCommands] = None, /) -> list[Plugin]:
     """The plugins enabled in `app.toml`, one `[plugins.<name>]` table each.
 
     ```toml
@@ -321,3 +337,120 @@ def _merge(target: Any, patch: Any) -> Any:
         else:
             result[key] = _merge(result.get(key), value)
     return result
+
+
+# --- the app: `Commands` and `run` ---------------------------------------------
+
+_logger = logging.getLogger(__name__)
+
+Background = Callable[[AppHandle], Awaitable[Any]]
+"""A background task: `async def task(app_handle) -> ...`."""
+
+
+class Commands(_PyCommands):
+    """The commands of an app, with the plugins of its `app.toml`.
+
+    ```python
+    from pytauri_wheel import Commands, run
+
+    commands = Commands()  # next to app.toml
+
+
+    @commands.command()
+    async def greet(body: str) -> str:
+        return f"Hello, {body}!"
+
+
+    def main() -> int:
+        return run(commands)
+    ```
+
+    It finds `app.toml` next to the module creating it (or in `app_dir`), adds the
+    commands of the Python plugins enabled there (`[plugins.store]`...) and keeps the
+    native ones for [run][pytauri_wheel.lib.run]. It records the types of the commands
+    for the TypeScript client (`pytauri-next gen-ts`).
+    """
+
+    app_dir: Path
+    """The directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`."""
+    native_plugins: list[Plugin]
+    """The native plugins enabled in `app.toml`, passed to the app by `run`."""
+
+    def __init__(
+        self, app_dir: Optional[Path] = None, *, experimental_gen_ts: bool = True
+    ) -> None:
+        """Create the commands; `app_dir` defaults to the caller's directory."""
+        super().__init__(experimental_gen_ts=experimental_gen_ts)
+        if app_dir is None:
+            caller = sys._getframe(1).f_globals.get("__file__")  # pyright: ignore[reportPrivateUsage]
+            app_dir = Path(caller).parent if caller else Path.cwd()
+        self.app_dir = app_dir.absolute()
+        self.native_plugins = plugins(self.app_dir, self)
+
+
+def run(
+    commands: Commands,
+    /,
+    *,
+    background: Sequence[Background] = (),
+    setup: Optional[Callable[[AppHandle], Any]] = None,
+    shutdown_timeout: float = 5,
+) -> int:
+    """Run the app until its last window closes; returns its exit code.
+
+    Args:
+        commands: the app's commands.
+        background: async functions started with the app (`await task(app_handle)`),
+            on the event loop of the commands: tickers, a FastAPI/uvicorn server...
+            They are cancelled when the app exits, then awaited for up to
+            `shutdown_timeout` seconds.
+        setup: called with the app handle once the app is built (sync or async).
+        shutdown_timeout: seconds to wait for the background tasks to finish.
+    """
+    with start_blocking_portal("asyncio") as portal:
+        app = builder_factory().build(
+            context=context_factory(commands.app_dir),
+            invoke_handler=commands.generate_handler(portal),
+            plugins=commands.native_plugins,
+        )
+        handle = app.handle()
+        if setup is not None:
+            result = setup(handle)
+            if isinstance(result, Awaitable):
+                portal.call(_await, cast("Awaitable[Any]", result))
+        future, scope = portal.start_task(_supervise, background, handle)
+        try:
+            return app.run_return()
+        finally:
+            portal.call(scope.cancel)
+            done, pending = futures_wait([future], timeout=shutdown_timeout)
+            if pending:
+                _logger.warning(
+                    "background tasks did not stop within %ss", shutdown_timeout
+                )
+            del done
+
+
+async def _supervise(
+    background: Sequence[Background],
+    handle: AppHandle,
+    *,
+    task_status: TaskStatus[CancelScope] = TASK_STATUS_IGNORED,
+) -> None:
+    """Run the background tasks until cancelled; one failing does not stop the others."""
+    with CancelScope() as scope:
+        task_status.started(scope)
+        async with create_task_group() as group:
+            for task in background:
+                group.start_soon(_guarded, task, handle)
+
+
+async def _guarded(task: Background, handle: AppHandle) -> None:
+    try:
+        await task(handle)
+    except Exception:
+        _logger.exception("background task %s failed", getattr(task, "__name__", task))
+
+
+async def _await(awaitable: Awaitable[Any]) -> Any:
+    return await awaitable

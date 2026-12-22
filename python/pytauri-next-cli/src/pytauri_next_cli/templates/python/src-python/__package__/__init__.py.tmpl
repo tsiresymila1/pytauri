@@ -2,24 +2,13 @@
 
 import sys
 from datetime import datetime
-from pathlib import Path
 
 from anyio import sleep
-from anyio.from_thread import start_blocking_portal
 from pydantic import BaseModel, RootModel
-from pytauri import AppHandle, Commands, Emitter
-from pytauri.ipc import JavaScriptChannelId
-from pytauri.webview import WebviewWindow
-from pytauri_wheel.lib import builder_factory, context_factory, plugins
+from pytauri_wheel import AppHandle, Commands, Emitter, JavaScriptChannelId, WebviewWindow, run
 
-# the directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`
-APP_DIR = Path(__file__).parent.absolute()
-
-# `experimental_gen_ts`: records the types for the TypeScript client (`pytauri-next gen-ts`)
-commands = Commands(experimental_gen_ts=True)
-# the `[plugins.*]` of app.toml: Python plugins (e.g. `store`) add their commands now,
-# so that hot reload and the TypeScript client see them; built-in ones go to the app
-app_plugins = plugins(APP_DIR, commands)
+# finds app.toml next to this file and adds the commands of its Python plugins
+commands = Commands()
 
 
 # --- frontend -> Python: commands --------------------------------------------
@@ -67,16 +56,5 @@ async def ticker(app_handle: AppHandle) -> None:
 
 
 def main() -> int:
-    """Run the app."""
-    # commands and background tasks run on this asyncio event loop (in its own thread)
-    with start_blocking_portal("asyncio") as portal:
-        app = builder_factory().build(
-            context=context_factory(APP_DIR),
-            invoke_handler=commands.generate_handler(portal),
-            plugins=app_plugins,
-        )
-        background = portal.start_task_soon(ticker, app.handle())
-        try:
-            return app.run_return()
-        finally:
-            background.cancel()
+    """Run the app until its window closes; background tasks are then cancelled."""
+    return run(commands, background=[ticker])

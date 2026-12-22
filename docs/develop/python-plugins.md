@@ -34,10 +34,10 @@ arguments as [regular commands](calling-python.md): `body`, `app_handle`,
 ## Install it
 
 ```python title="__init__.py"
-from pytauri import Commands
+from pytauri_wheel import Commands
 from .counter import counter
 
-commands = Commands(experimental_gen_ts=True)
+commands = Commands()
 counter.install(commands)  # at module level, next to `commands`
 ```
 

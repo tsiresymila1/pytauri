@@ -76,7 +76,6 @@ DialogExt.file(app_handle).pick_file(lambda path: print(path))
 ```
 
 ??? note "How plugins reach your app"
-    New projects call `plugins(APP_DIR, commands)` next to `commands`: Python plugins
-    add their commands to `commands`, native plugins are returned and passed to
-    `builder.build(plugins=...)`. Finer permissions go in `capabilities/` (e.g.
+    `Commands()` reads `app.toml`: Python plugins add their commands to it, and `run()`
+    passes the native ones to the app. Finer permissions go in `capabilities/` (e.g.
     `"fs:allow-download-write"`).

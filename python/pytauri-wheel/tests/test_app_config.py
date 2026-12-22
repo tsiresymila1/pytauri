@@ -138,3 +138,17 @@ def test_log_and_keyring_plugins(tmp_path: Path) -> None:
         assert anyio.run(keyring.delete, SecretKey(key="token")) is True
         assert anyio.run(keyring.get, SecretKey(key="token")) is None
         assert anyio.run(keyring.delete, SecretKey(key="token")) is False
+
+
+def test_app_commands(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    src = _project(
+        tmp_path, f'[plugins.dialog]\n[plugins.store]\nbase_dir = "{data.as_posix()}"\n'
+    )
+    commands = lib.Commands(src)
+    assert commands.app_dir == src
+    assert len(commands.native_plugins) == 1  # dialog, for `run`
+    assert "store:get" in commands  # the Python plugin's commands
+    assert "store:get" in (commands._experimental_gen_ts or {})  # pyright: ignore[reportPrivateUsage]
+    # without `app_dir`: the directory of the module creating the commands
+    assert lib.Commands().app_dir == Path(__file__).parent.absolute()

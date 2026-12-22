@@ -1051,14 +1051,14 @@ def _msi(
     ico: Path | None,
     arch: str,
 ) -> Path:
-    """A per-machine MSI of the app folder `root` (WiX v5: `dotnet tool install -g wix`)."""
+    """A per-machine MSI of the app folder `root` (WiX 5 or 6; WiX 7 needs a paid EULA)."""
     import uuid  # noqa: PLC0415
     from xml.sax.saxutils import escape  # noqa: PLC0415
 
     wix = shutil.which("wix")
     if wix is None:
         raise BundleError(
-            "WiX is required for the .msi bundle: dotnet tool install --global wix"
+            "WiX 6 is required for the .msi bundle: dotnet tool install --global wix --version 6.0.2"
         )
     # MSI versions are numeric: major.minor.build
     numbers = re.findall(r"\d+", version)[:3]
