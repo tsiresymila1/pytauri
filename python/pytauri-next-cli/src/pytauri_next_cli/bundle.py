@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -52,12 +53,32 @@ _STDLIB_IGNORE = shutil.ignore_patterns(
 )
 
 
+# kept on disk: `os.pyc` is the landmark Python finds its prefix with
+_STDLIB_ON_DISK = {"site-packages", "lib-dynload", "os.pyc"}
+
+
+def _zip_stdlib(stdlib: Path, archive: Path) -> None:
+    """Move the standard library into `lib/pythonXY.zip`, already on `sys.path`."""
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for top in sorted(stdlib.iterdir()):
+            if top.name in _STDLIB_ON_DISK or top.name.startswith("config-"):
+                continue
+            files = sorted(top.rglob("*")) if top.is_dir() else [top]
+            for path in files:
+                if path.is_file():
+                    z.write(path, path.relative_to(stdlib).as_posix())
+            if top.is_dir():
+                shutil.rmtree(top)
+            else:
+                top.unlink()
+
+
 def _slim(contents: Path, exe: Path, pyver: str) -> None:
     """Make the bundle smaller: bytecode only, stripped binaries.
 
     Each module is shipped once as a `.pyc` next to where its `.py` was (no source,
     no `__pycache__`): about half the size of the Python files. Tracebacks then show
-    no source lines.
+    no source lines. The standard library is then zipped.
     """
     lib = contents / "lib"
     stdlib = lib / pyver
@@ -68,6 +89,7 @@ def _slim(contents: Path, exe: Path, pyver: str) -> None:
             shutil.rmtree(path)
         elif path.suffix == ".py" and path.with_suffix(".pyc").is_file():
             path.unlink()
+    _zip_stdlib(stdlib, lib / f"{pyver.replace('.', '')}.zip")
     machos = [exe, *lib.rglob("*.so"), *lib.rglob("*.dylib")]
     machos = [m for m in machos if m.is_file() and not m.is_symlink()]
     # stripping invalidates signatures: each binary is re-signed (ad hoc) below

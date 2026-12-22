@@ -79,7 +79,12 @@ pytauri-next-pyo3-utils = { path = "crates/pyo3-utils" }
 
 
 [profile.release]
-lto = "thin"
+# smaller binaries (the extension module of `pytauri-next-wheel` is in every app)
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true
+# ponytail: no `panic = "abort"`, pyo3 turns Rust panics into Python exceptions
 
 # for standalone app bundle python example
 [profile.bundle-dev]

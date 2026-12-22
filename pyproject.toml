@@ -63,7 +63,7 @@ workspaces = [
     "codelldb",
     "pyfuture",
     "pyo3-utils",
-    "pytauri-next",
+    "pytauri-next[pil]",
     "pytauri-next-wheel",
     "pytauri-next-cli",
     # tests

@@ -3,14 +3,17 @@
 from io import BytesIO
 from os import PathLike
 from typing import (
+    TYPE_CHECKING,
     Union,
     final,
 )
 
-from PIL import Image as PILImage
 from typing_extensions import Self
 
 from pytauri.ffi.image import Image as _Image
+
+if TYPE_CHECKING:
+    from PIL import Image as PILImage
 
 __all__ = [
     "Image",
@@ -28,7 +31,7 @@ class Image(_Image):
     """
 
     @classmethod
-    def from_pil(cls, image: PILImage.Image) -> Self:
+    def from_pil(cls, image: "PILImage.Image") -> Self:
         """Creates a new image using the provided `PIL` image.
 
         The original `tauri::image::Image::from_bytes` only supports `.ico` and `.png` formats.
@@ -48,7 +51,7 @@ class Image(_Image):
 
         This method calls [pytauri.image.Image.from_pil][] internally.
         """
-        return cls.from_pil(PILImage.open(BytesIO(bytes_)))
+        return cls.from_pil(_pil().open(BytesIO(bytes_)))
 
     @classmethod
     def from_path(
@@ -58,4 +61,15 @@ class Image(_Image):
 
         This method calls [pytauri.image.Image.from_pil][] internally.
         """
-        return cls.from_pil(PILImage.open(path))
+        return cls.from_pil(_pil().open(path))
+
+
+def _pil():
+    """`PIL.Image`, imported on first use: Pillow is the optional `pil` extra."""
+    try:
+        from PIL import Image as PILImage  # noqa: PLC0415
+    except ImportError as e:
+        raise ImportError(
+            "Pillow is required to load images: install `pytauri-next[pil]`"
+        ) from e
+    return PILImage

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Changed
+
+- Smaller extension module, as it ships in every app: release builds use `lto = true`, `codegen-units = 1`, `opt-level = "s"` and `strip = true` (macOS arm64: 31 MB -> 13 MB).
+
 ## [0.9.1]
 
 ### Changed

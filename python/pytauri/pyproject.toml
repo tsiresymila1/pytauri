@@ -1,6 +1,6 @@
 [project]
 name = "pytauri-next"
-version = "0.9.1"
+version = "0.9.2"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [
@@ -13,15 +13,18 @@ description = "Tauri binding for Python through Pyo3."
 dependencies = [
     "pydantic >= 2",
     "anyio >= 4",
-    "pillow >= 11.1",            # `>=11` for free-threading
     "typing-extensions >= 4.14",
     # See: <https://pypi.org/project/backports.entry-points-selectable/>
     # and: <https://docs.python.org/3/library/importlib.metadata.html#entry-points>
     # Deprecated: once we no longer support versions Python 3.9, we can remove this dependency.
-    "importlib-metadata >= 8",
+    "importlib-metadata >= 8; python_version < '3.10'",
     # workspaces, must use `==`
     # ...
 ]
+
+[project.optional-dependencies]
+# `pytauri.image.Image.from_pil/from_bytes/from_path`; optional: 13 MB in an app bundle
+pil = ["pillow >= 11.1"] # `>=11` for free-threading
 
 [project.urls]
 # see: <https://packaging.python.org/en/latest/specifications/well-known-project-urls/#well-known-labels>

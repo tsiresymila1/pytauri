@@ -1696,28 +1696,32 @@ wheels = [
 
 [[package]]
 name = "pytauri-next"
-version = "0.9.1"
+version = "0.9.2"
 source = { editable = "python/pytauri" }
 dependencies = [
     { name = "anyio" },
-    { name = "importlib-metadata" },
-    { name = "pillow" },
     { name = "pydantic" },
     { name = "typing-extensions" },
+]
+
+[package.optional-dependencies]
+pil = [
+    { name = "pillow" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "anyio", specifier = ">=4" },
-    { name = "importlib-metadata", specifier = ">=8" },
-    { name = "pillow", specifier = ">=11.1" },
+    { name = "importlib-metadata", marker = "python_full_version < '3.10'", specifier = ">=8" },
+    { name = "pillow", marker = "extra == 'pil'", specifier = ">=11.1" },
     { name = "pydantic", specifier = ">=2" },
     { name = "typing-extensions", specifier = ">=4.14" },
 ]
+provides-extras = ["pil"]
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.3.1"
+version = "0.3.2"
 source = { editable = "python/pytauri-next-cli" }
 dependencies = [
     { name = "tomli", marker = "python_full_version < '3.11'" },
@@ -1732,7 +1736,7 @@ requires-dist = [
 
 [[package]]
 name = "pytauri-next-wheel"
-version = "0.9.1"
+version = "0.9.2"
 source = { editable = "python/pytauri-wheel" }
 dependencies = [
     { name = "pytauri-next" },
@@ -1795,7 +1799,7 @@ dev = [
     { name = "pre-commit" },
     { name = "pyfuture" },
     { name = "pyo3-utils" },
-    { name = "pytauri-next" },
+    { name = "pytauri-next", extra = ["pil"] },
     { name = "pytauri-next-cli" },
     { name = "pytauri-next-wheel" },
     { name = "pytauri-test" },
@@ -1846,7 +1850,7 @@ workspaces = [
     { name = "codelldb" },
     { name = "pyfuture" },
     { name = "pyo3-utils" },
-    { name = "pytauri-next" },
+    { name = "pytauri-next", extra = ["pil"] },
     { name = "pytauri-next-cli" },
     { name = "pytauri-next-wheel" },
     { name = "pytauri-test" },
@@ -1882,7 +1886,7 @@ dev = [
     { name = "pre-commit", specifier = "==4.2.0" },
     { name = "pyfuture", editable = "python/pyfuture" },
     { name = "pyo3-utils", editable = "python/pyo3-utils" },
-    { name = "pytauri-next", editable = "python/pytauri" },
+    { name = "pytauri-next", extras = ["pil"], editable = "python/pytauri" },
     { name = "pytauri-next-cli", editable = "python/pytauri-next-cli" },
     { name = "pytauri-next-wheel", editable = "python/pytauri-wheel" },
     { name = "pytauri-test", editable = "tests/pytauri-test" },
@@ -1931,7 +1935,7 @@ workspaces = [
     { name = "codelldb", editable = "python/codelldb" },
     { name = "pyfuture", editable = "python/pyfuture" },
     { name = "pyo3-utils", editable = "python/pyo3-utils" },
-    { name = "pytauri-next", editable = "python/pytauri" },
+    { name = "pytauri-next", extras = ["pil"], editable = "python/pytauri" },
     { name = "pytauri-next-cli", editable = "python/pytauri-next-cli" },
     { name = "pytauri-next-wheel", editable = "python/pytauri-wheel" },
     { name = "pytauri-test", editable = "tests/pytauri-test" },

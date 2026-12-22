@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Changed
+
+- Smaller apps: Pillow is now the optional `pil` extra (`pytauri-next[pil]`), only needed by `pytauri.image.Image.from_pil/from_bytes/from_path`, which raise an `ImportError` saying so without it.
+- `importlib-metadata` is only required on Python 3.9; `importlib.metadata` from the standard library is used otherwise.
+
 ## [0.9.1]
 
 ### Added
