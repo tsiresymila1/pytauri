@@ -25,7 +25,6 @@ jobs:
       matrix:
         os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, macos-15]
     env:
-      APP: ${{ runner.temp }}/e2e-app
       DRIVE: ${{ github.workspace }}/.github/e2e/drive.py
       CLI: ${{ github.workspace }}/python/pytauri-next-cli
     steps:
