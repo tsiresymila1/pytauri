@@ -44,7 +44,8 @@ jobs:
 
   pre-commit-run:
     needs: changes
-    if: ${{ !startsWith(github.head_ref, 'releases/') && needs.changes.outputs.paths == 'true'}}
+    # always run when dispatched by hand: paths-filter compares with the default branch
+    if: ${{ github.event_name == 'workflow_dispatch' || (!startsWith(github.head_ref, 'releases/') && needs.changes.outputs.paths == 'true') }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
