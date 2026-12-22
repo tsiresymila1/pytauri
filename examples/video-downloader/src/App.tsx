@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Channel, pyInvoke } from "pytauri-next";
+import { relaunch } from "pytauri-next/process";
+import { check, type Update } from "pytauri-next/updater";
 import "./App.css";
 
 type Tools = { ffmpeg: boolean; js: boolean };
@@ -34,10 +36,23 @@ export default function App() {
   const [file, setFile] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [update, setUpdate] = useState<Update>();
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     pyInvoke<Tools>("tools").then(setTools);
+    // offline or no release yet: no update, nothing to show
+    check().then((u) => setUpdate(u ?? undefined), () => {});
   }, []);
+
+  async function installUpdate() {
+    setUpdating(true);
+    await run(async () => {
+      await update!.downloadAndInstall();
+      await relaunch();
+    });
+    setUpdating(false);
+  }
 
   async function run<T>(task: () => Promise<T>) {
     setBusy(true);
@@ -106,6 +121,15 @@ export default function App() {
         <p className="hint">
           {!tools.ffmpeg && "Install ffmpeg for the best quality (HD). "}
           {!tools.js && "Install deno or node to download from YouTube."}
+        </p>
+      )}
+
+      {update && (
+        <p className="hint">
+          Version {update.version} is available.{" "}
+          <button onClick={installUpdate} disabled={updating}>
+            {updating ? "Updating…" : "Update and restart"}
+          </button>
         </p>
       )}
 

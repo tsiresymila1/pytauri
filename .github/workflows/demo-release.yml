@@ -1,0 +1,110 @@
+name: Demo release (Video Downloader)
+
+# Release the Video Downloader example as a downloadable app that updates itself:
+#   git tag demo/video-downloader/v0.2.0 && git push fork --tags
+# The version of the tag must be `version` in app.toml: installed apps update when the
+# `latest.json` of the latest GitHub release names a newer version.
+
+on:
+  push:
+    tags: ["demo/video-downloader/v*"]
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bundle:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { os: macos-15, bundles: "app,dmg" }
+          # the .deb would need its own update payload: AppImage only
+          - { os: ubuntu-22.04, bundles: appimage }
+          - { os: windows-2022, bundles: nsis }
+    defaults:
+      run:
+        working-directory: examples/video-downloader
+    env:
+      PYTAURI_NEXT_SIGNING_PRIVATE_KEY: ${{ secrets.VIDEO_DOWNLOADER_SIGNING_KEY }}
+      PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.VIDEO_DOWNLOADER_SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Linux runtime libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0
+
+      - name: Check the tag matches app.toml
+        run: |
+          version="${GITHUB_REF_NAME##*/v}"
+          grep -q "^version = \"$version\"" src-python/video_downloader/app.toml \
+            || { echo "app.toml version is not $version"; exit 1; }
+          echo "PYTAURI_NEXT_UPDATER_NOTES=Video Downloader $version" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          npm ci
+          uv sync
+          uv run pytauri-next build -b "${{ matrix.bundles }}"
+          find target/bundle -maxdepth 2
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.os }}
+          path: |
+            examples/video-downloader/target/bundle/latest.json
+            examples/video-downloader/target/bundle/macos/*.dmg
+            examples/video-downloader/target/bundle/macos/*.tar.gz*
+            examples/video-downloader/target/bundle/appimage/*.AppImage*
+            examples/video-downloader/target/bundle/nsis/*-setup.exe*
+          if-no-files-found: error
+
+  release:
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: bundles
+      - name: Merge latest.json, name the files as GitHub serves them
+        run: |
+          mkdir release
+          python3 - <<'EOF'
+          import json, pathlib, shutil, urllib.parse
+          merged = {}
+          for manifest in pathlib.Path("bundles").glob("*/latest.json"):
+              data = json.loads(manifest.read_text())
+              for target, entry in data.pop("platforms").items():
+                  # GitHub replaces spaces in asset names with dots
+                  base, name = entry["url"].rsplit("/", 1)
+                  name = urllib.parse.unquote(name).replace(" ", ".")
+                  entry["url"] = f"{base}/{urllib.parse.quote(name)}"
+                  merged.setdefault("platforms", {})[target] = entry
+              merged = data | merged
+          for f in pathlib.Path("bundles").rglob("*"):
+              if f.is_file() and f.name != "latest.json":
+                  shutil.copy(f, pathlib.Path("release", f.name.replace(" ", ".")))
+          pathlib.Path("release/latest.json").write_text(json.dumps(merged, indent=2))
+          print(json.dumps(merged, indent=2))
+          EOF
+          ls -l release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* -R "$GITHUB_REPOSITORY" --latest \
+            --title "Video Downloader ${GITHUB_REF_NAME##*/}" \
+            --notes "Video Downloader, a PyTauri Next example app (Python + yt-dlp). Installed apps update to this version by themselves.
+
+          - macOS (Apple Silicon): \`.dmg\` — not notarized yet: right-click the app, then Open
+          - Linux (x86_64): \`.AppImage\` — \`chmod +x\`, then run it
+          - Windows (x64): \`-setup.exe\` — not code-signed: More info, then Run anyway"

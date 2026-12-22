@@ -19,6 +19,7 @@ dev = ["pytauri-next-cli"]
 
 [tool.pytauri-next]
 app = "video_downloader:main"
+updater-url = "https://github.com/tsiresymila1/pytauri/releases/latest/download"
 
 [build-system]
 requires = ["hatchling >= 1.26"]
