@@ -154,6 +154,103 @@ def _dist_version(name: str) -> str:
         return "not installed"
 
 
+def _webview() -> bool:
+    """Whether the system web view the app windows need is installed."""
+    if sys.platform == "linux":
+        import ctypes.util  # noqa: PLC0415
+
+        return ctypes.util.find_library("webkit2gtk-4.1") is not None
+    if sys.platform == "win32":
+        import winreg  # noqa: PLC0415
+
+        key = r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+            try:
+                winreg.CloseKey(winreg.OpenKey(root, key))
+                return True
+            except OSError:
+                pass
+        return False
+    return True  # macOS: WKWebView is part of the system
+
+
+def _build_tools() -> list[str]:
+    """What `dev`/`build` need on this OS: ✔ found, ✘ missing (with how to get it)."""
+    # (found, name, what for, how to get it); "optional" in what: never an error
+    checks: list[tuple[bool, str, str, str]] = [
+        (
+            shutil.which("uv") is not None,
+            "uv",
+            "everything",
+            "https://docs.astral.sh/uv/",
+        ),
+        (
+            shutil.which("node") is not None,
+            "node",
+            "the frontend",
+            "https://nodejs.org",
+        ),
+    ]
+    if sys.platform == "linux":
+        checks += [
+            (
+                _webview(),
+                "libwebkit2gtk-4.1",
+                "app windows",
+                "sudo apt install libwebkit2gtk-4.1-0 (Fedora: dnf install webkit2gtk4.1)",
+            ),
+            (
+                shutil.which("rpmbuild") is not None,
+                "rpmbuild",
+                "the .rpm bundle (optional)",
+                "sudo apt install rpm",
+            ),
+        ]
+    elif sys.platform == "win32":
+        checks += [
+            (
+                _webview(),
+                "WebView2",
+                "app windows (bundles install it)",
+                "https://developer.microsoft.com/microsoft-edge/webview2/",
+            ),
+            (
+                shutil.which("wix") is not None,
+                "wix",
+                "the .msi bundle (optional)",
+                "dotnet tool install --global wix --version 6.0.2",
+            ),
+            (
+                shutil.which("signtool") is not None,
+                "signtool",
+                "code signing (optional)",
+                "Windows SDK",
+            ),
+        ]
+    elif sys.platform == "darwin":
+        checks += [
+            (
+                shutil.which("codesign") is not None,
+                "codesign",
+                "the .app",
+                "xcode-select --install",
+            ),
+            (
+                shutil.which("xcrun") is not None,
+                "xcrun notarytool",
+                "notarization (optional)",
+                "xcode-select --install",
+            ),
+        ]
+    ok = all(found or "optional" in what for found, _, what, _ in checks)
+    lines = [f"[{'✔' if ok else '✘'}] Build tools"]
+    for found, name, what, hint in checks:
+        lines.append(f"    {'✔' if found else '✘'} {name}: {what}")
+        if not found:
+            lines.append(f"        -> {hint}")
+    return lines
+
+
 def info(app_config: dict[str, Any] | None, app_dir: Path | None) -> str:
     """Environment, packages and app summary, like `tauri info`."""
     lines = [
@@ -167,6 +264,7 @@ def info(app_config: dict[str, Any] | None, app_dir: Path | None) -> str:
         f"    - {pm}: {_version([pm, '--version'])}"
         for pm in ("npm", "pnpm", "yarn", "bun")
     ]
+    lines += ["", *_build_tools()]
     lines += ["", "[-] Packages"]
     lines += [
         f"    - {dist}: {_dist_version(dist)}"

@@ -18,7 +18,7 @@ section.
 | [`build`](#build) | frontend, wheel, then the installable app |
 | [`bundle`](#bundle) | the installable app, from the last built wheel |
 | [`add` / `remove`](#add-remove) | enable or disable a built-in plugin |
-| [`info`](#info) | environment, packages and app config |
+| [`info`](#info) | environment, build tools, packages and app config |
 | [`signer`](#signer) | update signing keys and signatures |
 | [`gen-ts`](#gen-ts) | the typed TypeScript client of the commands |
 | [`icon`](#icon) | generate the app icons |
@@ -144,6 +144,10 @@ pytauri-next info
 
 Prints the OS, Python, uv, Node.js and package manager versions, the installed
 `pytauri-next*` packages and, in a project, a summary of `app.toml`.
+
+It also checks the build tools of this OS (`✔` found, `✘` missing, with the command to
+install it): the Linux WebKitGTK library, WebView2 and WiX on Windows, `codesign` on macOS...
+Run it first when `dev` or `build` fails.
 
 ## `gen-ts`
 
