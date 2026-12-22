@@ -3,7 +3,7 @@ from inspect import getdoc
 from itertools import chain
 from os import PathLike
 from string import Template
-from typing import Callable, Literal, Optional, Union
+from typing import Any, Callable, Literal, Optional, Union, cast
 
 from anyio import Path, create_task_group, run_process, to_thread
 from pydantic import BaseModel
@@ -168,8 +168,52 @@ def _gen_json_schemas(cmd_in_out: CommandInputOutput) -> JsonSchemaValue:
     return json_schemas
 
 
+_SCHEMA_KEYWORDS = frozenset(
+    {
+        "type",
+        "$ref",
+        "anyOf",
+        "oneOf",
+        "allOf",
+        "enum",
+        "const",
+        "not",
+        "tsType",
+        "properties",
+        "items",
+    }
+)
+
+
+def _any_to_unknown(schema: Any) -> None:
+    """`{}` (any value, e.g. `pydantic.JsonValue`) -> TypeScript `unknown`.
+
+    Otherwise json-schema-to-typescript makes it an object type.
+    """
+    if isinstance(schema, list):
+        for value in cast("list[Any]", schema):
+            _any_to_unknown(value)
+    elif isinstance(schema, dict):
+        mapping = cast("dict[str, Any]", schema)
+        for value in mapping.values():
+            _any_to_unknown(value)
+        defs: Any = mapping.get("$defs")
+        if isinstance(defs, dict):
+            definitions = cast("dict[str, Any]", defs)
+            for name, definition in list(definitions.items()):
+                if (
+                    isinstance(definition, dict)
+                    and not _SCHEMA_KEYWORDS & cast("dict[str, Any]", definition).keys()
+                ):
+                    definitions[name] = {
+                        **cast("dict[str, Any]", definition),
+                        "tsType": "unknown",
+                    }
+
+
 def _gen_json_schemas_bytes(cmd_in_out: CommandInputOutput) -> bytes:
     json_schemas = _gen_json_schemas(cmd_in_out)
+    _any_to_unknown(json_schemas)
     return to_json(json_schemas)
 
 

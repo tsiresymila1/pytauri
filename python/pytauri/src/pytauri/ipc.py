@@ -6,7 +6,9 @@ from collections.abc import Awaitable
 from functools import cache, partial, wraps
 from inspect import Parameter, Signature, isawaitable, iscoroutinefunction, signature
 from logging import getLogger
-from os import PathLike
+from os import PathLike, environ, sep
+from os.path import dirname
+from traceback import extract_tb, format_exception_only, format_list
 from typing import (
     Annotated,
     Any,
@@ -70,6 +72,25 @@ __all__ = [
 ]
 
 _logger = getLogger(__name__)
+
+_DEV = environ.get("PYTAURI_NEXT_DEV") == "1"
+"""Set by `pytauri-next dev`: failing commands reject with their full traceback."""
+
+
+def _user_traceback(exc: BaseException) -> str:
+    """The traceback of `exc` without the frames of pytauri and anyio (the IPC plumbing)."""
+    internal = (dirname(__file__), f"{sep}anyio{sep}")
+    frames = [
+        f
+        for f in extract_tb(exc.__traceback__)
+        if not any(i in f.filename for i in internal)
+    ]
+    return (
+        "Traceback (most recent call last):\n"
+        + "".join(format_list(frames))
+        + "".join(format_exception_only(type(exc), exc))
+    )
+
 
 _PyHandlerType = Callable[..., Awaitable[_InvokeResponseBody]]
 
@@ -235,15 +256,13 @@ class Commands(UserDict[str, _PyInvokHandleData]):
                 except InvokeException as e:
                     resolver.reject(e.value)
                 except Exception as e:
-                    # # TODO: Should we return the traceback to the frontend?
-                    # # It might leak information.
-                    # from traceback import format_exc
-                    # resolver.reject(format_exc())
                     _logger.exception(
                         f"invoke_handler {handler}: `{handler.__name__}` raised an exception",
                         exc_info=e,
                     )
-                    resolver.reject(repr(e))
+                    # the traceback only in development (`pytauri-next dev`): it reveals
+                    # the code to whoever reads the frontend's console
+                    resolver.reject(_user_traceback(e) if _DEV else repr(e))
                 else:
                     resolver.resolve(resp)
 

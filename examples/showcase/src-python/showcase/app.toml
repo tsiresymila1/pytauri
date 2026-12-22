@@ -1,0 +1,28 @@
+# App config, shipped inside the Python package.
+productName = "Showcase"
+version = "0.1.0"
+identifier = "com.pytauri-next.showcase"
+
+[build]
+# relative to this file: the built frontend ships inside the Python package
+frontendDist = "./frontend"
+devUrl = "http://localhost:1420"
+beforeDevCommand = "npm run dev -- --port 1420 --strictPort"
+beforeBuildCommand = "npm run build -- --outDir src-python/showcase/frontend --emptyOutDir"
+
+[[app.windows]]
+title = "Showcase: notes"
+width = 800
+height = 600
+
+[bundle]
+icon = ["icons/icon.png", "icons/icon.ico"]
+
+# Built-in plugins: one `[plugins.<name>]` table each enables it (and grants its
+# default permissions); keys inside the table configure it. Available: autostart,
+# clipboard-manager, deep-link, dialog, fs, global-shortcut, http, notification,
+# opener, os, persisted-scope, positioner, process, shell, updater, upload,
+# websocket, window-state.
+[plugins.opener]
+[plugins.dialog]
+[plugins.notification]

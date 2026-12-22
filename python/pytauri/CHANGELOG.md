@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.9.5]
+
+### Added
+
+- In development (`PYTAURI_NEXT_DEV=1`, set by `pytauri-next dev`), a command raising an exception rejects with its traceback (without the frames of pytauri and anyio), shown in the frontend's console. In production it still rejects with `repr(exception)`.
+
+### Fixed
+
+- TypeScript client: values of any JSON type (`pydantic.JsonValue`, e.g. `storeGet`) are typed `unknown` instead of an object type.
+
 ## [0.9.4]
 
 ### Added

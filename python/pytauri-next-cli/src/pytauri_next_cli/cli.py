@@ -347,6 +347,8 @@ def dev(  # noqa: C901, PLR0912, PLR0915
             "PYTAURI_NEXT_TS_CLIENT": str(project.ts_client or ""),
             "PYTAURI_NEXT_JSON2TS": _json2ts(project) if project.ts_client else "",
             "PYTHONUNBUFFERED": "1",
+            # pytauri: failing commands reject with their traceback (browser console)
+            "PYTAURI_NEXT_DEV": "1",
         }
 
         def start() -> subprocess.Popen[str]:
