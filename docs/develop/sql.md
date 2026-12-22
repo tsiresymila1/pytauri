@@ -1,4 +1,4 @@
-# SQL Plugin
+# SQL
 
 `pytauri_utils.sql.Sql` gives the frontend SQLite databases stored in the app data
 directory. It uses the standard library `sqlite3` and runs queries in a worker thread.

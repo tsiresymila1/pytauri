@@ -1,4 +1,4 @@
-# State Management
+# State
 
 Share objects (a config, a database pool, a cache...) between commands with the app's
 managed state.

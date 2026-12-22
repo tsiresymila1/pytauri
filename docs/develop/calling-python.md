@@ -1,4 +1,4 @@
-# Calling Python from the Frontend
+# Commands
 
 Frontend code calls Python **commands** with `pyInvoke()`. A command is an `async def`
 (or plain `def`) function registered on a `Commands` object.

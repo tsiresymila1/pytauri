@@ -1,4 +1,4 @@
-# Prerequisites
+# Installation
 
 You need **Python**, **Node.js** (for the frontend) and **uv** (recommended). With
 `pytauri-next-wheel` you do **not** need Rust.

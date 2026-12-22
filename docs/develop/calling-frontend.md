@@ -1,4 +1,4 @@
-# Calling the Frontend from Python
+# Events & Channels
 
 Two mechanisms push data from Python to the frontend:
 

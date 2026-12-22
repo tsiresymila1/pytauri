@@ -1,4 +1,4 @@
-# Create a Project
+# Quick Start
 
 `pytauri-next new` scaffolds a complete app: a [Vite](https://vite.dev) frontend and a
 Python package, already wired together.
@@ -75,15 +75,17 @@ This starts the Vite dev server, waits for it, then opens your app window.
   <figcaption>The default app icon. Generate yours with <code>pytauri-next icon my-logo.png</code>.</figcaption>
 </figure>
 
-Now try hot reload:
+Now edit and save:
 
-- edit `src/App.tsx` (or `src/main.ts`): Vite updates the page instantly;
-- edit the `greet` command in `src-python/my_app/__init__.py` and save: the command is
-  reloaded **inside the running app**, click *Greet* again to see the change;
-- edit `app.toml` or `capabilities/`: the app restarts.
+| You change | What happens |
+|---|---|
+| a frontend file (`src/App.tsx`...) | Vite updates the page, the app keeps running |
+| a `.py` file (e.g. the `greet` command) | the code is reloaded **inside the running app** |
+| `app.toml` or `capabilities/` | the app restarts |
 
-Use `pytauri-next dev --cold` to restart the app on every `.py` change instead, which is
-needed when you change `main()` itself.
+If a reload fails (a syntax error...), the previous code keeps running: fix it and save
+again. `pytauri-next dev --cold` restarts the app on every `.py` change instead, which is
+needed when you change `main()` itself. All options: [CLI reference](../reference/cli.md#dev).
 
 ## What the demo shows
 
@@ -96,7 +98,7 @@ The template demonstrates the three ways Python and the frontend talk to each ot
 | Python → frontend, events | `Emitter.emit(app_handle, "tick", model)` | `listen("tick", cb)` |
 
 Continue with the [project structure](project-structure.md), then
-[Develop](../develop/index.md).
+[commands](../develop/calling-python.md).
 
 ## Build and ship
 

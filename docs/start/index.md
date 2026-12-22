@@ -1,4 +1,4 @@
-# What is PyTauri Next?
+# Introduction
 
 PyTauri Next lets you build **desktop applications** with a **web frontend** (HTML, CSS,
 TypeScript or JavaScript, any framework) and a **Python backend**. You write Python and

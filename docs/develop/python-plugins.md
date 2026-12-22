@@ -1,4 +1,4 @@
-# Python Plugins
+# Write a Plugin
 
 A **Python plugin** is a reusable group of commands under a common prefix:
 `pyInvoke("<plugin>:<command>")`. Use them to share features between apps, or

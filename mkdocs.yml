@@ -234,21 +234,20 @@ validation:
 # It's used in utils/gen_ref_pages.py
 nav:
   - Home: index.md
-  - Start:
-      - start/index.md
-      - Prerequisites: start/prerequisites.md
-      - Create a Project: start/create-project.md
+  - Guide:
+      - Introduction: start/index.md
+      - Installation: start/prerequisites.md
+      - Quick Start: start/create-project.md
       - Project Structure: start/project-structure.md
-  - Develop:
-      - develop/index.md
-      - Calling Python from the Frontend: develop/calling-python.md
-      - Calling the Frontend from Python: develop/calling-frontend.md
-      - State Management: develop/state.md
+      - Commands: develop/calling-python.md
+      - Events & Channels: develop/calling-frontend.md
+      - State: develop/state.md
       - Configuration: develop/configuration.md
-      - Built-in Plugins: develop/plugins.md
-      - Python Plugins: develop/python-plugins.md
-      - Store: develop/store.md
-      - SQL Plugin: develop/sql.md
+      - Plugins:
+          - develop/plugins.md
+          - Store: develop/store.md
+          - SQL: develop/sql.md
+          - Write a Plugin: develop/python-plugins.md
       - TypeScript Client: develop/typescript.md
       - Debugging: develop/debugging.md
   - Distribute:
@@ -257,27 +256,6 @@ nav:
       - Linux: distribute/linux.md
       - Windows: distribute/windows.md
       - Updates: distribute/updates.md
-  - Concepts:
-      - usage/concepts/index.md
-      - usage/concepts/ipc.md
-      - usage/concepts/async.md
-      - usage/concepts/mutiprocessing.md
-  - Advanced (Rust):
-      - usage/tutorial/index.md
-      - usage/tutorial/getting-started.md
-      - usage/tutorial/using-pytauri.md
-      - usage/tutorial/py-js-ipc.md
-      - usage/tutorial/state-management.md
-      - usage/tutorial/using-plugins.md
-      - usage/tutorial/gen-ts.md
-      - usage/tutorial/debugging.md
-      - usage/tutorial/build-sdist.md
-      - usage/tutorial/build-wheel.md
-      - Build Standalone Binary:
-          - usage/tutorial/build-standalone.md
-          - usage/tutorial/build-standalone-cython.md
-      - PyTauri Wheel: usage/pytauri-wheel/index.md
-      - Using Unreleased Commits: usage/using-unreleased-commits.md
   - Reference:
       - CLI: reference/cli.md
       - Configuration: reference/config.md
@@ -286,21 +264,38 @@ nav:
       # - Note the trailing slash! see `mkdocs-literate-nav` docs.
       - Python API: reference/py/
       - Rust API: reference/rs.md
-  - Contributing:
-      - CONTRIBUTING/index.md
-  - Changelog:
-      - CHANGELOG/index.md
-      # NOTE: must set the title for the first item, or it will be considered as `index`.
-      # see: <https://github.com/oprypin/mkdocs-section-index/issues/6#issuecomment-914666358>
-      - py:
-          - pytauri: CHANGELOG/py/pytauri.md
-          - pytauri-wheel: CHANGELOG/py/pytauri-wheel.md
-          - pyo3-utils: CHANGELOG/py/pyo3-utils.md
+  - Advanced:
+      - Concepts:
+          - usage/concepts/index.md
+          - usage/concepts/ipc.md
+          - usage/concepts/async.md
+          - usage/concepts/mutiprocessing.md
+      - Using Rust:
+          - usage/tutorial/index.md
+          - usage/tutorial/getting-started.md
+          - usage/tutorial/using-pytauri.md
+          - usage/tutorial/py-js-ipc.md
+          - usage/tutorial/state-management.md
+          - usage/tutorial/using-plugins.md
+          - usage/tutorial/gen-ts.md
+          - usage/tutorial/debugging.md
+          - usage/tutorial/build-sdist.md
+          - usage/tutorial/build-wheel.md
+          - usage/tutorial/build-standalone.md
+          - usage/tutorial/build-standalone-cython.md
+          - usage/pytauri-wheel/index.md
+          - usage/using-unreleased-commits.md
+      - Contributing: CONTRIBUTING/index.md
+      - Changelog:
+          - CHANGELOG/index.md
+          # NOTE: must set the title for the first item, or it will be considered as `index`.
+          # see: <https://github.com/oprypin/mkdocs-section-index/issues/6#issuecomment-914666358>
+          - pytauri-next: CHANGELOG/py/pytauri.md
+          - pytauri-next-wheel: CHANGELOG/py/pytauri-wheel.md
+          - pytauri-next-pyo3-utils: CHANGELOG/py/pyo3-utils.md
           - codelldb: CHANGELOG/py/codelldb.md
-      - rs:
-          - pytauri: CHANGELOG/rs/pytauri.md
-          - pytauri-core: CHANGELOG/rs/pytauri-core.md
-          - tauri-plugin-pytauri: CHANGELOG/rs/tauri-plugin-pytauri.md
-          - pyo3-utils: CHANGELOG/rs/pyo3-utils.md
-      - js:
-          - tauri-plugin-pytauri-api: CHANGELOG/js/tauri-plugin-pytauri-api.md
+          - pytauri-next (crate): CHANGELOG/rs/pytauri.md
+          - pytauri-next-core: CHANGELOG/rs/pytauri-core.md
+          - tauri-plugin-pytauri-next: CHANGELOG/rs/tauri-plugin-pytauri.md
+          - pytauri-next-pyo3-utils (crate): CHANGELOG/rs/pyo3-utils.md
+          - tauri-plugin-pytauri-next-api: CHANGELOG/js/tauri-plugin-pytauri-api.md
