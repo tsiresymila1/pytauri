@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.3]
+
+### Fixed
+
+- The size settings of 0.9.2 now apply to the published wheels, which are built from the sdist, outside the workspace `Cargo.toml` (`setup.py` sets `CARGO_PROFILE_RELEASE_*`).
+
 ## [0.9.2]
 
 ### Changed

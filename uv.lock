@@ -1721,7 +1721,7 @@ provides-extras = ["pil"]
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.3.2"
+version = "0.3.3"
 source = { editable = "python/pytauri-next-cli" }
 dependencies = [
     { name = "tomli", marker = "python_full_version < '3.11'" },
@@ -1736,7 +1736,7 @@ requires-dist = [
 
 [[package]]
 name = "pytauri-next-wheel"
-version = "0.9.2"
+version = "0.9.3"
 source = { editable = "python/pytauri-wheel" }
 dependencies = [
     { name = "pytauri-next" },

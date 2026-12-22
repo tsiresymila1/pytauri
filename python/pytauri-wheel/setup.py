@@ -3,7 +3,7 @@
 import platform
 import sys
 import sysconfig
-from os import getenv
+from os import environ, getenv
 
 from packaging.tags import sys_tags
 from setuptools import setup
@@ -12,6 +12,16 @@ from setuptools_rust import RustExtension
 PYTAURI_STANDALONE = getenv("PYTAURI_STANDALONE") == "1"
 """Instead of building pytauri as a extension module file, it will be loaded in memory through Rust's `append_ext_mod`"""
 
+
+# Smaller extension module, as it ships in every app. Set here, not only in the
+# workspace `Cargo.toml`: wheels are built from the sdist, outside the workspace.
+for _key, _value in {
+    "LTO": "true",
+    "CODEGEN_UNITS": "1",
+    "OPT_LEVEL": "s",
+    "STRIP": "true",
+}.items():
+    environ.setdefault(f"CARGO_PROFILE_RELEASE_{_key}", _value)
 
 ABI3 = not sysconfig.get_config_var("Py_GIL_DISABLED")
 """Build one `abi3` wheel per platform for CPython >= 3.10 (not possible for free-threaded builds)."""
