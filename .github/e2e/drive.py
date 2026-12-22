@@ -42,13 +42,23 @@ def drive(handle: Any) -> None:
         result["text"] = json.loads(event.payload)
         handle.exit(0)
 
-    Listener.listen(handle, "e2e", on_report)
-    time.sleep(6)  # let the page load and a few ticks arrive
-    window = Manager.get_webview_window(handle, "main")
-    assert window is not None
-    window.eval(JS)
-    time.sleep(30)
-    handle.exit(1)  # timeout
+    try:
+        Listener.listen(handle, "e2e", on_report)
+        window = None
+        for _ in range(60):  # the window may take a while (e.g. WebView2 on CI)
+            window = Manager.get_webview_window(handle, "main")
+            if window is not None:
+                break
+            time.sleep(1)
+        assert window is not None, "no main window after 60s"
+        time.sleep(6)  # let the page load and a few ticks arrive
+        window.eval(JS)
+        time.sleep(60)
+    except BaseException:
+        import traceback  # noqa: PLC0415
+
+        traceback.print_exc()
+    handle.exit(1)  # error or timeout: never leave the app running
 
 
 real_factory = app_module.builder_factory

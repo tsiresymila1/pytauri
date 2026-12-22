@@ -395,12 +395,15 @@ _LINUX_DEPENDS = "libwebkit2gtk-4.1-0, libgtk-3-0"
 def _linux_tree(
     python: Path, root: Path, slug: str, wheel: Path, entry: str, pyver: str
 ) -> Path:
-    """`root/bin/<slug>` (the Python executable) and `root/lib/`; returns the executable."""
+    """`root/libexec/<slug>` (the Python executable) and `root/lib/`; returns it.
+
+    Not in `bin/`: installing the wheel writes its own `[project.gui-scripts]` there.
+    """
     shutil.copytree(
         python.parent.parent / "lib", root / "lib", symlinks=True, ignore=_STDLIB_IGNORE
     )
-    (root / "bin").mkdir(parents=True)
-    exe = root / "bin" / slug  # found `lib/` through its `$ORIGIN/../lib` rpath
+    (root / "libexec").mkdir(parents=True)
+    exe = root / "libexec" / slug  # finds `lib/` through its `$ORIGIN/../lib` rpath
     shutil.copy2(python, exe)
     _install(exe, wheel, root / "lib" / pyver / "site-packages", entry)
     lib = root / "lib"
@@ -492,7 +495,7 @@ def bundle_linux(  # noqa: PLR0915
             launcher = data / "usr" / "bin" / slug
             launcher.parent.mkdir(parents=True)
             launcher.write_text(
-                f'#!/bin/sh\nexec /usr/lib/{slug}/bin/{slug} "$@"\n', "utf-8"
+                f'#!/bin/sh\nexec /usr/lib/{slug}/libexec/{slug} "$@"\n', "utf-8"
             )
             launcher.chmod(0o755)
             share = data / "usr" / "share"
@@ -537,7 +540,7 @@ def bundle_linux(  # noqa: PLR0915
             apprun = appdir / "AppRun"
             apprun.write_text(
                 '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\n'
-                f'exec "$HERE/usr/bin/{slug}" "$@"\n',
+                f'exec "$HERE/usr/libexec/{slug}" "$@"\n',
                 "utf-8",
             )
             apprun.chmod(0o755)

@@ -20,6 +20,7 @@ jobs:
   bundle:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +58,7 @@ jobs:
         working-directory: ${{ runner.temp }}/e2e-app
         run: |
           sudo apt-get install -y ./target/bundle/deb/*.deb
-          xvfb-run -a /usr/lib/e2e-app/bin/e2e-app "$DRIVE" e2e_app
+          xvfb-run -a e2e-app "$DRIVE" e2e_app  # /usr/bin launcher
           # started without arguments (menu entry): the app itself runs and stays open
           code=0; timeout 20 xvfb-run -a e2e-app || code=$?
           test "$code" = 124
