@@ -1,6 +1,6 @@
 {
   "name": "pytauri-next",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Frontend API of pytauri-next apps: call Python, events, windows and the built-in plugins",
   "license": "Apache-2.0",
   "repository": "github:tsiresymila1/pytauri",

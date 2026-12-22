@@ -42,18 +42,17 @@ app after an update).
 ## 3. Check for updates in the app
 
 ```ts
-import { check } from "pytauri-next/updater";
-import { relaunch } from "pytauri-next/process";
+import { checkForUpdate } from "pytauri-next/updater";
 
-const update = await check();
-if (update) {
-  console.log(`version ${update.version}: ${update.body}`);
-  await update.downloadAndInstall((event) => {
-    if (event.event === "Progress") console.log(`+${event.data.chunkLength} bytes`);
-  });
-  await relaunch();
+const update = await checkForUpdate(); // null: up to date, offline or no release yet
+if (update && confirm(`Install version ${update.version}?\n\n${update.notes ?? ""}`)) {
+  // downloads, checks the signature, installs, then restarts the app
+  await update.install((percent) => console.log(`${percent ?? "?"} %`));
 }
 ```
+
+For full control (download now, install later...), `check()` from the same module
+gives the underlying update object.
 
 ## 4. Build and publish
 
