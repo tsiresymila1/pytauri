@@ -221,7 +221,8 @@ publish workflow (`publish-py.yml`, `publish-rs.yml`, `publish-js.yml`):
 2. tag and push:
 
     ```bash
-    python scripts/tag-release.py pytauri-next-wheel --push fork   # py/pytauri-next-wheel/v0.9.5
+    python scripts/tag-release.py pytauri-next-wheel --push fork        # py/pytauri-next-wheel/v0.9.7
+    python scripts/tag-release.py pytauri-next --kind js --push fork    # js/pytauri-next/v0.1.0 (npm)
     ```
 
 `publish-py.yml` checks that the tag matches the version, builds (the abi3 wheels of
