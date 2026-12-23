@@ -498,7 +498,7 @@ def _json2ts(project: Project) -> str:
     for name in ("json2ts.cmd", "json2ts") if sys.platform == "win32" else ("json2ts",):
         if (bin_dir / name).is_file():
             return f'"{bin_dir / name}"'
-    return "npx --yes json2ts"
+    return "npx --yes --package json-schema-to-typescript json2ts"
 
 
 def _ts_api_module(project: Project) -> str:
