@@ -245,6 +245,7 @@ nav:
       - State: develop/state.md
       - Background Tasks: develop/background.md
       - Tray & Menus: develop/tray-menu.md
+      - Multiple Windows: develop/multi-window.md
       - Configuration: develop/configuration.md
       - Plugins:
           - develop/plugins.md

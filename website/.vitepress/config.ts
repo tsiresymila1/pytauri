@@ -22,6 +22,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: "Events & Channels", link: "/guide/events-channels" },
       { text: "State", link: "/guide/state" },
       { text: "Tray & Menus", link: "/guide/tray-menu" },
+      { text: "Multiple Windows", link: "/guide/multi-window" },
       { text: "Configuration", link: "/guide/configuration" },
       { text: "TypeScript Client", link: "/guide/typescript" },
       { text: "Debugging", link: "/guide/debugging" },
