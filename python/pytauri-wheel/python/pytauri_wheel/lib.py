@@ -13,7 +13,10 @@ import asyncio
 import json
 import logging
 import os
+import signal
+import socket
 import sys
+import threading
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from concurrent.futures import Future
 from concurrent.futures import wait as futures_wait
@@ -22,9 +25,10 @@ from inspect import signature
 from pathlib import Path
 from typing import Any, Optional, Union, cast
 
+import anyio
 from anyio import TASK_STATUS_IGNORED, CancelScope, create_task_group
 from anyio.abc import TaskStatus
-from anyio.from_thread import start_blocking_portal
+from anyio.from_thread import BlockingPortal
 from pydantic import BaseModel
 from pytauri import (
     RESTART_EXIT_CODE,
@@ -462,7 +466,7 @@ class Commands(_PyCommands):
         return register
 
 
-def run(  # noqa: C901
+def run(  # noqa: C901, PLR0915
     commands: Commands,
     /,
     *,
@@ -494,7 +498,12 @@ def run(  # noqa: C901
     awaited while the app still runs: a command answering the frontend needs the app's
     event loop (on macOS, WebKit waits for the main thread).
     """
-    with start_blocking_portal("asyncio") as portal:
+    portal, loop_thread = _start_portal()
+    loop = portal.call(asyncio.get_running_loop)
+    exiting = False
+    stopping: list[asyncio.Task[None]] = []  # a reference keeps the task alive
+    stopped = threading.Event()  # the graceful shutdown has run
+    try:
 
         def on_setup(handle: AppHandle) -> None:
             # Tauri's setup hook, on the main thread: waiting here for the event loop
@@ -525,30 +534,37 @@ def run(  # noqa: C901
         )
         handle = app.handle()
         future, scope = portal.start_task(_supervise, background, handle, lifespan)
-        loop = portal.call(asyncio.get_running_loop)
-        exiting = False
         exit_code = 0  # `run_return` returns 0 whatever the code given to `exit`
-        stopping: list[asyncio.Task[None]] = []  # a reference keeps the task alive
 
-        async def shutdown(code: int) -> None:
+        async def stop() -> None:
+            """Cancel the background tasks and running commands, let `lifespan` exit."""
             scope.cancel()  # the background tasks; then `lifespan` exits, not cancelled
-            for task in running:
+            tasks = [future, *running]  # a copy: cancelling removes from `running`
+            for task in tasks[1:]:
                 task.cancel()
-            tasks = [future, *running]
             _, pending = await asyncio.wait(
                 [asyncio.wrap_future(t) for t in tasks], timeout=shutdown_timeout
             )
             if pending:
                 _logger.warning("tasks did not stop within %ss", shutdown_timeout)
-            handle.exit(code)
+
+        async def shutdown(code: int) -> None:
+            try:
+                await stop()
+                stopped.set()
+            except BaseException:
+                _logger.exception("shutdown failed")
+                raise
+            finally:
+                handle.exit(code)  # whatever happened above, the app exits
 
         def on_event(_: AppHandle, event: RunEventType) -> None:
-            # on the main thread: never wait for the event loop here
+            # on the main thread: never wait for the event loop here, but in `Exit`
             nonlocal exiting, exit_code
             if (
                 isinstance(event, RunEvent.ExitRequested)
                 and not exiting
-                and event.code != RESTART_EXIT_CODE
+                and event.code != RESTART_EXIT_CODE  # cannot be prevented: see `Exit`
             ):
                 exiting = True
                 event.api.prevent_exit()
@@ -556,18 +572,106 @@ def run(  # noqa: C901
                 loop.call_soon_threadsafe(
                     lambda: stopping.append(loop.create_task(shutdown(code)))
                 )
+            elif isinstance(event, RunEvent.Exit) and not stopped.is_set():
+                # `restart()` could not be prevented: stop now, before Tauri relaunches
+                # the app (its windows are gone: commands no longer answer through them)
+                done = asyncio.run_coroutine_threadsafe(stop(), loop)
+                futures_wait([done], timeout=shutdown_timeout + 1)
 
+        # Ctrl+C, `kill`, logout: exit cleanly with 128 + the signal (a second one: now)
+        restore_signals = _on_signals(lambda signum: handle.exit(128 + signum))
         try:
             return app.run_return(on_event) or exit_code
         finally:
-            portal.call(scope.cancel)
-            done, pending = futures_wait([future], timeout=shutdown_timeout)
-            if pending:
-                _logger.warning(
-                    "background tasks did not stop within %ss", shutdown_timeout
-                )
-                future.cancel()
-            del done
+            restore_signals()
+    finally:
+        # never wait for the event loop without a deadline: a task ignoring its
+        # cancellation, or a `def` command still running, must not keep the process alive
+        loop.call_soon_threadsafe(
+            lambda: stopping.append(
+                loop.create_task(portal.stop(cancel_remaining=True))
+            )
+        )
+        loop_thread.join(timeout=1 if exiting else shutdown_timeout)
+        if loop_thread.is_alive():
+            _logger.warning(
+                "the event loop did not stop in time: tasks or commands that ignore "
+                "cancellation were abandoned"
+            )
+
+
+def _on_signals(callback: Callable[[int], None]) -> Callable[[], None]:
+    """Call `callback(signum)` from a thread on SIGINT, SIGTERM and SIGHUP; returns the undo.
+
+    The main thread runs the windows' event loop, where Python signal handlers would wait
+    for it (Ctrl+C did nothing, SIGTERM killed the app without cleanup): the signals are
+    read from the wakeup socket by a thread instead. Only from the main thread.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        return lambda: None
+    signums = [
+        s
+        for s in (
+            signal.SIGINT,
+            getattr(signal, "SIGTERM", None),
+            getattr(signal, "SIGHUP", None),
+        )
+        if s is not None
+    ]
+    reader, writer = socket.socketpair()
+    writer.setblocking(False)
+    old_fd = signal.set_wakeup_fd(writer.fileno(), warn_on_full_buffer=False)
+    old_handlers = {s: signal.signal(s, lambda *_: None) for s in signums}
+
+    def watch() -> None:
+        while True:
+            try:
+                data = reader.recv(64)
+            except OSError:
+                return
+            if not data:
+                return
+            for signum in data:
+                if signum in signums:
+                    callback(signum)
+
+    threading.Thread(target=watch, name="pytauri-next signals", daemon=True).start()
+
+    def restore() -> None:
+        signal.set_wakeup_fd(old_fd)
+        for signum, handler in old_handlers.items():
+            signal.signal(signum, handler)
+        writer.close()
+        reader.close()
+
+    return restore
+
+
+def _start_portal() -> tuple[BlockingPortal, threading.Thread]:
+    """An asyncio event loop in a daemon thread, and its portal.
+
+    Unlike `anyio.from_thread.start_blocking_portal`, nothing joins the thread without a
+    deadline: `run` decides how long to wait for it.
+    """
+    ready: Future[BlockingPortal] = Future()
+
+    async def serve() -> None:
+        async with BlockingPortal() as portal:
+            ready.set_result(portal)
+            await portal.sleep_until_stopped()
+
+    def target() -> None:
+        try:
+            anyio.run(serve, backend="asyncio")
+        except BaseException as e:  # reported to the caller
+            if not ready.done():
+                ready.set_exception(e)
+
+    thread = threading.Thread(
+        target=target, name="pytauri-next event loop", daemon=True
+    )
+    thread.start()
+    return ready.result(), thread
 
 
 async def _supervise(

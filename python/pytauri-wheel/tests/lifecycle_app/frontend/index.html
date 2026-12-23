@@ -1,0 +1,9 @@
+<!doctype html>
+<script>
+  const call = (fn) =>
+    window.__TAURI_INTERNALS__.invoke("plugin:pytauri-next|pyfunc", new TextEncoder().encode("null"), {
+      headers: { pyfunc: fn },
+    });
+  call("blocking");
+  call("start");
+</script>

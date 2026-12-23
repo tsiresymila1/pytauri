@@ -1,0 +1,11 @@
+productName = "lifecycle test"
+version = "0.1.0"
+identifier = "dev.pytauri-next.lifecycle-test"
+
+[build]
+frontendDist = "./frontend"
+
+[[app.windows]]
+title = "lifecycle test"
+width = 300
+height = 200
