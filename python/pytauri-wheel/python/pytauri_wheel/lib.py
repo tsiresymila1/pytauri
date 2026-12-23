@@ -17,6 +17,7 @@ import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from concurrent.futures import Future
 from concurrent.futures import wait as futures_wait
+from contextlib import AbstractAsyncContextManager, nullcontext
 from inspect import signature
 from pathlib import Path
 from typing import Any, Optional, Union, cast
@@ -467,6 +468,7 @@ def run(  # noqa: C901
     *,
     background: Sequence[Background] = (),
     setup: Optional[Callable[[AppHandle], Any]] = None,
+    lifespan: Optional[Callable[[AppHandle], AbstractAsyncContextManager[Any]]] = None,
     shutdown_timeout: float = 5,
 ) -> int:
     """Run the app until its last window closes; returns its exit code.
@@ -480,7 +482,13 @@ def run(  # noqa: C901
         setup: called with the app handle when the app starts, its windows created
             (`Manager.get_webview_window(app_handle, "main")`): tray icon, menus...
             An async `setup` is started on the event loop, not awaited.
-        shutdown_timeout: seconds to wait for the background tasks to finish.
+        lifespan: an async context manager (`@asynccontextmanager`), entered on the
+            event loop before the app starts (before any command and background task)
+            and exited when it closes, after the background tasks: open and close
+            resources there (a database, an HTTP client). An error on entering it is
+            raised by `run()`; the app does not start.
+        shutdown_timeout: seconds to wait for the background tasks, the commands still
+            running and the end of `lifespan`.
 
     On exit, the commands still running and the background tasks are cancelled, and
     awaited while the app still runs: a command answering the frontend needs the app's
@@ -516,17 +524,17 @@ def run(  # noqa: C901
             setup=on_setup,
         )
         handle = app.handle()
-        future, scope = portal.start_task(_supervise, background, handle)
+        future, scope = portal.start_task(_supervise, background, handle, lifespan)
         loop = portal.call(asyncio.get_running_loop)
         exiting = False
         exit_code = 0  # `run_return` returns 0 whatever the code given to `exit`
         stopping: list[asyncio.Task[None]] = []  # a reference keeps the task alive
 
         async def shutdown(code: int) -> None:
-            scope.cancel()
-            tasks = [future, *running]
-            for task in tasks:
+            scope.cancel()  # the background tasks; then `lifespan` exits, not cancelled
+            for task in running:
                 task.cancel()
+            tasks = [future, *running]
             _, pending = await asyncio.wait(
                 [asyncio.wrap_future(t) for t in tasks], timeout=shutdown_timeout
             )
@@ -558,21 +566,35 @@ def run(  # noqa: C901
                 _logger.warning(
                     "background tasks did not stop within %ss", shutdown_timeout
                 )
+                future.cancel()
             del done
 
 
 async def _supervise(
     background: Sequence[Background],
     handle: AppHandle,
+    lifespan: Optional[Callable[[AppHandle], AbstractAsyncContextManager[Any]]] = None,
     *,
     task_status: TaskStatus[CancelScope] = TASK_STATUS_IGNORED,
 ) -> None:
-    """Run the background tasks until cancelled; one failing does not stop the others."""
-    with CancelScope() as scope:
-        task_status.started(scope)
-        async with create_task_group() as group:
-            for task in background:
-                group.start_soon(_guarded, task, handle)
+    """Enter `lifespan`, run the background tasks until cancelled, exit `lifespan`.
+
+    One task failing does not stop the others. The cancel scope given to `run` only
+    covers the tasks: `lifespan` exits normally after them.
+    """
+    started = False
+    try:
+        async with lifespan(handle) if lifespan is not None else nullcontext():
+            with CancelScope() as scope:
+                started = True
+                task_status.started(scope)
+                async with create_task_group() as group:
+                    for task in background:
+                        group.start_soon(_guarded, task, handle)
+    except Exception:
+        if not started:
+            raise  # entering `lifespan` failed: `run()` raises it
+        _logger.exception("lifespan failed")
 
 
 async def _guarded(task: Background, handle: AppHandle) -> None:
