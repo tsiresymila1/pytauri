@@ -22,6 +22,7 @@ frontend-dir = ".."        # optional: where frontend commands run
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -584,10 +585,55 @@ BUNDLES: tuple[str, ...] = PLATFORM_BUNDLES.get(
 )
 
 
+def _smoke(created: list[Path], driver: Path, package: str, timeout: float = 200) -> None:
+    """`--smoke`: run the bundled `.app` with an e2e driver; fail unless its checks pass.
+
+    The driver follows `.github/e2e/drive.py`: last stdout line is a JSON object of
+    checks (booleans) and extra info, exit 0 when all checks pass.
+    """
+    apps = [p for p in created if p.suffix == ".app"]
+    if not apps:
+        raise CliError("--smoke needs a macOS .app bundle (bundles 'app' or 'dmg')")
+    if not driver.is_file():
+        raise CliError(f"smoke driver not found: {driver}")
+    exes = sorted(p for p in (apps[0] / "Contents" / "MacOS").iterdir() if p.is_file())
+    _log(f"smoke: running {exes[0]} with {driver}")
+    try:
+        proc = subprocess.run(
+            [str(exes[0]), str(driver), package],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise CliError(f"smoke: app did not finish within {timeout} s") from e
+    report: dict[str, Any] = {}
+    lines = [line for line in proc.stdout.splitlines() if line.strip()]
+    if lines and lines[-1].lstrip().startswith("{"):
+        with contextlib.suppress(json.JSONDecodeError):
+            report = json.loads(lines[-1])
+    checks = {k: v for k, v in report.items() if isinstance(v, bool)}
+    failed = sorted(k for k, v in checks.items() if not v)
+    if proc.returncode != 0 or not checks or failed:
+        raise CliError(
+            f"smoke failed (exit {proc.returncode}, failed: {failed or 'no report'})\n"
+            f"{proc.stderr[-2000:]}"
+        )
+    _log(f"smoke: ok, {len(checks)} checks")
+
+
 def bundle(  # noqa: C901, PLR0912
-    project: Project, *, bundles: list[str] | None = None, build_first: bool = True
+    project: Project,
+    *,
+    bundles: list[str] | None = None,
+    build_first: bool = True,
+    smoke: Path | None = None,
 ) -> int:
-    """Build the app (unless `build_first` is false), then standalone bundles."""
+    """Build the app (unless `build_first` is false), then standalone bundles.
+
+    With `smoke`, the bundled app must pass that e2e driver before this returns 0.
+    """
     from pytauri_next_cli import bundle as bundler  # noqa: PLC0415
 
     if not BUNDLES:
@@ -642,6 +688,8 @@ def bundle(  # noqa: C901, PLR0912
         _log(f"created {path}")
     if common["tauri_config"].get("bundle", {}).get("createUpdaterArtifacts"):
         _updater_artifacts(project, created, common["tauri_config"], out_dir)
+    if smoke is not None:
+        _smoke(created, smoke.resolve(), project.app.partition(":")[0])
     return 0
 
 
@@ -823,8 +871,22 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument(
         "--no-bundle", action="store_true", help="only build the sdist and wheel"
     )
+    p.add_argument(
+        "--smoke",
+        type=Path,
+        default=None,
+        metavar="DRIVER",
+        help="run this e2e driver script on the bundled .app; fail if a check fails",
+    )
 
     p = sub.add_parser("bundle", help="make standalone bundles of the built app")
+    p.add_argument(
+        "--smoke",
+        type=Path,
+        default=None,
+        metavar="DRIVER",
+        help="run this e2e driver script on the bundled .app; fail if a check fails",
+    )
     p.add_argument(
         "-b",
         "--bundles",
@@ -1019,7 +1081,7 @@ def _next_steps(dest: Path, install: str) -> None:
     )
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
+def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
     """Entry point of the `pytauri-next` command."""
     from pytauri_next_cli import create, tools  # noqa: PLC0415
 
@@ -1100,11 +1162,15 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             )
         if args.command == "build":
             if args.no_bundle:
+                if args.smoke is not None:
+                    raise CliError("--smoke needs bundles: drop --no-bundle")
                 return build(project)
-            return bundle(project, bundles=args.bundles)
+            return bundle(project, bundles=args.bundles, smoke=args.smoke)
         if args.command == "bundle":
             bundles = ["app"] if args.no_dmg else args.bundles
-            return bundle(project, bundles=bundles, build_first=False)
+            return bundle(
+                project, bundles=bundles, build_first=False, smoke=args.smoke
+            )
         app_toml = project.tauri_dir / "app.toml"
         if args.command in ("add", "remove"):
             if not app_toml.is_file():

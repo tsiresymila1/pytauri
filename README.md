@@ -68,7 +68,7 @@ const message = await greet({ name: "Ada" });
 pytauri-next new <name>        create a project (asks what is not given)
 pytauri-next init              add a Python app to an existing frontend project
 pytauri-next dev               run with the frontend dev server and hot reload
-pytauri-next build             build the frontend, the wheel, then the bundles
+pytauri-next build             build the frontend, the wheel, then the bundles; `--smoke <driver>` runs an e2e driver on the .app (macOS)
 pytauri-next bundle            make standalone bundles of the built app
 pytauri-next add <plugin>      enable a built-in plugin and install its JavaScript API
 pytauri-next remove <plugin>   disable a built-in plugin
