@@ -69,7 +69,7 @@ APP_CONFIG = "app.toml"
 <https://schema.tauri.app/config/2>, where each `[plugins.<name>]` table also
 enables that built-in plugin (see [pytauri_wheel.lib.plugins][])."""
 
-_NO_DEFAULT_PERMISSION = frozenset({"persisted-scope"})
+_NO_DEFAULT_PERMISSION = frozenset({"persisted-scope", "single-instance"})
 _CAPABILITY = "app-plugins"
 """Identifier of the capability granting `<plugin>:default` to the enabled plugins."""
 
@@ -213,11 +213,33 @@ def _plugin_factories() -> dict[str, Callable[[], Plugin]]:
         "positioner": positioner.init,
         "process": process.init,
         "shell": shell.init,
+        "single-instance": _single_instance,
         "updater": updater.Builder.build,
         "upload": upload.init,
         "websocket": websocket.init,
         "window-state": window_state.Builder.build,
     }
+
+
+SECOND_INSTANCE = "second-instance"
+"""Event emitted with `{"args": [...], "cwd": "..."}` when the app is launched again
+while `[plugins.single-instance]` is enabled."""
+
+
+def _single_instance() -> Plugin:
+    """Launching the app again focuses its first window and emits `SECOND_INSTANCE`."""
+    from pytauri_plugins import single_instance  # noqa: PLC0415
+
+    def on_second_instance(app: AppHandle, args: list[str], cwd: str) -> None:
+        windows = Manager.webview_windows(app)
+        window = windows.get("main") or next(iter(windows.values()), None)
+        if window is not None:
+            window.unminimize()
+            window.show()
+            window.set_focus()
+        Emitter.emit_str(app, SECOND_INSTANCE, json.dumps({"args": args, "cwd": cwd}))
+
+    return single_instance.init(on_second_instance)
 
 
 PLUGIN_ENTRY_POINTS = "pytauri_next.plugins"
@@ -240,10 +262,11 @@ def _enabled(app_config: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     if unknown:
         raise ValueError(
             f"{APP_CONFIG}: unknown plugins {unknown}; built-in: {sorted(native)}; "
-            f"Python plugins installed: {sorted(python)} "
-            "(single-instance needs a callback: initialize it in code)"
+            f"Python plugins installed: {sorted(python)}"
         )
-    return [n for n in names if n in native], [n for n in names if n in python]
+    # single-instance must be registered first, to exit before the others start
+    native_names = sorted((n for n in names if n in native), key="single-instance".__ne__)
+    return native_names, [n for n in names if n in python]
 
 
 def plugins(src_dir: Path, commands: Optional[_PyCommands] = None, /) -> list[Plugin]:

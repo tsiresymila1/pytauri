@@ -168,3 +168,15 @@ def test_devtools_only_in_dev(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("PYTAURI_NEXT_DEV", "1")
     windows = lib._tauri_config(src, app_config)["app"]["windows"]  # pyright: ignore[reportPrivateUsage]
     assert [w["devtools"] for w in windows] == [True, True]
+
+
+def test_single_instance_first(tmp_path: Path) -> None:
+    src = _project(tmp_path, "[plugins.dialog]\n[plugins.single-instance]\n")
+    app_config = lib.load_app_config(src) or {}
+    native, _ = lib._enabled(app_config)  # pyright: ignore[reportPrivateUsage]
+    assert native == ["single-instance", "dialog"]  # registered first
+    assert len(lib.plugins(src)) == 2
+    config = lib._tauri_config(src, app_config)  # pyright: ignore[reportPrivateUsage]
+    assert config["app"]["security"]["capabilities"][-1]["permissions"] == [
+        "dialog:default"  # single-instance has no permissions
+    ]
