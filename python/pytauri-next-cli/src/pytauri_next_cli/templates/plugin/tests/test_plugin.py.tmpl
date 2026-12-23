@@ -1,0 +1,18 @@
+"""The commands of the `{{name}}` plugin, called the way the frontend calls them."""
+
+from pytauri.ipc import Commands
+from pytauri_wheel.testing import invoke
+
+from {{package}} import {{class}}
+
+
+def test_hello_command() -> None:
+    commands = Commands()
+    {{class}}().install(commands)
+    assert invoke(commands, "{{name}}:hello", "Ada") == "Hello, Ada!"
+
+
+def test_config_is_the_argument() -> None:
+    commands = Commands()
+    {{class}}(greeting="Hi").install(commands)
+    assert invoke(commands, "{{name}}:hello", "Ada") == "Hi, Ada!"

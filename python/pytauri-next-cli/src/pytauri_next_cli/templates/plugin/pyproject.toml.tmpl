@@ -1,0 +1,26 @@
+[project]
+name = "pytauri-{{name}}"
+version = "0.1.0"
+description = "{{name}}: a pytauri-next plugin"
+requires-python = ">=3.10"
+dependencies = [
+    "pytauri-next >= 0.9.8",  # the pytauri API and `pytauri_utils.plugin`
+    "pydantic >= 2",
+]
+
+[project.optional-dependencies]
+test = ["pytest >= 8"]
+
+# the app enables it with `[plugins.{{name}}]` in app.toml
+[project.entry-points."pytauri_next.plugins"]
+{{name}} = "{{package}}:{{class}}"
+
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{package}}"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

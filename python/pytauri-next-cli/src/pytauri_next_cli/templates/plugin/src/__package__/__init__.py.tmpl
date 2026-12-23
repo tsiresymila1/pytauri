@@ -1,0 +1,20 @@
+"""{{name}}: a pytauri-next plugin. The frontend calls `pyInvoke("{{name}}:hello", "Ada")`."""
+
+from pytauri.ipc import Commands
+from pytauri_utils.plugin import Plugin
+
+
+class {{class}}:
+    """Created by pytauri-next from `[plugins.{{name}}]` in app.toml: its keys are the arguments."""
+
+    def __init__(self, greeting: str = "Hello") -> None:
+        self._plugin = Plugin("{{name}}")
+
+        @self._plugin.command("hello")
+        async def hello(body: str) -> str:
+            """`pyInvoke("{{name}}:hello", name)`."""
+            return f"{greeting}, {body}!"
+
+    def install(self, commands: Commands) -> None:
+        """Add the commands to the app's `commands` (called by pytauri-next)."""
+        self._plugin.install(commands)

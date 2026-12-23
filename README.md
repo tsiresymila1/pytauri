@@ -80,6 +80,7 @@ pytauri-next inspect           show the app config as Tauri resolves it, and its
 pytauri-next capability list   list the capabilities (windows and permissions)
 pytauri-next capability new ID --window main --permission dialog:default
 pytauri-next permission grant CAPABILITY PERMISSION   (or `revoke`)
+pytauri-next plugin new NAME   create a Python plugin (a package with an entry point and commands)
 pytauri-next completions zsh   print a completion script (bash, zsh, fish)
 pytauri-next signer ...        generate keys and sign update payloads
 pytauri-next android ...       Android: generate the Gradle project, build a signed app

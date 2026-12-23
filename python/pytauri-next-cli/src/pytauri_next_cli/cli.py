@@ -40,6 +40,7 @@ from watchfiles import watch
 
 from pytauri_next_cli import android, capabilities
 from pytauri_next_cli.android import AndroidError
+from pytauri_next_cli.plugin import PluginError
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -866,6 +867,13 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         p2.add_argument("capability", metavar="CAPABILITY", help="capability identifier")
         p2.add_argument("permission", metavar="PERMISSION", help="e.g. dialog:default")
 
+    p = sub.add_parser("plugin", help="Python plugins: create one")
+    plugin_sub = p.add_subparsers(dest="plugin_command", required=True, metavar="<command>")
+    p2 = plugin_sub.add_parser("new", help="create a Python plugin project")
+    p2.add_argument("name", metavar="NAME", help="lowercase, e.g. my-tools")
+    p2.add_argument("--directory", type=Path, default=None, metavar="DIR", help="default: pytauri-NAME")
+    p2.add_argument("--force", action="store_true", help="write into a non-empty directory")
+
     p = sub.add_parser("completions", help="print a shell completion script")
     p.add_argument("shell", choices=["bash", "zsh", "fish"])
 
@@ -1043,6 +1051,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
         if args.command == "completions":
             print(completion_script(build_parser(), args.shell), end="")
             return 0
+        if args.command == "plugin":
+            from pytauri_next_cli.plugin import new_plugin  # noqa: PLC0415
+
+            dest = new_plugin(args.name, args.directory, force=args.force)
+            _log(f"created {dest}; try: cd {dest} && uv run --extra test pytest")
+            return 0
         if args.command == "info":
             try:
                 project = load_project(Path.cwd())
@@ -1113,7 +1127,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
                 _log(f"created {path}")
             return 0
         raise AssertionError(args.command)
-    except (CliError, create.CreateError, tools.ToolError, AndroidError) as e:
+    except (CliError, create.CreateError, tools.ToolError, AndroidError, PluginError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -1248,3 +1262,4 @@ _pytauri_next "$@"
                 f"complete -c pytauri-next -n '__fish_seen_subcommand_from {name}' -l {opt[2:]}"
             )
     return "\n".join(lines) + "\n"
+

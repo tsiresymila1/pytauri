@@ -1,0 +1,27 @@
+# pytauri-{{name}}
+
+A [pytauri-next](https://github.com/tsiresymila1/pytauri) Python plugin.
+
+## Use it in an app
+
+```sh
+uv add ./pytauri-{{name}}     # or the published package
+```
+
+```toml
+# app.toml
+[plugins.{{name}}]
+greeting = "Hello"            # the plugin's configuration
+```
+
+From the frontend (typed by `pytauri-next gen-ts`):
+
+```ts
+const message = await pyInvoke("{{name}}:hello", "Ada");
+```
+
+## Test
+
+```sh
+uv run --extra test pytest
+```
