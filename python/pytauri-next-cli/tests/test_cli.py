@@ -334,3 +334,18 @@ def test_gen_ts_events() -> None:
     assert "Tick" in schema["$defs"]
     assert 'from "pytauri-next"' in events_client("pytauri-next")
     assert 'from "@tauri-apps/api/event"' in events_client()
+
+
+def test_changelog_notes(tmp_path: Path) -> None:
+    from pytauri_next_cli.cli import changelog_notes  # noqa: PLC0415
+
+    log = tmp_path / "CHANGELOG.md"
+    log.write_text(
+        "# Changelog\n\n## [Unreleased]\n\n- soon\n\n## [1.2.0] - 2026-12-01\n\n"
+        "### Added\n\n- History page\n\n## v1.1.0\n\n- older\n",
+        "utf-8",
+    )
+    assert changelog_notes(log, "1.2.0") == "### Added\n\n- History page"
+    assert changelog_notes(log, "1.1.0") == "- older"
+    assert changelog_notes(log, "9.9.9") == ""
+    assert changelog_notes(tmp_path / "missing.md", "1.2.0") == ""

@@ -698,6 +698,24 @@ def bundle(  # noqa: C901, PLR0912
     return 0
 
 
+def changelog_notes(changelog: Path, version: str) -> str:
+    """The section of `version` in a Keep a Changelog file (`## [1.2.0]`), or ""."""
+    if not version or not changelog.is_file():
+        return ""
+    section: list[str] = []
+    inside = False
+    for line in changelog.read_text("utf-8").splitlines():
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = (
+                line[3:].strip().lstrip("[v").split("]")[0].split(" ")[0] == version
+            )
+        elif inside:
+            section.append(line)
+    return "\n".join(section).strip()
+
+
 def _updater_artifacts(
     project: Project, created: list[Path], config: dict[str, Any], out_dir: Path
 ) -> None:
@@ -729,7 +747,10 @@ def _updater_artifacts(
             out_dir=out_dir,
             key=key,
             base_url=project.updater_url,
-            notes=os.environ.get("PYTAURI_NEXT_UPDATER_NOTES", ""),
+            notes=os.environ.get("PYTAURI_NEXT_UPDATER_NOTES")
+            or changelog_notes(
+                project.root / "CHANGELOG.md", str(config.get("version", ""))
+            ),
         )
     except bundler.BundleError as e:
         raise CliError(str(e)) from e
