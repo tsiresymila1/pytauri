@@ -38,6 +38,9 @@ from urllib.request import urlopen
 
 from watchfiles import watch
 
+from pytauri_next_cli import android
+from pytauri_next_cli.android import AndroidError
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -830,6 +833,19 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
 
     sub.add_parser("info", help="show the environment, packages and app config")
 
+    p = sub.add_parser(
+        "test",
+        help="run the app's pytest suite (commands via pytauri_wheel.testing)",
+    )
+    p.add_argument("pytest_args", nargs=argparse.REMAINDER, metavar="PYTEST_ARGS")
+
+    p = sub.add_parser("android", help="Android: generate the Gradle project, build a signed app")
+    android_sub = p.add_subparsers(dest="android_command", required=True, metavar="<command>")
+    android_sub.add_parser("init", help="generate gen/android and the release signing config")
+    p = android_sub.add_parser("build", help="stage the Python root, build the signed AAB (or APK)")
+    p.add_argument("--python-root", type=Path, required=True, metavar="DIR", help="cross-compiled CPython root (lib/python3.14)")
+    p.add_argument("--apk", action="store_true", help="build an APK instead of an AAB")
+
     p = sub.add_parser("signer", help="update signing keys and signatures")
     signer_sub = p.add_subparsers(
         dest="signer_command", required=True, metavar="<command>"
@@ -1029,6 +1045,20 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             return 0
         if args.command == "gen-ts":
             return gen_ts(project)
+        if args.command == "android":
+            if args.android_command == "init":
+                android.init(project.tauri_dir)
+                _log("android: gen/android ready")
+                return 0
+            out = android.build(project.tauri_dir, args.python_root, aab=not args.apk)
+            _log(f"built {out}")
+            return 0
+        if args.command == "test":
+            # `uv run` keeps the app's own environment; pytest is added for this run only
+            pytest_cmd = [sys.executable, "-m", "pytest", *args.pytest_args]
+            if shutil.which("uv"):
+                pytest_cmd = ["uv", "run", "--with", "pytest", "python", "-m", "pytest", *args.pytest_args]
+            return subprocess.call(pytest_cmd, cwd=project.root)  # noqa: S603
         if args.command == "icon":
             for path in tools.icon(
                 args.input, args.output or project.tauri_dir / "icons"
@@ -1036,7 +1066,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
                 _log(f"created {path}")
             return 0
         raise AssertionError(args.command)
-    except (CliError, create.CreateError, tools.ToolError) as e:
+    except (CliError, create.CreateError, tools.ToolError, AndroidError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
