@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-2022, macos-15]
+        # macOS: run locally (GitHub's macOS runners rarely start for this repo)
+        os: [ubuntu-22.04, windows-2022]
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4

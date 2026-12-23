@@ -1,0 +1,53 @@
+name: Desktop tests
+
+# The wheel's Python code on a real app: shutdown (exit codes, lifespan, signals, no
+# hang), windows, menus and tray. It runs on the published wheel with this repository's
+# Python files laid over it: no Rust build. macOS: run them locally,
+# `PYTAURI_DESKTOP_TESTS=1 uv run pytest python/pytauri-wheel/tests`.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["python/pytauri-wheel/python/**", "python/pytauri-wheel/tests/**", ".github/workflows/desktop-test.yml"]
+  pull_request:
+    paths: ["python/pytauri-wheel/python/**", "python/pytauri-wheel/tests/**", ".github/workflows/desktop-test.yml"]
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    env:
+      PYTAURI_DESKTOP_TESTS: "1"
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Linux runtime libraries and a virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb
+      - name: The published wheel, with this repository's Python files
+        run: |
+          uv venv --python 3.12 .test-venv
+          py=.test-venv/bin/python
+          [ -x "$py" ] || py=.test-venv/Scripts/python.exe
+          uv pip install --python "$py" pytauri-next-wheel pytest
+          site="$("$py" -c 'import pytauri_wheel, pathlib; print(pathlib.Path(pytauri_wheel.__file__).parent)')"
+          cp python/pytauri-wheel/python/pytauri_wheel/*.py "$site/"
+          echo "PY=$py" >> "$GITHUB_ENV"
+      - name: Test
+        run: |
+          run=""
+          [ "$RUNNER_OS" = Linux ] && run="xvfb-run -a"
+          $run "$PY" -m pytest -v python/pytauri-wheel/tests
