@@ -227,10 +227,20 @@ publish workflow (`publish-py.yml`, `publish-rs.yml`, `publish-js.yml`):
     python scripts/tag-release.py pytauri-next --kind js --push fork    # js/pytauri-next/v0.1.0 (npm)
     ```
 
-`publish-py.yml` checks that the tag matches the version, builds (the abi3 wheels of
-`pytauri-next-wheel` on 6 platforms, macOS arm64 cross-compiled on the Intel runner;
-one build for pure Python packages), publishes to PyPI and drafts a GitHub release.
-To try it without publishing, run it manually with `publish: false`.
+`publish-py.yml` checks that the tag matches the version, builds (the wheels of
+`pytauri-next-wheel` for Linux and Windows, abi3 and free-threaded `cp314t`; one build
+for pure Python packages), publishes to PyPI and drafts a GitHub release. To try it
+without publishing, run it manually with `publish: false`.
+
+The macOS wheels of `pytauri-next-wheel` are built on a Mac, from the tagged commit
+(GitHub's macOS runners rarely start for this repository):
+
+```bash
+scripts/build-macos-wheels.sh --publish   # arm64, x86_64, arm64 cp314t; needs UV_PUBLISH_TOKEN
+```
+
+`pytauri-next-wheel` is built from its sdist, against the crates published on
+crates.io: release `pytauri-next-core` first when the Rust code changed.
 
 | Workflow | Repository secret |
 |---|---|

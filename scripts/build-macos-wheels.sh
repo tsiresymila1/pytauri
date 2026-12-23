@@ -25,11 +25,14 @@ export MACOSX_DEPLOYMENT_TARGET=11.0 CARGO_TARGET_DIR="$work/target"
 
 build() {  # build PYTHON [CARGO_BUILD_TARGET]
   echo "== $1 ${2:-native}"
-  CARGO_BUILD_TARGET="${2:-}" UV_PYTHON="$1" uv build --wheel --out-dir "$out" "$sdist"
+  # built outside the repository: inside it, cargo would take the root workspace
+  (cd "$work" && CARGO_BUILD_TARGET="${2:-}" UV_PYTHON="$1" uv build --wheel --out-dir "$work/dist" "$sdist")
 }
 build cpython-3.12-macos-aarch64 aarch64-apple-darwin
 build cpython-3.12-macos-aarch64 x86_64-apple-darwin
 build cpython-3.14t-macos-aarch64 aarch64-apple-darwin
+
+cp "$work"/dist/*.whl "$out"/
 
 # the free-threaded wheel must keep the GIL off
 for module in pytauri_wheel.ext_mod pytauri pytauri_wheel.lib; do
