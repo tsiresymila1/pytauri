@@ -27,7 +27,7 @@ if [ -z "${PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
   PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD="$(cat "$HOME/.pytauri-next/video-downloader.password")"
   export PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD
 fi
-export PYTAURI_NEXT_UPDATER_NOTES="Video Downloader $version"
+# release notes: the version's section of examples/video-downloader/CHANGELOG.md
 
 cd "$app"
 npm ci

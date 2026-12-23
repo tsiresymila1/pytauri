@@ -158,6 +158,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .mini-bar span { display: block; height: 100%; background: var(--progress); transition: width 0.4s; }
 .progress-text { font-variant-numeric: tabular-nums; }
 .menu-host { position: relative; }
+.update-pill { background: #263850; color: var(--accent); }
+.notes { width: 320px; padding: 12px 16px 16px; display: grid; gap: 10px; }
+.notes .menu-title { padding: 0; color: var(--text); font-size: 16px; font-weight: 500; }
+.notes-text { white-space: pre-wrap; color: var(--sub); max-height: 240px; overflow-y: auto; }
+.primary-pill { justify-self: start; background: var(--text); color: var(--bg); }
+.primary-pill:hover:not(:disabled) { background: #d9d9d9 !important; }
 .menu {
   position: absolute; right: 0; top: 44px; z-index: 5; min-width: 200px; padding: 8px 0;
   border-radius: 12px; background: #282828; box-shadow: 0 4px 32px rgb(0 0 0 / 0.5);

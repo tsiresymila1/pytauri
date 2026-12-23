@@ -52,7 +52,6 @@ jobs:
           version="${GITHUB_REF_NAME##*/v}"
           grep -q "^version = \"$version\"" src-python/video_downloader/app.toml \
             || { echo "app.toml version is not $version"; exit 1; }
-          echo "PYTAURI_NEXT_UPDATER_NOTES=Video Downloader $version" >> "$GITHUB_ENV"
 
       - name: Build
         run: |

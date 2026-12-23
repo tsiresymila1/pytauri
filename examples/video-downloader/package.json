@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@fontsource-variable/roboto": "^5.3.1",
-    "pytauri-next": "^0.2.0",
+    "pytauri-next": "^0.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

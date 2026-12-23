@@ -112,14 +112,21 @@ export default function App() {
   const [tools, setTools] = useState<Tools>();
   const [downloads, setDownloads] = useState<Download[]>([]);
   const [update, setUpdate] = useState<AppUpdate | null>(null);
-  const [updating, setUpdating] = useState<number | null | false>(false);
+  // the update downloads in the background; then a button offers to restart
+  const [updateReady, setUpdateReady] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [guide, setGuide] = useState(true);
   const [history, setHistory] = useState<Card[]>([]);
   const loaded = useRef(false);
 
   useEffect(() => {
     pyInvoke<Tools>("tools").then(setTools);
-    checkForUpdate().then(setUpdate); // null: up to date, offline or no release yet
+    checkForUpdate().then(async (found) => { // null: up to date, offline or no release yet
+      if (!found) return;
+      setUpdate(found);
+      await found.download().then(() => setUpdateReady(true), () => {});
+    });
     search("Music"); // something to watch on the home page
     Promise.all([
       pyInvoke<Download[] | null>("store:get", { path: LIBRARY, key: "downloads" }),
@@ -197,13 +204,13 @@ export default function App() {
     return d ? (d.progress?.percent ?? 0) : undefined;
   };
 
-  async function installUpdate() {
-    setUpdating(null);
+  async function restartToUpdate() {
+    setRestarting(true);
     try {
-      await update!.install(setUpdating); // restarts the app when done
+      await update!.restart(); // installs the downloaded update, then restarts
     } catch (err) {
       setError(String(err));
-      setUpdating(false);
+      setRestarting(false);
     }
   }
 
@@ -232,12 +239,21 @@ export default function App() {
           </button>
         </form>
         <div className="end">
-          {update && (
-            <button className="pill" onClick={installUpdate} disabled={updating !== false}>
-              {updating === false
-                ? `Update to ${update.version}`
-                : `Updating ${updating === null ? "" : `${Math.round(updating)} %`}`}
-            </button>
+          {update && updateReady && (
+            <div className="menu-host">
+              <button className="pill update-pill" onClick={() => setNotesOpen(!notesOpen)} aria-expanded={notesOpen}>
+                Version {update.version} is ready
+              </button>
+              {notesOpen && (
+                <div className="menu notes" role="dialog" aria-label={`What's new in ${update.version}`}>
+                  <p className="menu-title">What's new in {update.version}</p>
+                  <p className="notes-text">{update.notes || "Bug fixes and improvements."}</p>
+                  <button className="pill primary-pill" onClick={restartToUpdate} disabled={restarting}>
+                    {restarting ? "Restarting…" : "Restart to update"}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
           <button className="round badge-host" onClick={() => setView({ name: "downloads" })} aria-label="Downloads">
             <Icon d={I.download} />
