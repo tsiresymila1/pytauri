@@ -213,5 +213,9 @@ prefer managed state for anything mutable.
 - Windows at startup: `[[app.windows]]` in `app.toml` (see `config.md`). The calling
   window: `webview_window` parameter. Frontend control of windows: `pytauri-next/window`
   (`getCurrentWindow().setTitle(...)`).
-- More (menus, tray, new windows from Python): `pytauri.menu`, `pytauri.tray`,
-  `pytauri.webview` in the API reference.
+- New window from Python: `WebviewWindowBuilder.build(app_handle, "settings",
+  WebviewUrl.App("index.html#settings"), title=...)` (`pytauri.webview`, `pytauri`);
+  find one with `Manager.get_webview_window(app_handle, label)`. Add its label to the
+  capability's `windows` (or `["*"]`), else its calls to Python are refused silently.
+  One window only: `Emitter.emit_to(app_handle, EventTarget.WebviewWindow(label), ...)`.
+- More (menus, tray): `pytauri.menu`, `pytauri.tray` in the API reference.
