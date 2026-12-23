@@ -1,0 +1,40 @@
+name: Accounting bundle
+
+# Builds the Accounting example as a native app on Windows and macOS (manual run only).
+
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bundle:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Frontend dependencies
+        working-directory: examples/accounting
+        run: npm ci
+      - name: Build the wheel (from this repo's CLI)
+        working-directory: examples/accounting
+        run: uv run --with ../../python/pytauri-next-cli pytauri-next build
+      - name: Bundle
+        working-directory: examples/accounting
+        run: uv run --with ../../python/pytauri-next-cli pytauri-next bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: accounting-${{ matrix.os }}
+          path: examples/accounting/target/bundle/
+          if-no-files-found: error
