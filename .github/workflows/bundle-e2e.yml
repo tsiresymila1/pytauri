@@ -83,7 +83,10 @@ jobs:
         run: |
           npm install
           uv sync
-          uv run --with "$CLI" pytauri-next build
+          # macOS: the build runs the driver on the .app itself (`--smoke`), fails on a bad check
+          smoke=()
+          if [ "$RUNNER_OS" = macOS ]; then smoke=(--smoke "$DRIVE"); fi
+          uv run --with "$CLI" pytauri-next build "${smoke[@]}"
           find target/bundle -maxdepth 2
           du -sh target/bundle/*/* || true
 
@@ -177,11 +180,6 @@ jobs:
           Start-Sleep 15
           if ($p.HasExited) { throw "e2e-app.exe exited with $($p.ExitCode)" }
           Stop-Process -Id $p.Id
-
-      - name: Run the macOS app
-        if: runner.os == 'macOS'
-        working-directory: ${{ runner.temp }}/e2e-app
-        run: target/bundle/macos/e2e-app.app/Contents/MacOS/e2e-app "$DRIVE" e2e_app
 
       - uses: actions/upload-artifact@v4
         if: always()
