@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pytauri_next_cli._gents import events_client, events_schema
 from pytauri_next_cli._runner import hot_reload
 from pytauri_next_cli.bundle import (
     _prune,  # pyright: ignore[reportPrivateUsage]
@@ -319,3 +320,17 @@ def test_new_fastapi(tmp_path: Path) -> None:
     assert '"fastapi >= 0.115"' in (dest / "pyproject.toml").read_text()
     compile(init, "__init__.py", "exec")
     compile(server, "server.py", "exec")
+
+
+def test_gen_ts_events() -> None:
+    pydantic = pytest.importorskip("pydantic")
+
+    class Tick(pydantic.BaseModel):
+        count: int
+
+    schema = events_schema({"tick": Tick, "tock": Tick})
+    assert schema["required"] == ["tick", "tock"]
+    assert schema["properties"]["tick"] == {"$ref": "#/$defs/Tick"}
+    assert "Tick" in schema["$defs"]
+    assert 'from "pytauri-next"' in events_client("pytauri-next")
+    assert 'from "@tauri-apps/api/event"' in events_client()

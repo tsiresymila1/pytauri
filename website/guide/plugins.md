@@ -45,6 +45,7 @@ with `pytauri_plugins`.
 | `upload` | upload and download files with progress |
 | `websocket` | WebSocket client |
 | `persisted-scope` | remember the file access granted by the user |
+| `single-instance` | one running app: launching it again focuses it (see below) |
 
 **Python**: shipped in `pytauri-next`, called through the
 [TypeScript client](typescript.md) (`api.storeGet(...)`).
@@ -58,6 +59,25 @@ with `pytauri_plugins`.
 
 Python plugins published on PyPI work the same way: `uv add` the package, then
 `pytauri-next add <name>`. To make your own, see [Write a Plugin](write-a-plugin.md).
+
+## One running app
+
+```toml
+[plugins.single-instance]
+```
+
+Launching the app again doesn't start a second copy: the running one comes to the front
+and gets the new command line (handy for file associations):
+
+```ts
+import { listen } from "pytauri-next";
+
+await listen<{ args: string[]; cwd: string }>("second-instance", (e) => {
+  console.log("opened again with", e.payload.args);
+});
+```
+
+In Python, listen to `pytauri_wheel.lib.SECOND_INSTANCE` with `Listener.listen`.
 
 ## Example: open a file
 

@@ -35,6 +35,7 @@ PLUGINS: dict[str, str | None] = {
     "positioner": "@tauri-apps/plugin-positioner",
     "process": "@tauri-apps/plugin-process",
     "shell": "@tauri-apps/plugin-shell",
+    "single-instance": None,  # launching again focuses the app: `second-instance` event
     "updater": "@tauri-apps/plugin-updater",
     "upload": "@tauri-apps/plugin-upload",
     "websocket": "@tauri-apps/plugin-websocket",

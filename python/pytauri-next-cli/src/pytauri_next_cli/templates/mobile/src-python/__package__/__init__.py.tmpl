@@ -1,0 +1,34 @@
+"""{{name}}: a mobile app built with pytauri-next (Android, Python embedded in the app).
+
+Mobile builds use `pytauri` directly, not `pytauri_wheel`: the Python runs inside the
+app's own process, next to the Rust core (`src-tauri/`), and owns the Tauri event loop.
+"""
+
+import sys
+
+from pydantic import BaseModel
+from pytauri import builder_factory, context_factory
+from pytauri.ipc import Commands
+from anyio.from_thread import start_blocking_portal
+
+commands = Commands()
+
+
+class Person(BaseModel):
+    name: str
+
+
+@commands.command()
+async def greet(body: Person) -> str:
+    """`pyInvoke("greet", { name })`."""
+    return f"Hello, {body.name}! You've been greeted from Python {sys.version_info.major}.{sys.version_info.minor}!"
+
+
+def main() -> int:
+    """Run the app until its window closes."""
+    with start_blocking_portal("asyncio") as portal:
+        app = builder_factory().build(
+            context=context_factory(),
+            invoke_handler=commands.generate_handler(portal),
+        )
+        return app.run_return()

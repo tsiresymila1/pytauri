@@ -1,0 +1,25 @@
+[package]
+name = "{{package}}"
+version = "0.1.0"
+description = "{{title}}: a mobile app built with pytauri-next"
+edition = "2021"
+
+# versions pinned to the ones pytauri-next is tested with (a newer tauri breaks the core)
+# not part of a surrounding Cargo workspace
+[workspace]
+
+[lib]
+name = "{{package}}_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = "=2.4.0"
+
+[dependencies]
+tauri = "=2.8.3"
+pyo3 = "=0.29.3"
+pytauri = { package = "pytauri-next", version = "0.9", features = ["standalone"] }
+# direct dep: tauri-build reads the plugin permissions via its `links` key
+tauri-plugin-pytauri = { package = "tauri-plugin-pytauri-next", version = "0.9" }
+# extract the Python root from the APK on first launch; pure-Rust inflate only
+zip = { version = "4.3", default-features = false, features = ["deflate-flate2-zlib-rs"] }

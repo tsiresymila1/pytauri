@@ -24,8 +24,8 @@ requireLiteralLeadingDot = false # keys = the plugin's config
 An enabled plugin gets `<name>:default` permissions for every window automatically.
 Finer permissions (e.g. `"fs:allow-download-write"`, scoped paths) go in
 `capabilities/*.toml`. An unknown name in `[plugins]` makes `Commands()` raise at import,
-listing the valid names. `single-instance` is not in `app.toml` (it needs a callback):
-initialise it in code with `pytauri_plugins.single_instance`.
+listing the valid names. `[plugins.single-instance]` keeps one running app: launching it
+again focuses its first window and emits `second-instance` with `{args, cwd}`.
 
 ## Native plugins
 

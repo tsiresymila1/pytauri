@@ -135,7 +135,7 @@ Without the CLI, pass the config to merge into `app.toml` with the `tauri_config
 
 `pytauri-next-wheel` ships all the [plugins that have Python bindings](../tutorial/using-plugins.md#plugins-with-python-bindings), precompiled. Enable one with a `[plugins.<name>]` table in `app.toml` (or `pytauri-next add <name>`) and pass [plugins(APP_DIR)][pytauri_wheel.lib.plugins] to the builder: its default permissions are granted to every window. See [Built-in Plugins](../../develop/plugins.md).
 
-Plugins that need code, such as `single-instance` (it takes a callback), are [registered from Python](../tutorial/using-plugins.md#install-the-plugin) instead.
+Plugins that need custom code are [registered from Python](../tutorial/using-plugins.md#install-the-plugin) instead.
 
 You can then use the plugins in both Python (`pytauri_plugins`) and the frontend. For example, the dialog plugin can be used in the frontend as follows:
 

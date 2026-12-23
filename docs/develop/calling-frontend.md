@@ -88,6 +88,22 @@ const unlisten = await listen<{ time: string }>("tick", (e) => {
 // later: unlisten();
 ```
 
+### Typed events
+
+Declare the event on your `Commands` and `pytauri-next gen-ts` types it for the frontend:
+
+```python
+@commands.event("tick")
+class Tick(BaseModel):
+    time: str
+```
+
+```ts
+import { on } from "./client/events"; // next to the generated apiClient.ts
+
+await on("tick", (e) => console.log(e.payload.time)); // `e.payload` is a `Tick`
+```
+
 ### Listen in Python
 
 The frontend can `emit()` too, and Python can listen with `Listener`:
