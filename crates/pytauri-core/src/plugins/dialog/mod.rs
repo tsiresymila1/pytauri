@@ -239,9 +239,7 @@ impl MessageDialogBuilder {
             Python::attach(|py| {
                 let handler = handler.bind(py);
                 let result = handler.call1((is_ok,));
-                result.unwrap_unraisable_py_result(py, Some(handler), || {
-                    "Python exception occurred in `MessageDialogBuilder::show` handler"
-                });
+                result.log_unraisable_py_result(py, Some(handler));
             })
         });
 
@@ -407,9 +405,7 @@ impl FileDialogBuilder {
 
                 let handler = handler.bind(py);
                 let result = handler.call1((file_path,));
-                result.unwrap_unraisable_py_result(py, Some(handler), || {
-                    "Python exception occurred in `FileDialogBuilder::pick_file` handler"
-                });
+                result.log_unraisable_py_result(py, Some(handler));
             })
         });
 
@@ -451,9 +447,7 @@ impl FileDialogBuilder {
 
                 let handler = handler.bind(py);
                 let result = handler.call1((file_paths,));
-                result.unwrap_unraisable_py_result(py, Some(handler), || {
-                    "Python exception occurred in `FileDialogBuilder::pick_files` handler"
-                });
+                result.log_unraisable_py_result(py, Some(handler));
             })
         });
 
@@ -498,9 +492,7 @@ impl FileDialogBuilder {
 
                 let handler = handler.bind(py);
                 let result = handler.call1((file_path,));
-                result.unwrap_unraisable_py_result(py, Some(handler), || {
-                    "Python exception occurred in `FileDialogBuilder::pick_folder` handler"
-                });
+                result.log_unraisable_py_result(py, Some(handler));
             })
         });
 
@@ -542,9 +534,7 @@ impl FileDialogBuilder {
 
                 let handler = handler.bind(py);
                 let result = handler.call1((file_paths,));
-                result.unwrap_unraisable_py_result(py, Some(handler), || {
-                    "Python exception occurred in `FileDialogBuilder::pick_folders` handler"
-                });
+                result.log_unraisable_py_result(py, Some(handler));
             })
         });
 
@@ -589,9 +579,7 @@ impl FileDialogBuilder {
 
                 let handler = handler.bind(py);
                 let result = handler.call1((file_path,));
-                result.unwrap_unraisable_py_result(py, Some(handler), || {
-                    "Python exception occurred in `FileDialogBuilder::save_file` handler"
-                });
+                result.log_unraisable_py_result(py, Some(handler));
             })
         });
 

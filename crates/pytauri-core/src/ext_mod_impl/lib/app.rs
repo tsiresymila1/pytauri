@@ -41,12 +41,8 @@ impl App {
 
                 let callback = callback.bind(py);
                 let result = callback.call1((py_app_handle, py_run_event));
-                // `panic` allows Python to exit `app.run()`,
-                // otherwise the Python main thread will be blocked by `app.run()`
-                // and unable to raise an error.
-                result.unwrap_unraisable_py_result(py, Some(callback), || {
-                    "Python exception occurred in `App` run callback"
-                });
+                // an error is printed, the app keeps running
+                result.log_unraisable_py_result(py, Some(callback));
             })
         }
     }
@@ -68,9 +64,7 @@ impl App {
                     Python::attach(|py| {
                         let handler = handler.bind(py);
                         let result = handler.call0();
-                        result.unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `App::run_on_main_thread`"
-                        });
+                        result.log_unraisable_py_result(py, Some(handler));
                     })
                 })
                 .map_err(TauriError::from)

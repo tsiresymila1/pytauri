@@ -109,9 +109,7 @@ impl TrayIcon {
 
                         let handler = handler.bind(py);
                         let result = handler.call1((tray_icon, tray_icon_event));
-                        result.unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `TrayIcon::on_tray_icon_event` handler"
-                        });
+                        result.log_unraisable_py_result(py, Some(handler));
                     })
                 })
         })
