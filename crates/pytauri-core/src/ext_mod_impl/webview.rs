@@ -1197,7 +1197,9 @@ impl WebviewWindowBuilderArgs {
                     let handler = on_navigation.bind(py);
                     let ret = handler
                         .call1((url,))
-                        .log_unraisable_py_result(py, Some(handler));
+                        .unwrap_unraisable_py_result(py, Some(handler), || {
+                            "Python exception occurred in `WebviewWindowBuilder::on_navigation` handler"
+                        });
                     ret.extract::<bool>()
                         .unwrap_unraisable_py_result(py, Some(&ret), || {
                             "`WebviewWindowBuilder::on_navigation` return non-bool value"

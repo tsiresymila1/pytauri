@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.3]
+
+### Fixed
+
+- 0.9.2 did not compile (`WebviewWindowBuilder::on_navigation`): yanked.
+
 ## [0.9.2]
 
 ### Fixed
