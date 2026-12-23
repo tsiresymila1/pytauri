@@ -1154,7 +1154,13 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
     """Entry point of the `pytauri-next` command."""
     from pytauri_next_cli import create, tools  # noqa: PLC0415
 
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    # `test`: everything after it goes to pytest, options included (`test -k greet -x`)
+    if argv[:1] == ["test"]:
+        args = build_parser().parse_args(["test"])
+        args.pytest_args = argv[1:]
+    else:
+        args = build_parser().parse_args(argv)
     try:
         if args.command == "new":
             dest, manager = create.new(

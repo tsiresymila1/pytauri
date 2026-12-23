@@ -371,3 +371,17 @@ def test_windows_sign_command(tmp_path: Path) -> None:
     assert log.read_text().strip() == str(tmp_path / "My App.exe")
     with pytest.raises(BundleError, match="%1"):
         _windows_signer({"bundle": {"windows": {"signCommand": "tool sign"}}})
+
+
+def test_test_command_passes_options_to_pytest(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    from pytauri_next_cli import cli  # noqa: PLC0415
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(cli.subprocess, "call", lambda cmd, **_: seen.append(cmd) or 0)
+    from unittest.mock import MagicMock  # noqa: PLC0415
+
+    monkeypatch.setattr(cli, "load_project", lambda *_a, **_k: MagicMock(root=tmp_path))
+    assert cli.main(["test", "-k", "greet", "-x"]) == 0
+    assert seen[0][-3:] == ["-k", "greet", "-x"]

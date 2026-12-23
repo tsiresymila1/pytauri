@@ -335,6 +335,15 @@ def _run(args: Sequence[str], *, cwd: Path | None = None, quiet: bool = False) -
         raise BundleError(f"`{' '.join(args)}` failed with code {code}")
 
 
+def _free_threaded(python: Path) -> bool:
+    """Whether `python` is a free-threaded (no-GIL) build."""
+    code = "import sysconfig; print(sysconfig.get_config_var('Py_GIL_DISABLED') or 0)"
+    result = subprocess.run(
+        [str(python), "-c", code], capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() == "1"
+
+
 def find_python(version: str) -> Path:
     """The real executable of a uv-managed (python-build-standalone) Python."""
     uv = shutil.which("uv")
@@ -367,6 +376,14 @@ def find_python(version: str) -> Path:
     if result.returncode != 0:
         raise BundleError(f"no uv-managed Python {version}: {result.stderr.strip()}")
     python = Path(os.path.realpath(result.stdout.strip()))
+    if _free_threaded(python):
+        # `uv` returns an installed free-threaded build (`3.14t`) for `3.14`; its stdlib
+        # lives in `lib/python3.14t`, which the standalone check below would reject
+        raise BundleError(
+            f"{python} is free-threaded (python{version}t): the bundle needs a standard "
+            f'build. Set `python = "3.12"` (or another version) in [tool.pytauri-next], '
+            f"or install a standard build with `uv python install {version}`"
+        )
     stdlib = (
         python.parent / "Lib" / "os.py"
         if sys.platform == "win32"
