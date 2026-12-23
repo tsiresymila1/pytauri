@@ -1,0 +1,215 @@
+# Python API
+
+`pytauri_wheel` re-exports what an app needs: `AppHandle, Background, Channel, Commands,
+Emitter, InvokeException, JavaScriptChannelId, Listener, Manager, WebviewWindow, run`.
+Everything else comes from `pytauri` (`State`, `EventTarget`, `Event`...), `pytauri.ipc`,
+`pytauri.webview`, `pytauri_plugins.*` and `pytauri_utils.*`.
+Full API: <https://pytauri-next.vercel.app/reference/python/pytauri>.
+
+## Contents
+
+- Commands: arguments, return values, errors, sync code
+- Channels (stream to one call)
+- Events (broadcast, both directions)
+- Background tasks and setup
+- State
+- Paths and windows
+
+## Commands
+
+```python
+from typing import Annotated
+from pydantic import BaseModel, RootModel
+from pytauri import State
+from pytauri_wheel import AppHandle, Commands, InvokeException, Manager, WebviewWindow
+
+commands = Commands()
+
+
+class Pair(BaseModel):
+    a: float
+    b: float
+
+
+@commands.command()                      # JS name: "divide"
+async def divide(body: Pair) -> float:
+    if body.b == 0:
+        raise InvokeException("division by zero")   # rejects the promise with this text
+    return body.a / body.b
+
+
+@commands.command("data_dir")            # explicit JS name
+async def get_data_dir(app_handle: AppHandle) -> str:
+    return str(Manager.path(app_handle).app_data_dir())
+
+
+Number = RootModel[int]
+
+@commands.command()
+async def double(body: Number) -> int:   # single value: RootModel; frontend sends 21
+    return body.root * 2
+
+
+@commands.command()
+def checksum(body: bytes) -> str:        # `def`: runs in a worker thread, may block
+    import hashlib
+    return hashlib.sha256(body).hexdigest()
+```
+
+- Parameters recognised by name: `body` (payload), `app_handle: AppHandle`,
+  `webview_window: WebviewWindow` (the calling window), `headers: Headers`
+  (`pytauri.ipc`). Any other parameter must be `Annotated[T, State()]`.
+- Body types: Pydantic `BaseModel`, `RootModel[...]`, plain types the plugin layer wraps
+  (`int`, `str`, `dict[str, str]`...), or `bytes` for raw data. Invalid payloads are
+  rejected before your function runs.
+- Return: anything Pydantic serialises (`str`, numbers, lists, dicts, models) or `bytes`
+  (an `ArrayBuffer` in JS). `None` → `null`.
+- Errors: `InvokeException(msg)` → promise rejected with `msg`, not logged. Other
+  exceptions → rejected (traceback in `dev`, `repr()` in built apps) and logged.
+- Async: never call blocking I/O directly inside `async def`; use
+  `await anyio.to_thread.run_sync(fn, arg)` or make the command a plain `def`.
+- Docstrings of commands become JSDoc in the generated client.
+
+## Channels
+
+A channel streams values to one call (progress, chunks). The frontend creates it and
+passes it as the body, or inside the body:
+
+```python
+from anyio import sleep
+from pydantic import BaseModel, RootModel
+from pytauri_wheel import JavaScriptChannelId, WebviewWindow
+
+Progress = RootModel[int]
+
+
+class Download(BaseModel):
+    url: str
+    channel: JavaScriptChannelId[Progress]
+
+
+@commands.command()
+async def download(body: Download, webview_window: WebviewWindow) -> None:
+    channel = body.channel.channel_on(webview_window.as_ref_webview())
+    for pct in range(0, 101, 10):
+        channel.send_model(Progress(pct))     # channel.send(b"...") for raw bytes
+        await sleep(0.1)
+```
+
+```ts
+import { Channel } from "pytauri-next";
+await api.download({ url, channel: new Channel<number>((pct) => setPct(pct)) });
+```
+
+When the whole body is the channel: `body: JavaScriptChannelId[Progress]`, then
+`body.channel_on(...)`, and JS calls `api.count(new Channel<number>(cb))`.
+
+## Events
+
+Emit from Python (from anywhere holding an `AppHandle`):
+
+```python
+from pydantic import BaseModel
+from pytauri import EventTarget
+from pytauri_wheel import AppHandle, Emitter
+
+
+class Tick(BaseModel):
+    time: str
+
+
+def notify(app_handle: AppHandle) -> None:
+    Emitter.emit(app_handle, "tick", Tick(time="12:00"))                       # all windows
+    Emitter.emit_to(app_handle, EventTarget.WebviewWindow("main"), "tick", Tick(time="12:00"))
+```
+
+The payload must be a Pydantic model (`RootModel` for a bare value).
+
+```ts
+import { listen, emit } from "pytauri-next";
+const unlisten = await listen<{ time: string }>("tick", (e) => console.log(e.payload.time));
+await emit("ping", { hello: "python" });     // frontend -> Python
+```
+
+Listen in Python (handler gets an `Event`; `event.payload` is a JSON string). Handlers run
+on the Tauri main thread: keep them short, and hand longer work to the event loop.
+
+```python
+from pytauri import Event
+from pytauri_wheel import Listener
+
+def setup(app_handle: AppHandle) -> None:
+    def on_ping(event: Event) -> None:
+        print(event.payload)
+    Listener.listen(app_handle, "ping", on_ping)   # also: once, unlisten, listen_any
+```
+
+Channel or event? A reply that belongs to one call → channel. Something many parts of
+the UI care about, or that happens without a call → event.
+
+## Background tasks and setup
+
+```python
+from pytauri_wheel import run
+
+
+async def ticker(app_handle: AppHandle) -> None:
+    while True:
+        Emitter.emit(app_handle, "tick", Tick(time=now()))
+        await anyio.sleep(1)
+
+
+async def setup(app_handle: AppHandle) -> None:    # sync or async, runs once the app is built, before its loop starts
+    Manager.manage(app_handle, Settings.load())
+
+
+def main() -> int:
+    return run(commands, background=[ticker], setup=setup, shutdown_timeout=5)
+```
+
+Background tasks share the commands' event loop, are cancelled when the last window
+closes, and one crashing is logged without stopping the others. A web server
+(uvicorn/FastAPI) can run as a background task too.
+
+## State
+
+One object per type, registered in `setup`, injected in commands:
+
+```python
+from dataclasses import dataclass, field
+from typing import Annotated
+import anyio
+from pytauri import State
+
+
+@dataclass
+class Counter:
+    value: int = 0
+    lock: anyio.Lock = field(default_factory=anyio.Lock)
+
+
+def setup(app_handle: AppHandle) -> None:
+    Manager.manage(app_handle, Counter())
+
+
+@commands.command()
+async def increment(counter: Annotated[Counter, State()]) -> int:
+    async with counter.lock:          # commands run concurrently
+        counter.value += 1
+        return counter.value
+```
+
+Elsewhere: `Manager.state(app_handle, Counter)`. A command invoked before the state is
+managed is rejected. Module-level globals also work and survive hot reload less well:
+prefer managed state for anything mutable.
+
+## Paths and windows
+
+- `Manager.path(app_handle)`: `app_data_dir()`, `app_config_dir()`, `app_cache_dir()`,
+  `app_log_dir()`, `resource_dir()`... Store user data under these, never next to the
+  code (installed apps are read-only).
+- Windows at startup: `[[app.windows]]` in `app.toml` (see `config.md`). The calling
+  window: `webview_window` parameter. Frontend control of windows: `pytauri-next/window`
+  (`getCurrentWindow().setTitle(...)`).
+- More (menus, tray, new windows from Python): `pytauri.menu`, `pytauri.tray`,
+  `pytauri.webview` in the API reference.

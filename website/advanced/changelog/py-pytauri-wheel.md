@@ -1,0 +1,201 @@
+# pytauri-wheel
+
+## [Unreleased]
+
+## [0.9.7]
+
+### Changed
+
+- `context_factory` raises a clear `FileNotFoundError` when the built frontend (`build.frontendDist`) has no `index.html`, instead of the app failing with "asset not found: index.html".
+
+## [0.9.6]
+
+0.9.5 was tagged but not published; its changes are part of 0.9.6.
+
+### Added
+
+- Python plugins whose factory takes `app_config` receive the app config (e.g. for its `identifier`).
+- `plugins(app_dir, commands)`: `[plugins.<name>]` tables of `app.toml` also enable Python plugins, i.e. the `pytauri_next.plugins` entry points (`store`, `sql` and plugins published on PyPI). Each is created with its table as keyword arguments and installed into `commands`; built-in plugins are still returned for `builder.build(plugins=...)`.
+
+## [0.9.4]
+
+### Added
+
+- `app.toml`: the app config, next to `capabilities/`. Without `tauri.conf.json` / `Tauri.toml`, `context_factory` reads it (requires `tomli` on Python 3.10).
+- Built-in plugins enabled from `app.toml`: each `[plugins.<name>]` table enables one (its keys configure it) and grants its `<name>:default` permissions to every window. `pytauri_wheel.lib.plugins(app_dir)` returns them for `builder.build(plugins=...)`.
+
+## [0.9.3]
+
+### Fixed
+
+- The size settings of 0.9.2 now apply to the published wheels, which are built from the sdist, outside the workspace `Cargo.toml` (`setup.py` sets `CARGO_PROFILE_RELEASE_*`).
+
+## [0.9.2]
+
+### Changed
+
+- Smaller extension module, as it ships in every app: release builds use `lto = true`, `codegen-units = 1`, `opt-level = "s"` and `strip = true` (macOS arm64: 31 MB -> 13 MB).
+
+## [0.9.1]
+
+### Changed
+
+- Build one `abi3` wheel per platform (`cp310-abi3`, CPython >= 3.10) instead of one wheel per Python version: 6 builds per release instead of 28, and new Python versions work without a new release.
+- Wheels target macOS 11.0 (`macosx_11_0_*`) and use `manylinux_{glibc}_*` tags on Linux.
+
+### Removed
+
+- Python 3.9 wheels (end of life since October 2025). On Python 3.9, `pytauri-next-wheel` 0.9.0 still installs.
+
+## [0.9.0]
+
+### Changed
+
+- chore(deps): bump `pyo3` to `0.29` (fixes GHSA-36hh-v3qg-5jq4).
+
+## [0.8.0]
+
+### Highlights
+
+#### Support `dict` as input for `context_factory(tauri_config)`
+
+> - [#262](https://github.com/pytauri/pytauri/pull/262) - feat: support json `str | bytes` or `dict` as input for `tauri::Config`.
+
+You can now provide a JSON `str`, `bytes`, or a `dict` as the input to `context_factory(tauri_config)`. If a `str` or `bytes` is provided, it will be deserialized into a JSON object.
+
+::: details
+
+```python
+tauri_config = {
+    "build": {
+        "frontendDist": "http://localhost:1420",
+    },
+}
+# or use json str/bytes
+tauri_config = json.dumps(
+    {
+        "build": {
+            "frontendDist": "http://localhost:1420",
+        },
+    }
+)
+```
+:::
+
+### BREAKING
+
+- [#220](https://github.com/pytauri/pytauri/pull/220) - feat: support registering plugin from python.
+
+    See: <https://pytauri.github.io/pytauri/0.8/usage/pytauri-wheel/#pytauri-plugins>.
+
+    The parameters `pytauri_wheel.builder_factory(opener, clipboard_manager, dialog, fs, notification)` have been removed. Please use `pytauri.BuilderArgs.plugins` or `pytauri.Apphandle.plugin` to manually register plugins.
+
+    !!! tip "Migration"
+        === "current"
+            ```python
+            from pytauri_plugins import clipboard_manager, dialog, fs, notification, opener
+            from pytauri_wheel.lib import builder_factory
+
+            builder = builder_factory()
+            app = builder.build(
+                context=...,
+                invoke_handler=...,
+                plugins=[
+                    opener.init(),
+                    clipboard_manager.init(),
+                    dialog.init(),
+                    fs.init(),
+                    notification.init(),
+                ],
+            )
+            ```
+        === "previous"
+            ```python
+            from pytauri_wheel.lib import builder_factory
+
+            builder = builder_factory(
+                opener=True, clipboard_manager=True, dialog=True, fs=True, notification=True
+            )
+            app = builder.build(
+                context=...,
+                invoke_handler=...,
+            )
+            ```
+
+### Added
+
+- [#265](https://github.com/pytauri/pytauri/pull/265) - feat(pytauri): add `WebviewWindowBuilder` bindings.
+
+    Enabled `pytauri/tauri-macos-private-api` feature.
+
+- [#259](https://github.com/pytauri/pytauri/pull/259) - feat(pytauri): more `WebviewWindow` and `AppHandle` bindings.
+
+    Enabled `pytauri/tauri-devtools` feature.
+
+- [#220](https://github.com/pytauri/pytauri/pull/220) - feat: support registering plugin from python.
+
+    Enabled following pytauri plugin features:
+
+    ```toml
+    [
+        "plugin-notification",
+        "plugin-dialog",
+        "plugin-clipboard-manager",
+        "plugin-fs",
+        "plugin-opener",
+        "plugin-autostart",
+        "plugin-deep-link",
+        "plugin-http",
+        "plugin-os",
+        "plugin-persisted-scope",
+        "plugin-positioner",
+        "plugin-process",
+        "plugin-shell",
+        "plugin-single-instance",
+        "plugin-updater",
+        "plugin-upload",
+        "plugin-websocket",
+        "plugin-window-state",
+        "plugin-global-shortcut",
+    ]
+    ```
+
+## [0.7.0]
+
+### Fixed
+
+- [#175](https://github.com/pytauri/pytauri/pull/175) - fix: bump `tauri-plugin-*` to fix rust docs build failures on `docs.rs`.
+
+    See [tauri-apps/tauri#13597](https://github.com/tauri-apps/tauri/pull/13597#issuecomment-2961321899) for details.
+
+    - `tauri-plugin-opener = { version = "2.3.0" }`
+    - `tauri-plugin-clipboard-manager = { version = "2.2.3" }`
+    - `tauri-plugin-dialog = { version = "2.2.2" }`
+    - `tauri-plugin-fs = { version = "2.3.0" }`
+    - `tauri-plugin-notification = { version = "2.2.3" }`
+
+## [0.6.0]
+
+### Added
+
+- [#165](https://github.com/pytauri/pytauri/pull/165) - feat: enable `tauri-plugin-notification` and integrate `pytauri_plugins`.
+
+## [0.5.0]
+
+### Highlights
+
+- [#139](https://github.com/pytauri/pytauri/pull/139) - feat: add support for the `windows-11-arm` platform wheel.
+
+## [0.4.0]
+
+the first release
+
+[unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
+[0.9.1]: https://github.com/tsiresymila1/pytauri/releases/tag/py/pytauri-next-wheel/v0.9.1
+[0.9.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.9.0
+[0.8.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.8.0
+[0.7.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.7.0
+[0.6.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.6.0
+[0.5.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.5.0
+[0.4.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.4.0
+
