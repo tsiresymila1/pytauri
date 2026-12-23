@@ -16,3 +16,5 @@ tauri-build = { workspace = true }
 tauri = { workspace = true }
 pyo3 = { workspace = true }
 pytauri = { workspace = true, features = ["standalone"] }
+# direct dep: tauri-build reads the plugin permissions via its `links` key
+tauri-plugin-pytauri = { workspace = true }

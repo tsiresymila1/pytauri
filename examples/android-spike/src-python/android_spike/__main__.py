@@ -55,3 +55,13 @@ except OSError as err:
 
 with open(os.path.join(sys.prefix, "spike.log"), "w") as f:
     f.write("\n".join(lines) + "\n")
+
+# Hand over to the Tauri app; returns when the window closes.
+from android_spike.app import main as app_main  # noqa: E402
+
+exit_code = app_main()
+try:
+    liblog.__android_log_write(4, b"PYTAURI_SPIKE", f"app exited with {exit_code}".encode())
+except NameError:
+    pass
+sys.exit(exit_code)

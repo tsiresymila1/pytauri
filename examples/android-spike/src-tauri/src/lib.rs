@@ -38,7 +38,5 @@ fn run() {
         Err(err) => eprintln!("PYTAURI_SPIKE python init failed: {err}"),
     }
 
-    tauri::Builder::default()
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+    // Python owns the Tauri event loop (see android_spike/app.py).
 }
