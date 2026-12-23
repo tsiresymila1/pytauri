@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, bundles: "app,dmg" }
-          - { os: macos-15-intel, bundles: "app,dmg" }
+          # macOS: built on a Mac after this run, `scripts/demo-release-macos.sh <tag>`
+          # (GitHub's macOS runners rarely start for this repo)
           # the .deb would need its own update payload: AppImage only
           - { os: ubuntu-22.04, bundles: appimage }
           - { os: ubuntu-22.04-arm, bundles: appimage }
@@ -122,6 +122,6 @@ jobs:
             --title "Video Downloader ${GITHUB_REF_NAME##*/}" \
             --notes "Video Downloader, a PyTauri Next example app (Python + yt-dlp). Installed apps update to this version by themselves.
 
-          - macOS (\`aarch64\`: Apple Silicon, \`x64\`: Intel): \`.dmg\` — not notarized yet: right-click the app, then Open
+          - macOS (Apple Silicon): \`.dmg\` — not notarized yet: right-click the app, then Open
           - Linux (\`x86_64\`, \`aarch64\`): \`.AppImage\` — \`chmod +x\`, then run it
           - Windows (\`x64\`, \`arm64\`): \`-setup.exe\` — not code-signed: More info, then Run anyway"
