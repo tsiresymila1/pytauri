@@ -30,6 +30,19 @@ Measured on one app (a FastAPI server and a background task running): a command 
 | `async def` + `await anyio.to_thread.run_sync(blocking)` | 3 ms | keep running |
 | `async def` with blocking code inside | **1.8 s** | **frozen** |
 
+### The mistake, and its three fixes
+
+```python
+@commands.command()
+async def wrong() -> None:
+    time.sleep(2)  # blocks the event loop: every command, task and server waits
+```
+
+An `async def` shares the event loop: it must give it back (`await`) while it waits.
+`time.sleep`, `requests.get`, `sqlite3`, reading a big file or a long computation never
+do. Python cannot tell in advance which call blocks, so this cannot be fixed for you;
+pick the fix that matches the code:
+
 ```python
 import time
 
@@ -37,27 +50,39 @@ import anyio
 import httpx
 
 
+# 1. The work can be awaited (an async library): keep `async def`, and `await`.
 @commands.command()
-async def fetch_page(body: str) -> str:  # waits on I/O: async + await
-    async with httpx.AsyncClient() as client:
+async def fetch_page(body: str) -> str:
+    async with httpx.AsyncClient() as client:  # not `requests`
         return (await client.get(body)).text
 
 
+# 2. The work is blocking: write a `def` command. It runs in a worker thread.
 @commands.command()
-def resize_photos(body: Folder) -> int:  # blocking code: a `def` command
-    return resize_all(body.path)  # runs in a worker thread
+def resize_photos(body: Folder) -> int:
+    return resize_all(body.path)
 
 
+# 3. An `async def` with one blocking call: send that call to a thread.
 @commands.command()
-async def export(body: Report) -> None:  # async, with one blocking call
+async def export(body: Report) -> None:
     data = await load(body)
-    await anyio.to_thread.run_sync(write_xlsx, data)  # off the event loop
-
-
-@commands.command()
-async def wrong() -> None:
-    time.sleep(2)  # blocks the event loop: every command and task waits
+    await anyio.to_thread.run_sync(write_xlsx, data)
 ```
+
+Rule of thumb: if the call can be written with `await`, use 1; otherwise 2 or 3.
+
+!!! tip "`pytauri-next dev` points at it"
+    In `dev`, when the event loop stays blocked for more than 0.25 s, the terminal shows
+    the line that blocks it:
+
+    ```text
+    the event loop has been blocked for 0.28s: every command, background task and server
+    waits. Blocking code in an `async def`? Make it a `def` command, or
+    `await anyio.to_thread.run_sync(...)`. Running now:
+      File "src-python/my_app/__init__.py", line 61, in wrong
+        time.sleep(2)
+    ```
 
 - **Report progress** to the frontend with a [channel](calling-frontend.md#channels):
   `channel.send_model(Progress(percent=...))` as the work advances.

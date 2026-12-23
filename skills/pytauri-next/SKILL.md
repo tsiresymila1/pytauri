@@ -99,6 +99,7 @@ Rules that matter (each one is a common source of bugs):
   server shares one asyncio loop: a `time.sleep`, `requests.get` or long computation
   inside `async def` freezes all of them. Blocking work goes in a plain `def` command
   (worker thread) or `await anyio.to_thread.run_sync(fn)`; async I/O uses `await`.
+  In `pytauri-next dev`, a warning "the event loop has been blocked" names the line.
 - Where code goes: `lifespan=` (async context manager) opens and closes resources (DB,
   HTTP client) around the whole run; `background=[...]` runs loops and servers
   (FastAPI/uvicorn), cancelled on exit; `setup=` runs once windows exist (tray, menus,
