@@ -5,7 +5,7 @@ from datetime import date as _date
 
 from sqlalchemy import and_
 from sqlalchemy.sql.elements import ColumnElement
-from sqlmodel import Session, func, select
+from sqlmodel import Session, col, func, select
 
 from accounting.errors import LedgerError
 from accounting.models import Account, Entry, Invoice, Line
@@ -189,3 +189,31 @@ def dashboard(s: Session, year: str) -> dict:
         "overdue_invoices": len(overdue),
         "overdue_amount": sum(i.total_ttc for i in overdue),
     }
+
+
+AGE_BUCKETS = ("0-30", "31-60", "61-90", "90+")
+
+
+def aged_receivables(session: Session, as_of: str) -> list[dict]:
+    """Unpaid invoices per customer, by days past due at `as_of` (the balance âgée)."""
+    from accounting.models import Contact  # noqa: PLC0415
+
+    today = _date.fromisoformat(as_of)
+    names = {c.id: c.name for c in session.exec(select(Contact))}
+    by_customer: dict[int, dict] = {}
+    for inv in session.exec(
+        select(Invoice).where(col(Invoice.paid).is_(False), Invoice.date <= as_of)
+    ):
+        late = (today - _date.fromisoformat(inv.due)).days
+        bucket = 0 if late <= 30 else 1 if late <= 60 else 2 if late <= 90 else 3
+        row = by_customer.setdefault(
+            inv.contact_id,
+            {
+                "contact": names.get(inv.contact_id, "?"),
+                "buckets": [0, 0, 0, 0],
+                "total": 0,
+            },
+        )
+        row["buckets"][bucket] += inv.total_ttc
+        row["total"] += inv.total_ttc
+    return sorted(by_customer.values(), key=lambda r: -r["total"])

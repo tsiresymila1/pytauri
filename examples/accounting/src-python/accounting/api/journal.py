@@ -26,6 +26,7 @@ class EntryIn(BaseModel):
     date: str
     label: str
     reference: str = ""
+    journal: str = "OD"
     lines: list[LineModel]
 
 
@@ -59,6 +60,7 @@ def entries(body: YearOpt) -> list[dict[str, Any]]:
                     "date": e.date,
                     "label": e.label,
                     "reference": e.reference,
+                    "journal": e.journal,
                     "lines": lines,
                 }
             )
@@ -75,6 +77,7 @@ def entry_post(body: EntryIn) -> dict[str, Any]:
                 body.label,
                 [LineIn(ln.code, ln.debit, ln.credit) for ln in body.lines],
                 body.reference,
+                journal=body.journal,
             )
             return {"id": entry.id}
     except LedgerError as e:

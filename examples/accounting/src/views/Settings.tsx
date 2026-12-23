@@ -59,6 +59,8 @@ function Data({ year }: { year: string }) {
       <div className="action-list">
         <div><strong>Journal</strong><span className="muted">Toutes les écritures de l'exercice {year}, en CSV (séparateur ;).</span></div>
         <Button onClick={run("Journal", () => api.exportCsv("entries", year))}><Icon name="download" size={16} />Exporter</Button>
+        <div><strong>FEC</strong><span className="muted">Fichier des écritures comptables de l'exercice, obligatoire en cas de contrôle fiscal.</span></div>
+        <Button onClick={run("FEC", () => api.exportFec(year))}><Icon name="download" size={16} />Exporter</Button>
         <div><strong>Balance</strong><span className="muted">Débit et crédit de chaque compte, en CSV.</span></div>
         <Button onClick={run("Balance", () => api.exportCsv("trial-balance", year))}><Icon name="download" size={16} />Exporter</Button>
         <div><strong>Dossier des documents</strong><span className="muted">Factures PDF et exports, dans Documents/Accounting.</span></div>

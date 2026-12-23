@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api, fmt, parseCents, today, type Account, type Entry } from "../api";
+import { api, fmt, JOURNALS, parseCents, today, type Account, type Entry } from "../api";
 import { Icon } from "../Icon";
 import { Button, Card, Empty, Field, Notice, useLoad } from "../ui";
 
@@ -35,6 +35,7 @@ export function Journal({ year }: { year: string }) {
             <article key={e.id} className="entry">
               <header>
                 <time>{e.date}</time>
+                <span className="tag">{e.journal}</span>
                 <strong>{e.label}</strong>
                 {e.reference && <span className="muted">{e.reference}</span>}
               </header>
@@ -64,6 +65,7 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
   const [date, setDate] = useState(year === new Date().getFullYear().toString() ? today() : `${year}-01-01`);
   const [label, setLabel] = useState("");
   const [reference, setReference] = useState("");
+  const [journal, setJournal] = useState("OD");
   const [rows, setRows] = useState<Row[]>([blank(), blank()]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,7 +85,7 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
     setBusy(true);
     try {
       await api.entryPost({
-        date, label, reference,
+        date, label, reference, journal,
         lines: rows.filter((r) => r.code).map((r) => ({
           code: r.code, debit: parseCents(r.debit) || 0, credit: parseCents(r.credit) || 0,
         })),
@@ -96,13 +98,48 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
     }
   }
 
+  // saisie au clavier : Entrée passe à la case suivante, Ctrl/Cmd+Entrée enregistre
+  const onGridKey = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== "Enter") return;
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      (e.currentTarget as HTMLFormElement).requestSubmit();
+      return;
+    }
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+      const fields = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("tbody input, tbody select"));
+      const next = fields[fields.indexOf(e.target) + 1];
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    }
+  };
+
+  // équilibrage rapide : la différence va sur une ligne vide ou ajoute une ligne
+  const balance = () => {
+    const diff = totals.d - totals.c;
+    if (diff === 0) return;
+    const side = diff > 0 ? "credit" : "debit";
+    const amount = Math.abs(diff) / 100;
+    const text = amount.toFixed(2).replace(".", ",");
+    const empty = rows.findIndex((r) => r.code && !r.debit && !r.credit);
+    if (empty >= 0) set(empty, { [side]: text } as Partial<Row>);
+    else setRows([...rows, { code: "", debit: side === "debit" ? text : "", credit: side === "credit" ? text : "" }]);
+  };
+
   return (
     <Card title="Nouvelle écriture" icon="journal">
-      <form className="form" onSubmit={submit}>
+      <form className="form" onSubmit={submit} onKeyDown={onGridKey}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
           <Field label="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
           <Field label="Libellé"><input value={label} onChange={(e) => setLabel(e.target.value)} required autoFocus /></Field>
+          <Field label="Journal">
+            <select value={journal} onChange={(e) => setJournal(e.target.value)}>
+              {Object.entries(JOURNALS).map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}
+            </select>
+          </Field>
           <Field label="Référence"><input value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
         </div>
         <table className="table">
@@ -126,7 +163,10 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
           </tbody>
           <tfoot>
             <tr>
-              <td><Button variant="subtle" onClick={() => setRows([...rows, blank()])}>+ Ligne</Button></td>
+              <td>
+                <Button variant="subtle" onClick={() => setRows([...rows, blank()])}><Icon name="plus" size={15} />Ligne</Button>
+                {!totals.balanced && totals.d !== totals.c && <Button variant="subtle" onClick={balance}>Équilibrer</Button>}
+              </td>
               <td className="num">{fmt(totals.d)}</td>
               <td className="num">{fmt(totals.c)}</td>
               <td className={totals.balanced ? "good" : "bad"}>{totals.balanced ? "Équilibré" : "Déséquilibré"}</td>
@@ -135,7 +175,7 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
         </table>
         <footer className="form-actions">
           <Button onClick={onCancel}>Annuler</Button>
-          <Button variant="primary" type="submit" disabled={busy || !totals.balanced}>Enregistrer</Button>
+          <Button variant="primary" type="submit" disabled={busy || !totals.balanced}><Icon name="check" size={16} />Enregistrer</Button>
         </footer>
       </form>
     </Card>

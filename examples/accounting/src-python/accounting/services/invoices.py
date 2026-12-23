@@ -63,6 +63,7 @@ def issue_invoice(
             *([LineIn("44571", credit=vat)] if vat else []),
         ],
         reference=number,
+        journal="VT",
     )
     invoice = Invoice(
         number=number,
@@ -109,6 +110,7 @@ def pay_invoice(
             LineIn("411", credit=invoice.total_ttc),
         ],
         reference=invoice.number,
+        journal="BQ",
     )
     invoice.paid = True
     invoice.payment_entry_id = entry.id

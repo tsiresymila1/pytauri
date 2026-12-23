@@ -32,6 +32,7 @@ def init(path: Path) -> None:
         cur.close()
 
     SQLModel.metadata.create_all(_engine)
+    _migrate(_engine)
     with Session(_engine) as s:
         # add the chart's accounts missing from an older database (e.g. 120/129)
         existing = set(s.exec(select(Account.code)).all())
@@ -44,3 +45,20 @@ def init(path: Path) -> None:
 def session() -> Session:
     assert _engine is not None, "database not initialised"
     return Session(_engine, expire_on_commit=False)
+
+
+def _migrate(engine: Engine) -> None:
+    """Add the columns introduced after a database was created (create_all does not alter tables)."""
+    from sqlalchemy import inspect, text  # noqa: PLC0415
+
+    columns = {c["name"] for c in inspect(engine).get_columns("entry")}
+    if "journal" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE entry ADD COLUMN journal VARCHAR(3) NOT NULL DEFAULT 'OD'"
+                )
+            )
+            conn.execute(
+                text("UPDATE entry SET journal = 'VT' WHERE reference LIKE 'F%'")
+            )

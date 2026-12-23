@@ -7,6 +7,8 @@ from sqlmodel import Session, select
 from accounting.errors import LedgerError, check_date
 from accounting.models import Account, Entry, FiscalYear, Line
 
+JOURNALS = ("VT", "AC", "BQ", "OD")
+
 
 def is_closed(s: Session, year: str) -> bool:
     fy = s.get(FiscalYear, year)
@@ -27,6 +29,7 @@ def post(
     lines: list[LineIn],
     reference: str = "",
     kind: str = "normal",
+    journal: str = "OD",
 ) -> Entry:
     """Record a journal entry. Refuses unbalanced or one-sided entries, and closed years."""
     check_date(date)
@@ -61,8 +64,14 @@ def post(
     if missing:
         raise LedgerError(f"unknown account(s): {', '.join(sorted(missing))}")
 
+    if journal not in JOURNALS:
+        raise LedgerError(f"journal must be one of {', '.join(JOURNALS)}")
     entry = Entry(
-        date=date, label=label.strip(), reference=reference.strip(), kind=kind
+        date=date,
+        label=label.strip(),
+        reference=reference.strip(),
+        kind=kind,
+        journal=journal,
     )
     s.add(entry)
     s.flush()

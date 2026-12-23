@@ -30,6 +30,8 @@ class Entry(SQLModel, table=True):
     date: str = Field(index=True)
     label: str
     reference: str = ""
+    journal: str = Field(default="OD", index=True, max_length=3)
+    """Journal code: VT sales, AC purchases, BQ bank, OD miscellaneous."""
     kind: str = Field(default="normal", index=True)
     """"normal", or "closing" (year-end transfer of the result: not part of the P&L)."""
 

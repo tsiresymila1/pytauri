@@ -8,6 +8,7 @@ const TABS = [
   ["income", "Compte de résultat"],
   ["balance", "Bilan"],
   ["ledger", "Grand livre"],
+  ["aged", "Balance âgée"],
   ["vat", "TVA (CA3)"],
   ["close", "Clôture"],
 ] as const;
@@ -27,6 +28,7 @@ export function Reports({ year }: { year: string }) {
       {tab === "income" && <Income year={year} />}
       {tab === "balance" && <BalanceSheet year={year} />}
       {tab === "ledger" && <GeneralLedger year={year} />}
+      {tab === "aged" && <AgedBalance />}
       {tab === "vat" && <Vat year={year} />}
       {tab === "close" && <YearEnd year={year} />}
     </>
@@ -220,6 +222,40 @@ function YearEnd({ year }: { year: string }) {
             <Button variant="primary" type="submit">{confirming ? `Confirmer la clôture ${year}` : `Clôturer l'exercice ${year}`}</Button>
           </div>
         </form>
+      )}
+    </Card>
+  );
+}
+
+function AgedBalance() {
+  const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10));
+  const [shown, setShown] = useState(asOf);
+  const rows = useLoad(() => api.aged(shown), [shown]);
+  const sum = (i: number) => (rows.data ?? []).reduce((t, r) => t + r.buckets[i], 0);
+  return (
+    <Card title="Balance âgée clients" icon="calendar">
+      <form className="form" onSubmit={(e) => { e.preventDefault(); setShown(asOf); }}>
+        <div className="grid-3">
+          <Field label="Au"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
+          <Field label=" "><Button variant="primary" type="submit">Calculer</Button></Field>
+        </div>
+      </form>
+      {rows.error && <Notice>{rows.error}</Notice>}
+      {rows.data?.length === 0 && <Empty icon="check">Aucune facture impayée à cette date.</Empty>}
+      {rows.data && rows.data.length > 0 && (
+        <table className="table">
+          <thead><tr><th>Client</th><th className="num">Non échu / 0-30 j</th><th className="num">31-60 j</th><th className="num">61-90 j</th><th className="num">Plus de 90 j</th><th className="num">Total</th></tr></thead>
+          <tbody>
+            {rows.data.map((r) => (
+              <tr key={r.contact}><td>{r.contact}</td>
+                {r.buckets.map((b, i) => <td key={i} className="num">{b ? fmt(b) : ""}</td>)}
+                <td className="num"><strong>{fmt(r.total)}</strong></td></tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td>Total</td>
+            {[0, 1, 2, 3].map((i) => <td key={i} className="num">{fmt(sum(i))}</td>)}
+            <td className="num">{fmt(sum(0) + sum(1) + sum(2) + sum(3))}</td></tr></tfoot>
+        </table>
       )}
     </Card>
   );

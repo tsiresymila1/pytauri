@@ -1,6 +1,7 @@
 """Reports, year end, VAT and CSV exports."""
 
 import csv
+from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
@@ -10,7 +11,7 @@ from sqlmodel import select
 from accounting import db
 from accounting.api.common import commands, fail
 from accounting.errors import LedgerError
-from accounting.models import Account, Entry, Line
+from accounting.models import Account, Company, Entry, Line
 from accounting.services import closing, reports, tax
 
 
@@ -144,4 +145,33 @@ def export_csv(body: ExportIn) -> str:
                 )
         else:
             raise fail(LedgerError(f"unknown report {body.report!r}"))
+    return str(path)
+
+
+class AsOfIn(BaseModel):
+    as_of: str
+
+
+@commands.command()
+def aged_receivables(body: AsOfIn) -> list[dict[str, Any]]:
+    """Unpaid customer invoices by days past due at `as_of`."""
+    with db.session() as session:
+        return reports.aged_receivables(session, body.as_of)
+
+
+@commands.command()
+def export_fec(body: YearOpt) -> str:
+    """Write the FEC of the year in ~/Documents/Accounting, named like the law says (SIREN+FEC+date)."""
+    from accounting.services import fec  # noqa: PLC0415
+
+    year = body.year or str(date.today().year)
+    with db.session() as session:
+        siren = (
+            (session.get(Company, 1) or Company(id=1)).siret or "000000000"
+        ).replace(" ", "")[:9]
+        text = fec.build_fec(session, year)
+    out_dir = Path.home() / "Documents" / "Accounting"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{siren}FEC{year}1231.txt"
+    path.write_bytes(text.encode("utf-8"))
     return str(path)

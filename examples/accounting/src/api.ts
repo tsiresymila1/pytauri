@@ -5,7 +5,9 @@ export type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
 export type Account = { id: number; code: string; name: string; kind: Kind };
 export type Contact = { id: number; name: string; is_customer: boolean; is_supplier: boolean; email: string; tax_id: string };
 export type EntryLine = { code: string; name: string; debit: number; credit: number };
-export type Entry = { id: number; date: string; label: string; reference: string; lines: EntryLine[] };
+export type Entry = { id: number; date: string; label: string; reference: string; journal: string; lines: EntryLine[] };
+export const JOURNALS: Record<string, string> = { VT: "Ventes", AC: "Achats", BQ: "Banque", OD: "Opérations diverses" };
+export type Aged = { contact: string; buckets: number[]; total: number };
 export type InvoiceLine = { id: number; description: string; quantity: number; unit_price: number; vat_rate: number };
 export type Invoice = {
   id: number; number: string; contact: string; contact_id: number; date: string; due: string;
@@ -41,7 +43,7 @@ export const api = {
   contacts: () => pyInvoke<Contact[]>("contacts"),
   contactSave: (c: Partial<Contact> & { name: string }) => pyInvoke<Contact>("contact_save", c),
   entries: (year?: string) => pyInvoke<Entry[]>("entries", { year: year ?? null }),
-  entryPost: (body: { date: string; label: string; reference?: string; lines: { code: string; debit: number; credit: number }[] }) =>
+  entryPost: (body: { date: string; label: string; reference?: string; journal?: string; lines: { code: string; debit: number; credit: number }[] }) =>
     pyInvoke<{ id: number }>("entry_post", body),
   invoices: (year?: string) => pyInvoke<Invoice[]>("invoices", { year: year ?? null }),
   invoiceIssue: (body: { contact_id: number; date: string; due: string;
@@ -56,6 +58,8 @@ export const api = {
   accountSave: (a: { code: string; name: string; kind: Kind }) => pyInvoke<Account>("account_save", a),
   reveal: (path: string) => pyInvoke<void>("reveal", { path }),
   documentsDir: () => pyInvoke<string>("documents_dir"),
+  exportFec: (year: string) => pyInvoke<string>("export_fec", { year }),
+  aged: (asOf: string) => pyInvoke<Aged[]>("aged_receivables", { as_of: asOf }),
   ca3: (start: string, end: string) => pyInvoke<Ca3>("ca3", { start, end }),
   bankImport: (text: string) => pyInvoke<{ added: number; read: number }>("bank_import", { text }),
   bankReconcile: () => pyInvoke<Reconciliation>("bank_reconcile"),
