@@ -10,9 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^5.3.1",
+    "pytauri-next": "^0.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "pytauri-next": "^0.2.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

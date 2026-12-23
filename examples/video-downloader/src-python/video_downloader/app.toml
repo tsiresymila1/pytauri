@@ -1,6 +1,6 @@
 # App config, shipped inside the Python package.
 productName = "Video Downloader"
-version = "0.1.1"
+version = "0.2.0"
 identifier = "com.example.video-downloader"
 
 [build]
@@ -13,8 +13,10 @@ beforeBuildCommand = "npm run build -- --outDir src-python/video_downloader/fron
 
 [[app.windows]]
 title = "Video Downloader"
-width = 760
-height = 720
+width = 1200
+height = 800
+minWidth = 720
+minHeight = 560
 
 [bundle]
 icon = ["icons/icon.png", "icons/icon.ico"]
