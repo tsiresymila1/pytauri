@@ -17,9 +17,9 @@ use tauri::webview::{
 };
 
 #[cfg(desktop)]
-use crate::ext_mod::window::ProgressBarState;
-#[cfg(desktop)]
 use crate::ext_mod::menu::{context_menu_impl, ImplContextMenu, Menu, MenuEvent};
+#[cfg(desktop)]
+use crate::ext_mod::window::ProgressBarState;
 // ponytail: menu is desktop-only; placeholder keeps the builder field type on mobile
 #[cfg(not(desktop))]
 type Menu = PyAny;
@@ -79,9 +79,7 @@ impl WebviewWindow {
                 Python::attach(|py| {
                     let handler = handler.bind(py);
                     let result = handler.call0();
-                    result.unwrap_unraisable_py_result(py, Some(handler), || {
-                        "Python exception occurred in `WebviewWindow::run_on_main_thread`"
-                    });
+                    result.log_unraisable_py_result(py, Some(handler));
                 })
             })
         })
@@ -103,9 +101,7 @@ impl WebviewWindow {
 
                     let handler = handler.bind(py);
                     let result = handler.call1((window_event,));
-                    result.unwrap_unraisable_py_result(py, Some(handler), || {
-                        "Python exception occurred in `WebviewWindow::on_window_event` handler"
-                    });
+                    result.log_unraisable_py_result(py, Some(handler));
                 })
             })
         })
@@ -121,9 +117,7 @@ impl WebviewWindow {
 
                     let handler = handler.bind(py);
                     let result = handler.call1((webview_event,));
-                    result.unwrap_unraisable_py_result(py, Some(handler), || {
-                        "Python exception occurred in `WebviewWindow::on_webview_event` handler"
-                    });
+                    result.log_unraisable_py_result(py, Some(handler));
                 })
             })
         })
@@ -151,9 +145,7 @@ impl WebviewWindow {
 
                         let handler = handler.bind(py);
                         let result = handler.call1((window, menu_event));
-                        result.unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `WebviewWindow::on_menu_event` handler"
-                        });
+                        result.log_unraisable_py_result(py, Some(handler));
                     })
                 })
         })
@@ -1205,9 +1197,7 @@ impl WebviewWindowBuilderArgs {
                     let handler = on_navigation.bind(py);
                     let ret = handler
                         .call1((url,))
-                        .unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `WebviewWindowBuilder::on_navigation` handler"
-                        });
+                        .log_unraisable_py_result(py, Some(handler));
                     ret.extract::<bool>()
                         .unwrap_unraisable_py_result(py, Some(&ret), || {
                             "`WebviewWindowBuilder::on_navigation` return non-bool value"
@@ -1223,9 +1213,7 @@ impl WebviewWindowBuilderArgs {
                     let handler = on_document_title_changed.bind(py);
                     handler
                         .call1((webview_window, title))
-                        .unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `WebviewWindowBuilder::on_document_title_changed` handler"
-                        });
+                        .log_unraisable_py_result(py, Some(handler));
                 })
             });
         };

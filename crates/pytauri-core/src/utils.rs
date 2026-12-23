@@ -73,6 +73,10 @@ pub(crate) trait PyResultExt {
     ) -> Self::Output
     where
         M: Any + Send + 'static;
+
+    /// Print the exception (`sys.unraisablehook`) and carry on, for the callbacks
+    /// whose result is not needed: an error in an event handler must not abort the app.
+    fn log_unraisable_py_result(self, py: Python<'_>, obj: Option<&Bound<'_, PyAny>>);
 }
 
 impl<T> PyResultExt for PyResult<T> {
@@ -100,6 +104,13 @@ impl<T> PyResultExt for PyResult<T> {
                 // and unable to raise an error
                 panic_any(msg());
             }
+        }
+    }
+
+    #[inline]
+    fn log_unraisable_py_result(self, py: Python<'_>, obj: Option<&Bound<'_, PyAny>>) {
+        if let Err(err) = self {
+            err.write_unraisable(py, obj);
         }
     }
 }

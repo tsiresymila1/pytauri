@@ -17,9 +17,7 @@ pub fn init(callback: Option<Py<PyAny>>) -> PyResult<Plugin> {
                 Python::attach(|py| {
                     let callback = callback.bind(py);
                     let result = callback.call1((app_handle.py_app_handle(), args, cwd));
-                    result.unwrap_unraisable_py_result(py, Some(callback), || {
-                        "Python exception occurred in `tauri_plugin_single_instance::init` callback"
-                    });
+                    result.log_unraisable_py_result(py, Some(callback));
                 })
             }),
             None => plugin::init::<Runtime, _>(|_, _, _| {}),

@@ -16,10 +16,7 @@ use crate::ext_mod::{
 
 use crate::{
     ext_mod::{
-        image::Image,
-        plugin::Plugin,
-        window::Monitor,
-        ConfigInto, PhysicalPositionF64, Theme,
+        image::Image, plugin::Plugin, window::Monitor, ConfigInto, PhysicalPositionF64, Theme,
     },
     tauri_runtime::Runtime,
     utils::{delegate_inner, PyResultExt as _},
@@ -68,9 +65,7 @@ impl AppHandle {
                 Python::attach(|py| {
                     let handler = handler.bind(py);
                     let result = handler.call0();
-                    result.unwrap_unraisable_py_result(py, Some(handler), || {
-                        "Python exception occurred in `AppHandle::run_on_main_thread`"
-                    });
+                    result.log_unraisable_py_result(py, Some(handler));
                 })
             })
         })
@@ -128,9 +123,7 @@ impl AppHandle {
 
                         let handler = handler.bind(py);
                         let result = handler.call1((app_handle, menu_event));
-                        result.unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `AppHandle::on_menu_event` handler"
-                        });
+                        result.log_unraisable_py_result(py, Some(handler));
                     })
                 })
         })
@@ -154,9 +147,7 @@ impl AppHandle {
 
                         let handler = handler.bind(py);
                         let result = handler.call1((app_handle, tray_icon_event));
-                        result.unwrap_unraisable_py_result(py, Some(handler), || {
-                            "Python exception occurred in `AppHandle::on_tray_icon_event` handler"
-                        });
+                        result.log_unraisable_py_result(py, Some(handler));
                     })
                 })
         })

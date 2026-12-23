@@ -26,9 +26,7 @@ impl Listener {
                 };
                 let pyobj = pyobj.bind(py);
                 let result = pyobj.call1((event,));
-                result.unwrap_unraisable_py_result(py, Some(pyobj), || {
-                    "Python exception occurred in `Listener` handler"
-                });
+                result.log_unraisable_py_result(py, Some(pyobj));
             })
         }
     }
