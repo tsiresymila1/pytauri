@@ -95,6 +95,8 @@ pub mod ext_mod {
     }
 
     /// See also: [tauri::menu]
+    // ponytail: menu/tray are desktop-only in tauri; absent on mobile.
+    #[cfg(desktop)]
     #[pymodule]
     pub mod menu {
         use super::*;
@@ -133,13 +135,19 @@ pub mod ext_mod {
 
         #[pymodule_export]
         pub use ext_mod_impl::window::{
-            Effect, EffectState, Monitor, ProgressBarStatus, TitleBarStyle, Window,
+            Effect, EffectState, Monitor, TitleBarStyle, Window,
         };
+        #[cfg(desktop)]
+        #[pymodule_export]
+        pub use ext_mod_impl::window::ProgressBarStatus;
 
-        pub use ext_mod_impl::window::{Effects, ProgressBarState};
+        pub use ext_mod_impl::window::Effects;
+        #[cfg(desktop)]
+        pub use ext_mod_impl::window::ProgressBarState;
     }
 
     /// See also: [tauri::tray]
+    #[cfg(desktop)]
     #[pymodule]
     pub mod tray {
         use super::*;

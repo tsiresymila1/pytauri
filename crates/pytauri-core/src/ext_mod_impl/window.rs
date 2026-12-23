@@ -209,6 +209,8 @@ impl Effects {
     }
 }
 
+// ponytail: progress bar is desktop-only in tauri
+#[cfg(desktop)]
 macro_rules! progress_bar_status_impl {
     ($ident:ident => : $( $(#[$meta:meta])* $variant:ident ),*) => {
         /// See also: [tauri::window::ProgressBarStatus]
@@ -223,6 +225,7 @@ macro_rules! progress_bar_status_impl {
         }
 
         impl From<tauri::window::ProgressBarStatus> for $ident {
+            #[cfg(desktop)]
             fn from(val: tauri::window::ProgressBarStatus) -> Self {
                 match val {
                     $(tauri::window::ProgressBarStatus::$variant => $ident::$variant,)*
@@ -231,6 +234,7 @@ macro_rules! progress_bar_status_impl {
         }
 
         impl From<$ident> for tauri::window::ProgressBarStatus {
+            #[cfg(desktop)]
             fn from(val: $ident) -> Self {
                 match val {
                     $($ident::$variant => tauri::window::ProgressBarStatus::$variant,)*
@@ -240,6 +244,7 @@ macro_rules! progress_bar_status_impl {
     };
 }
 
+#[cfg(desktop)]
 // See also: [tauri::window::ProgressBarStatus]
 progress_bar_status_impl!(
     ProgressBarStatus => :
@@ -252,11 +257,13 @@ progress_bar_status_impl!(
 );
 
 /// See also: [tauri::window::ProgressBarState]
+#[cfg(desktop)]
 pub struct ProgressBarState {
     status: NotRequired<ProgressBarStatus>,
     progress: NotRequired<u64>,
 }
 
+#[cfg(desktop)]
 derive_from_py_dict!(ProgressBarState {
     #[pyo3(default)]
     status,
@@ -264,9 +271,11 @@ derive_from_py_dict!(ProgressBarState {
     progress,
 });
 
+#[cfg(desktop)]
 impl<'py> FromPyObject<'_, 'py> for ProgressBarState {
     type Error = PyErr;
 
+    #[cfg(desktop)]
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
         let ob = &*ob;
         let dict = ob.cast::<PyDict>()?;
@@ -274,6 +283,7 @@ impl<'py> FromPyObject<'_, 'py> for ProgressBarState {
     }
 }
 
+#[cfg(desktop)]
 impl ProgressBarState {
     pub(crate) fn into_tauri(self) -> window::ProgressBarState {
         let Self { status, progress } = self;

@@ -8,12 +8,16 @@ use std::{
 use pyo3::{exceptions::PyRuntimeError, prelude::*, types::PyString, IntoPyObject};
 use pyo3_utils::py_wrapper::{PyWrapper, PyWrapperT0};
 
+#[cfg(desktop)]
+use crate::ext_mod::{
+    menu::{Menu, MenuEvent},
+    tray::{TrayIcon, TrayIconEvent},
+};
+
 use crate::{
     ext_mod::{
         image::Image,
-        menu::{Menu, MenuEvent},
         plugin::Plugin,
-        tray::{TrayIcon, TrayIconEvent},
         window::Monitor,
         ConfigInto, PhysicalPositionF64, Theme,
     },
@@ -108,6 +112,7 @@ impl AppHandle {
 
     // TODO: set_device_event_filter, see <https://github.com/tauri-apps/tauri/pull/14008>
 
+    #[cfg(desktop)]
     pub(crate) fn on_menu_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
         py.detach(|| {
@@ -131,6 +136,7 @@ impl AppHandle {
         })
     }
 
+    #[cfg(desktop)]
     fn on_tray_icon_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
         py.detach(|| {
@@ -156,10 +162,12 @@ impl AppHandle {
         })
     }
 
+    #[cfg(desktop)]
     fn tray_by_id(&self, py: Python<'_>, id: &str) -> Option<TrayIcon> {
         py.detach(|| self.0.inner_ref().tray_by_id(id).map(TrayIcon::new))
     }
 
+    #[cfg(desktop)]
     fn remove_tray_by_id(&self, py: Python<'_>, id: &str) -> Option<TrayIcon> {
         py.detach(|| self.0.inner_ref().remove_tray_by_id(id).map(TrayIcon::new))
     }
@@ -199,6 +207,7 @@ impl AppHandle {
         PhysicalPositionF64::from_tauri(py, position)
     }
 
+    #[cfg(desktop)]
     fn set_theme(&self, py: Python<'_>, theme: Option<Theme>) {
         py.detach(|| self.0.inner_ref().set_theme(theme.map(Into::into)))
     }
@@ -211,10 +220,12 @@ impl AppHandle {
             .map(|icon| Image::from_tauri(py, icon))
     }
 
+    #[cfg(desktop)]
     fn menu(&self, py: Python<'_>) -> Option<Menu> {
         py.detach(|| self.0.inner_ref().menu().map(Menu::new))
     }
 
+    #[cfg(desktop)]
     fn set_menu(&self, py: Python<'_>, menu: Py<Menu>) -> PyResult<Option<Menu>> {
         py.detach(|| {
             let menu = menu.get().0.inner_ref().clone();
@@ -223,6 +234,7 @@ impl AppHandle {
         })
     }
 
+    #[cfg(desktop)]
     fn remove_menu(&self, py: Python<'_>) -> PyResult<Option<Menu>> {
         py.detach(|| {
             let returned_menu = delegate_inner!(self, remove_menu,)?;
@@ -230,10 +242,12 @@ impl AppHandle {
         })
     }
 
+    #[cfg(desktop)]
     fn hide_menu(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, hide_menu,))
     }
 
+    #[cfg(desktop)]
     fn show_menu(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, show_menu,))
     }

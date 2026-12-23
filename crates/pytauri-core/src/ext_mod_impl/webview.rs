@@ -16,12 +16,19 @@ use tauri::webview::{
     cookie::{self, time::OffsetDateTime},
 };
 
+#[cfg(desktop)]
+use crate::ext_mod::window::ProgressBarState;
+#[cfg(desktop)]
+use crate::ext_mod::menu::{context_menu_impl, ImplContextMenu, Menu, MenuEvent};
+// ponytail: menu is desktop-only; placeholder keeps the builder field type on mobile
+#[cfg(not(desktop))]
+type Menu = PyAny;
+
 use crate::{
     ext_mod::{
         image::Image,
         manager_method_impl,
-        menu::{context_menu_impl, ImplContextMenu, Menu, MenuEvent},
-        window::{Effects, Monitor, ProgressBarState, TitleBarStyle, Window},
+        window::{Effects, Monitor, TitleBarStyle, Window},
         CursorIcon, ImplManager, PhysicalPositionF64, PhysicalPositionI32, PhysicalSizeU32,
         Position, Size, Theme, Url, UserAttentionType, WebviewEvent, WebviewUrl, WindowEvent,
     },
@@ -122,6 +129,7 @@ impl WebviewWindow {
         })
     }
 
+    #[cfg(desktop)]
     fn on_menu_event(slf: Py<Self>, py: Python<'_>, handler: Py<PyAny>) {
         let moved_slf = slf.clone_ref(py);
         py.detach(|| {
@@ -151,10 +159,12 @@ impl WebviewWindow {
         })
     }
 
+    #[cfg(desktop)]
     fn menu(&self, py: Python<'_>) -> Option<Menu> {
         py.detach(|| self.0.inner_ref().menu().map(Menu::new))
     }
 
+    #[cfg(desktop)]
     fn set_menu(&self, py: Python<'_>, menu: Py<Menu>) -> PyResult<Option<Menu>> {
         py.detach(|| {
             let menu = menu.get().0.inner_ref().clone();
@@ -163,6 +173,7 @@ impl WebviewWindow {
         })
     }
 
+    #[cfg(desktop)]
     fn remove_menu(&self, py: Python<'_>) -> PyResult<Option<Menu>> {
         py.detach(|| {
             let returned_menu = delegate_inner!(self, remove_menu,)?;
@@ -170,22 +181,27 @@ impl WebviewWindow {
         })
     }
 
+    #[cfg(desktop)]
     fn hide_menu(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, hide_menu,))
     }
 
+    #[cfg(desktop)]
     fn show_menu(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, show_menu,))
     }
 
+    #[cfg(desktop)]
     fn is_menu_visible(&self, py: Python<'_>) -> PyResult<bool> {
         py.detach(|| delegate_inner!(self, is_menu_visible,))
     }
 
+    #[cfg(desktop)]
     fn popup_menu(&self, py: Python<'_>, menu: ImplContextMenu) -> PyResult<()> {
         py.detach(|| context_menu_impl!(&menu, |menu| delegate_inner!(self, popup_menu, menu)))
     }
 
+    #[cfg(desktop)]
     fn popup_menu_at(
         &self,
         py: Python<'_>,
@@ -310,15 +326,18 @@ impl WebviewWindow {
         py.detach(|| delegate_inner!(self, theme,).map(Into::into))
     }
 
+    #[cfg(desktop)]
     fn cursor_position(&self, py: Python<'_>) -> PyResult<PhysicalPositionF64> {
         let position = py.detach(|| delegate_inner!(self, cursor_position,))?;
         PhysicalPositionF64::from_tauri(py, position)
     }
 
+    #[cfg(desktop)]
     fn center(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, center,))
     }
 
+    #[cfg(desktop)]
     fn request_user_attention(
         &self,
         py: Python<'_>,
@@ -327,70 +346,87 @@ impl WebviewWindow {
         py.detach(|| delegate_inner!(self, request_user_attention, attention_type.map(Into::into)))
     }
 
+    #[cfg(desktop)]
     fn set_resizable(&self, py: Python<'_>, resizable: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_resizable, resizable))
     }
 
+    #[cfg(desktop)]
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_enabled, enabled))
     }
 
+    #[cfg(desktop)]
     fn set_maximizable(&self, py: Python<'_>, maximizable: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_maximizable, maximizable))
     }
 
+    #[cfg(desktop)]
     fn set_minimizable(&self, py: Python<'_>, minimizable: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_minimizable, minimizable))
     }
 
+    #[cfg(desktop)]
     fn set_closable(&self, py: Python<'_>, closable: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_closable, closable))
     }
 
+    #[cfg(desktop)]
     fn set_title(&self, py: Python<'_>, title: &str) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_title, title))
     }
 
+    #[cfg(desktop)]
     fn maximize(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, maximize,))
     }
 
+    #[cfg(desktop)]
     fn unmaximize(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, unmaximize,))
     }
 
+    #[cfg(desktop)]
     fn minimize(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, minimize,))
     }
 
+    #[cfg(desktop)]
     fn unminimize(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, unminimize,))
     }
 
+    #[cfg(desktop)]
     fn show(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, show,))
     }
 
+    #[cfg(desktop)]
     fn hide(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, hide,))
     }
 
+    #[cfg(desktop)]
     fn close(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, close,))
     }
 
+    #[cfg(desktop)]
     fn destroy(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, destroy,))
     }
 
+    #[cfg(desktop)]
     fn set_decorations(&self, py: Python<'_>, decorations: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_decorations, decorations))
     }
 
+    #[cfg(desktop)]
     fn set_shadow(&self, py: Python<'_>, shadow: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_shadow, shadow))
     }
 
+    #[cfg(desktop)]
     fn set_effects(&self, py: Python<'_>, effects: Option<Effects>) -> PyResult<()> {
         py.detach(|| {
             let effects = effects.map(|e| e.into_tauri().build());
@@ -398,14 +434,17 @@ impl WebviewWindow {
         })
     }
 
+    #[cfg(desktop)]
     fn set_always_on_bottom(&self, py: Python<'_>, always_on_bottom: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_always_on_bottom, always_on_bottom))
     }
 
+    #[cfg(desktop)]
     fn set_always_on_top(&self, py: Python<'_>, always_on_top: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_always_on_top, always_on_top))
     }
 
+    #[cfg(desktop)]
     fn set_visible_on_all_workspaces(
         &self,
         py: Python<'_>,
@@ -420,20 +459,24 @@ impl WebviewWindow {
         })
     }
 
+    #[cfg(desktop)]
     fn set_content_protected(&self, py: Python<'_>, protected: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_content_protected, protected))
     }
 
+    #[cfg(desktop)]
     fn set_size(&self, py: Python<'_>, size: Py<Size>) -> PyResult<()> {
         let size = size.get().to_tauri(py)?;
         py.detach(|| delegate_inner!(self, set_size, size))
     }
 
+    #[cfg(desktop)]
     fn set_min_size(&self, py: Python<'_>, size: Option<Py<Size>>) -> PyResult<()> {
         let size = size.map(|s| s.get().to_tauri(py)).transpose()?;
         py.detach(|| delegate_inner!(self, set_min_size, size))
     }
 
+    #[cfg(desktop)]
     fn set_max_size(&self, py: Python<'_>, size: Option<Py<Size>>) -> PyResult<()> {
         let size = size.map(|s| s.get().to_tauri(py)).transpose()?;
         py.detach(|| delegate_inner!(self, set_max_size, size))
@@ -442,54 +485,66 @@ impl WebviewWindow {
     // TODO: `set_size_constraints`, we need wait for tauri to expose `dpi::PixelUnit` first.
     // PR: <https://github.com/tauri-apps/tauri/pull/14009>
 
+    #[cfg(desktop)]
     fn set_position(&self, py: Python<'_>, position: Py<Position>) -> PyResult<()> {
         let position = position.get().to_tauri(py)?;
         py.detach(|| delegate_inner!(self, set_position, position))
     }
 
+    #[cfg(desktop)]
     fn set_fullscreen(&self, py: Python<'_>, fullscreen: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_fullscreen, fullscreen))
     }
 
+    #[cfg(desktop)]
     fn set_focus(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_focus,))
     }
 
+    #[cfg(desktop)]
     fn set_icon(&self, py: Python<'_>, icon: Py<Image>) -> PyResult<()> {
         let icon = icon.get().to_tauri(py);
         py.detach(|| delegate_inner!(self, set_icon, icon))
     }
 
+    #[cfg(desktop)]
     fn set_background_color(&self, py: Python<'_>, color: Option<Color>) -> PyResult<()> {
         let color = color.map(|c| c.0);
         py.detach(|| delegate_inner!(self, set_background_color, color))
     }
 
+    #[cfg(desktop)]
     fn set_skip_taskbar(&self, py: Python<'_>, skip: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_skip_taskbar, skip))
     }
 
+    #[cfg(desktop)]
     fn set_cursor_grab(&self, py: Python<'_>, grab: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_cursor_grab, grab))
     }
 
+    #[cfg(desktop)]
     fn set_cursor_visible(&self, py: Python<'_>, visible: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_cursor_visible, visible))
     }
 
+    #[cfg(desktop)]
     fn set_cursor_icon(&self, py: Python<'_>, icon: CursorIcon) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_cursor_icon, icon.into()))
     }
 
+    #[cfg(desktop)]
     fn set_cursor_position(&self, py: Python<'_>, position: Py<Position>) -> PyResult<()> {
         let position = position.get().to_tauri(py)?;
         py.detach(|| delegate_inner!(self, set_cursor_position, position))
     }
 
+    #[cfg(desktop)]
     fn set_ignore_cursor_events(&self, py: Python<'_>, ignore: bool) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_ignore_cursor_events, ignore))
     }
 
+    #[cfg(desktop)]
     fn start_dragging(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, start_dragging,))
     }
@@ -500,27 +555,33 @@ impl WebviewWindow {
         py.detach(|| delegate_inner!(self, set_overlay_icon, icon))
     }
 
+    #[cfg(desktop)]
     fn set_badge_count(&self, py: Python<'_>, count: Option<i64>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_badge_count, count))
     }
 
     #[cfg(target_os = "macos")]
+    #[cfg(desktop)]
     fn set_badge_label(&self, py: Python<'_>, label: Option<String>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_badge_label, label))
     }
 
+    #[cfg(desktop)]
     fn set_progress_bar(&self, py: Python<'_>, progress_state: ProgressBarState) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_progress_bar, progress_state.into_tauri()))
     }
 
+    #[cfg(desktop)]
     fn set_title_bar_style(&self, py: Python<'_>, style: TitleBarStyle) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_title_bar_style, style.into()))
     }
 
+    #[cfg(desktop)]
     fn set_theme(&self, py: Python<'_>, theme: Option<Theme>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, set_theme, theme.map(Into::into)))
     }
 
+    #[cfg(desktop)]
     fn print(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| delegate_inner!(self, print,))
     }
@@ -585,6 +646,7 @@ impl WebviewWindow {
         Ok(cookies)
     }
 
+    #[cfg(desktop)]
     fn cookies(&self, py: Python<'_>) -> PyResult<Vec<Cookie>> {
         let cookies = py.detach(|| delegate_inner!(self, cookies,))?;
         let cookies = cookies
@@ -594,11 +656,13 @@ impl WebviewWindow {
         Ok(cookies)
     }
 
+    #[cfg(desktop)]
     fn set_cookie(&self, py: Python<'_>, cookie: Cookie) -> PyResult<()> {
         let cookie = cookie.to_tauri(py)?;
         py.detach(|| delegate_inner!(self, set_cookie, cookie))
     }
 
+    #[cfg(desktop)]
     fn delete_cookie(&self, py: Python<'_>, cookie: Cookie) -> PyResult<()> {
         let cookie = cookie.to_tauri(py)?;
         py.detach(|| delegate_inner!(self, delete_cookie, cookie))
@@ -770,6 +834,7 @@ impl Cookie {
         }
     }
 
+    #[cfg(desktop)]
     pub(crate) fn to_tauri(&self, py: Python<'_>) -> PyResult<webview::Cookie<'_>> {
         let Self {
             key,
@@ -1164,80 +1229,105 @@ impl WebviewWindowBuilderArgs {
                 })
             });
         };
+        #[cfg(desktop)]
         if let Some(menu) = menu.0 {
             let menu = menu.get().0.inner_ref().clone();
             builder = builder.menu(menu);
         }
+        #[cfg(desktop)]
         if let Some(true) = center.0 {
             builder = builder.center();
         }
+        #[cfg(desktop)]
         if let Some((x, y)) = position.0 {
             builder = builder.position(x, y);
         }
+        #[cfg(desktop)]
         if let Some((width, height)) = inner_size.0 {
             builder = builder.inner_size(width, height);
         }
+        #[cfg(desktop)]
         if let Some((min_width, min_height)) = min_inner_size.0 {
             builder = builder.min_inner_size(min_width, min_height);
         }
+        #[cfg(desktop)]
         if let Some((max_width, max_height)) = max_inner_size.0 {
             builder = builder.max_inner_size(max_width, max_height);
         }
+        #[cfg(desktop)]
         if let Some(true) = prevent_overflow.0 {
             builder = builder.prevent_overflow();
         }
+        #[cfg(desktop)]
         if let Some(margin) = prevent_overflow_with_margin.0 {
             let margin = margin.get().to_tauri(py)?;
             builder = builder.prevent_overflow_with_margin(margin);
         }
+        #[cfg(desktop)]
         if let Some(resizable) = resizable.0 {
             builder = builder.resizable(resizable);
         }
+        #[cfg(desktop)]
         if let Some(maximizable) = maximizable.0 {
             builder = builder.maximizable(maximizable);
         }
+        #[cfg(desktop)]
         if let Some(minimizable) = minimizable.0 {
             builder = builder.minimizable(minimizable);
         }
+        #[cfg(desktop)]
         if let Some(closable) = closable.0 {
             builder = builder.closable(closable);
         }
+        #[cfg(desktop)]
         if let Some(title) = title.0 {
             builder = builder.title(title);
         }
+        #[cfg(desktop)]
         if let Some(fullscreen) = fullscreen.0 {
             builder = builder.fullscreen(fullscreen);
         }
+        #[cfg(desktop)]
         if let Some(focusable) = focusable.0 {
             builder = builder.focusable(focusable);
         }
+        #[cfg(desktop)]
         if let Some(focused) = focused.0 {
             builder = builder.focused(focused);
         }
+        #[cfg(desktop)]
         if let Some(maximized) = maximized.0 {
             builder = builder.maximized(maximized);
         }
+        #[cfg(desktop)]
         if let Some(visible) = visible.0 {
             builder = builder.visible(visible);
         }
+        #[cfg(desktop)]
         if let Some(theme) = theme.0 {
             builder = builder.theme(theme.map(Into::into));
         }
+        #[cfg(desktop)]
         if let Some(decorations) = decorations.0 {
             builder = builder.decorations(decorations);
         }
+        #[cfg(desktop)]
         if let Some(always_on_bottom) = always_on_bottom.0 {
             builder = builder.always_on_bottom(always_on_bottom);
         }
+        #[cfg(desktop)]
         if let Some(always_on_top) = always_on_top.0 {
             builder = builder.always_on_top(always_on_top);
         }
+        #[cfg(desktop)]
         if let Some(visible_on_all_workspaces) = visible_on_all_workspaces.0 {
             builder = builder.visible_on_all_workspaces(visible_on_all_workspaces);
         }
+        #[cfg(desktop)]
         if let Some(content_protected) = content_protected.0 {
             builder = builder.content_protected(content_protected);
         }
+        #[cfg(desktop)]
         if let Some(icon) = icon.0 {
             // TODO, PERF, FIXME: avoid clone.
             // This is a signature error of tauri.
@@ -1246,15 +1336,19 @@ impl WebviewWindowBuilderArgs {
             let icon = icon.get().to_tauri(py).to_owned();
             builder = builder.icon(icon).map_err(TauriError::from)?;
         }
+        #[cfg(desktop)]
         if let Some(skip_taskbar) = skip_taskbar.0 {
             builder = builder.skip_taskbar(skip_taskbar);
         }
+        #[cfg(desktop)]
         if let Some(window_classname) = window_classname.0 {
             builder = builder.window_classname(window_classname);
         }
+        #[cfg(desktop)]
         if let Some(shadow) = shadow.0 {
             builder = builder.shadow(shadow);
         }
+        #[cfg(desktop)]
         if let Some(parent) = parent.0 {
             let parent = parent.get().0.inner_ref();
             builder = builder.parent(&parent).map_err(TauriError::from)?;
@@ -1302,6 +1396,7 @@ impl WebviewWindowBuilderArgs {
         if let Some(tabbing_identifier) = tabbing_identifier.0 {
             builder = builder.tabbing_identifier(&tabbing_identifier);
         }
+        #[cfg(desktop)]
         if let Some(effects) = effects.0 {
             let effects = effects.into_tauri().build();
             builder = builder.effects(effects);
@@ -1410,6 +1505,7 @@ impl WebviewWindowBuilder {
 
     #[staticmethod]
     #[pyo3(signature = (manager, config, /, **kwargs))]
+    #[cfg(desktop)]
     fn from_config(
         py: Python<'_>,
         manager: ImplManager,

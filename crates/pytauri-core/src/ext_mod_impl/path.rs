@@ -41,16 +41,11 @@ impl_path_resolver_method!(
     config_dir,
     data_dir,
     local_data_dir,
-    desktop_dir,
     document_dir,
     download_dir,
-    executable_dir,
-    font_dir,
     home_dir,
     picture_dir,
     public_dir,
-    runtime_dir,
-    template_dir,
     video_dir,
     resource_dir,
     app_config_dir,
@@ -59,4 +54,15 @@ impl_path_resolver_method!(
     app_cache_dir,
     app_log_dir,
     temp_dir
+);
+
+// desktop-only in tauri (absent on android/ios)
+#[cfg(desktop)]
+impl_path_resolver_method!(
+    PathResolver => :
+    desktop_dir,
+    executable_dir,
+    font_dir,
+    runtime_dir,
+    template_dir
 );

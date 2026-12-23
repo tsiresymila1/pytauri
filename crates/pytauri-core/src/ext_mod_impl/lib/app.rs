@@ -120,6 +120,7 @@ impl App {
 
     #[expect(deprecated)]
     #[pyo3(signature = (callback = None, /))]
+    #[cfg(desktop)]
     fn run_iteration(&self, py: Python<'_>, callback: Option<Py<PyAny>>) -> PyResult<()> {
         let app = self.0.try_lock_inner_mut()??;
         let py_app_handle = app.py_app_handle().clone_ref(py);
