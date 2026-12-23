@@ -950,15 +950,45 @@ def _signtool() -> str | None:
     return str(candidates[-1]) if candidates else None
 
 
+def sign_command(command: Any) -> Any:
+    """`bundle.windows.signCommand`: `"tool sign %1"`, or `{ cmd, args }`; `%1` is the file.
+
+    It runs on any OS (e.g. `osslsigncode` on Linux), once per file to sign.
+    """
+    import shlex  # noqa: PLC0415
+
+    if isinstance(command, str):
+        argv = shlex.split(command, posix=os.name != "nt")
+    elif isinstance(command, dict) and isinstance(command.get("cmd"), str):
+        argv = [command["cmd"], *map(str, command.get("args", []))]
+    else:
+        raise BundleError(
+            'bundle.windows.signCommand: a string, or { cmd = "...", args = [...] }'
+        )
+    if not any("%1" in a for a in argv):
+        raise BundleError(
+            "bundle.windows.signCommand: put %1 where the file to sign goes"
+        )
+
+    def sign(path: Path) -> None:
+        _run([a.replace("%1", str(path)) for a in argv], quiet=True)
+
+    return sign
+
+
 def _windows_signer(tauri_config: dict[str, Any]) -> Any:
     """`signtool sign` with the configured certificate, or `None` to not sign.
 
     Like tauri-cli: `bundle.windows.certificateThumbprint` (a certificate of the
     Windows certificate store), `digestAlgorithm` (default `sha256`) and
     `timestampUrl`; or, for CI, `WINDOWS_CERTIFICATE` (base64 `.pfx`) and
-    `WINDOWS_CERTIFICATE_PASSWORD`.
+    `WINDOWS_CERTIFICATE_PASSWORD`; or `signCommand`, a command of your own (a key in
+    a cloud HSM: Azure Trusted Signing, DigiCert KeyLocker...), where `%1` is the file.
     """
     windows_cfg: dict[str, Any] = tauri_config.get("bundle", {}).get("windows", {})
+    command = windows_cfg.get("signCommand")
+    if command:
+        return sign_command(command)
     thumbprint = windows_cfg.get("certificateThumbprint")
     pfx = os.environ.get("WINDOWS_CERTIFICATE")
     if not thumbprint and not pfx:

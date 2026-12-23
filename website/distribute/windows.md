@@ -83,6 +83,18 @@ export WINDOWS_CERTIFICATE="$(base64 -w0 certificate.pfx)"
 export WINDOWS_CERTIFICATE_PASSWORD=...
 ```
 
+Certificates issued since 2023 live in a hardware or cloud key and cannot be exported
+as a `.pfx`: give the command that signs one file instead, `%1` being the file. It runs
+for the app's `.exe` and for the installer:
+
+```toml [app.toml]
+[bundle.windows]
+# Azure Trusted Signing (about $10/month), with its `sign` tool
+signCommand = "sign code trusted-signing -tse https://weu.codesigning.azure.net -tsa my-account -tscp my-profile %1"
+```
+
+or `signCommand = { cmd = "signtool", args = ["sign", "/fd", "sha256", "/a", "%1"] }`.
+
 ## Updates
 
 The installer also installs updates: the updater runs it with `/P` (passive, no

@@ -349,3 +349,25 @@ def test_changelog_notes(tmp_path: Path) -> None:
     assert changelog_notes(log, "1.1.0") == "- older"
     assert changelog_notes(log, "9.9.9") == ""
     assert changelog_notes(tmp_path / "missing.md", "1.2.0") == ""
+
+
+def test_windows_sign_command(tmp_path: Path) -> None:
+    from pytauri_next_cli.bundle import (  # noqa: PLC0415
+        BundleError,
+        _windows_signer,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    log = tmp_path / "signed.txt"
+    script = f"import sys; open({str(log)!r}, 'a').write(sys.argv[1] + '\\n')"
+    config = {
+        "bundle": {
+            "windows": {
+                "signCommand": {"cmd": sys.executable, "args": ["-c", script, "%1"]}
+            }
+        }
+    }
+    sign = _windows_signer(config)
+    sign(tmp_path / "My App.exe")
+    assert log.read_text().strip() == str(tmp_path / "My App.exe")
+    with pytest.raises(BundleError, match="%1"):
+        _windows_signer({"bundle": {"windows": {"signCommand": "tool sign"}}})

@@ -60,6 +60,7 @@ Windows (signtool):
 ```bash
 export WINDOWS_CERTIFICATE="$(base64 -w0 certificate.pfx)" WINDOWS_CERTIFICATE_PASSWORD=...
 # or in app.toml: [bundle.windows] certificateThumbprint = "..." (cert store)
+# or a key in a cloud HSM (Azure Trusted Signing...): [bundle.windows] signCommand = "sign code ... %1"
 ```
 
 Never write certificates, passwords or private keys into the repo; use environment
