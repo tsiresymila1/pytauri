@@ -99,6 +99,10 @@ def pay_invoice(
     invoice = s.get(Invoice, invoice_id)
     if invoice is None:
         raise LedgerError("unknown invoice")
+    if invoice.kind == "credit":
+        raise LedgerError(f"{invoice.number} is a credit note: nothing to collect")
+    if invoice.credited:
+        raise LedgerError(f"{invoice.number} is cancelled by a credit note")
     if invoice.paid:
         raise LedgerError(f"{invoice.number} is already paid")
     entry = post(
@@ -117,3 +121,79 @@ def pay_invoice(
     s.add(invoice)
     s.commit()
     return invoice
+
+
+def issue_credit_note(s: Session, invoice_id: int, date: str, reason: str) -> Invoice:
+    """An avoir: cancels an unpaid invoice in full (VT journal: revenue and VAT reversed).
+
+    A paid invoice needs a refund first, which is not modelled yet: refused.
+    """
+    check_date(date)
+    original = s.get(Invoice, invoice_id)
+    if original is None:
+        raise LedgerError("unknown invoice")
+    if original.kind == "credit":
+        raise LedgerError("a credit note cannot be credited")
+    if original.credited:
+        raise LedgerError(f"{original.number} is already credited")
+    if original.paid:
+        raise LedgerError(
+            f"{original.number} is paid: refund it before crediting (not supported yet)"
+        )
+    if date < original.date:
+        raise LedgerError("the credit note is dated before the invoice")
+    year = date[:4]
+    count = s.exec(
+        select(func.count())
+        .select_from(Invoice)
+        .where(Invoice.number.startswith(f"A{year}-"))
+    ).one()
+    number = f"A{year}-{count + 1:04d}"
+    entry = post(
+        s,
+        date,
+        f"Avoir {number} sur {original.number}"
+        + (f" - {reason.strip()}" if reason.strip() else ""),
+        [
+            LineIn("706", debit=original.total_ht),
+            *(
+                [LineIn("44571", debit=original.total_vat)]
+                if original.total_vat
+                else []
+            ),
+            LineIn("411", credit=original.total_ttc),
+        ],
+        reference=number,
+        journal="VT",
+    )
+    credit = Invoice(
+        number=number,
+        contact_id=original.contact_id,
+        date=date,
+        due=date,
+        total_ht=original.total_ht,
+        total_vat=original.total_vat,
+        total_ttc=original.total_ttc,
+        paid=True,  # nothing left to collect
+        entry_id=entry.id,
+        kind="credit",
+        refers_to=original.id,
+    )
+    original.credited = True
+    s.add(credit)
+    s.add(original)
+    s.flush()
+    s.add_all(
+        InvoiceLine(
+            invoice_id=credit.id,
+            description=line.description,
+            quantity=line.quantity,
+            unit_price=line.unit_price,
+            vat_rate=line.vat_rate,
+        )
+        for line in s.exec(
+            select(InvoiceLine).where(InvoiceLine.invoice_id == original.id)
+        )
+    )
+    s.commit()
+    return credit

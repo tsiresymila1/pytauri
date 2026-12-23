@@ -202,7 +202,12 @@ def aged_receivables(session: Session, as_of: str) -> list[dict]:
     names = {c.id: c.name for c in session.exec(select(Contact))}
     by_customer: dict[int, dict] = {}
     for inv in session.exec(
-        select(Invoice).where(col(Invoice.paid).is_(False), Invoice.date <= as_of)
+        select(Invoice).where(
+            col(Invoice.paid).is_(False),
+            col(Invoice.credited).is_(False),
+            Invoice.kind == "invoice",
+            Invoice.date <= as_of,
+        )
     ):
         late = (today - _date.fromisoformat(inv.due)).days
         bucket = 0 if late <= 30 else 1 if late <= 60 else 2 if late <= 90 else 3

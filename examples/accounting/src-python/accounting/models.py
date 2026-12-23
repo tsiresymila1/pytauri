@@ -47,6 +47,8 @@ class Line(SQLModel, table=True):
     account_id: int = Field(foreign_key="account.id", index=True)
     debit: int = 0
     credit: int = 0
+    letter: Optional[str] = Field(default=None, index=True, max_length=4)
+    """Lettrage: lines of a third that cancel each other share a letter."""
 
 
 class Invoice(SQLModel, table=True):
@@ -61,6 +63,57 @@ class Invoice(SQLModel, table=True):
     paid: bool = Field(default=False, index=True)
     entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
     payment_entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+    kind: str = Field(default="invoice", index=True)
+    """"invoice", or "credit" (an avoir, which refers to the invoice it cancels)."""
+    refers_to: Optional[int] = Field(default=None, foreign_key="invoice.id")
+    credited: bool = False
+    """The invoice is cancelled by a credit note (nothing left to collect)."""
+
+
+class Quote(SQLModel, table=True):
+    """A quote (devis): can be turned into an invoice."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    number: str = Field(index=True, unique=True)
+    contact_id: int = Field(foreign_key="contact.id", index=True)
+    date: str = Field(index=True)
+    valid_until: str
+    status: str = Field(default="draft", index=True)
+    """"draft", "sent", "accepted", "refused", "invoiced"."""
+    total_ht: int
+    total_vat: int
+    total_ttc: int
+    invoice_id: Optional[int] = Field(default=None, foreign_key="invoice.id")
+
+
+class QuoteLine(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    quote_id: int = Field(foreign_key="quote.id", index=True)
+    description: str
+    quantity: int = 1
+    unit_price: int
+    vat_rate: int = 20
+
+
+class Asset(SQLModel, table=True):
+    """A fixed asset, depreciated straight-line over `years` (full-year convention)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    label: str
+    acquired: str = Field(index=True)
+    cost: int
+    years: int
+    account_code: str = "2183"
+
+
+class AssetDepreciation(SQLModel, table=True):
+    """The depreciation booked for one asset and one year (prevents booking it twice)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    asset_id: int = Field(foreign_key="asset.id", index=True)
+    year: str = Field(index=True, max_length=4)
+    amount: int
+    entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
 
 
 class InvoiceLine(SQLModel, table=True):

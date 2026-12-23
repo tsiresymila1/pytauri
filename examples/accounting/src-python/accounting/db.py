@@ -51,14 +51,25 @@ def _migrate(engine: Engine) -> None:
     """Add the columns introduced after a database was created (create_all does not alter tables)."""
     from sqlalchemy import inspect, text  # noqa: PLC0415
 
-    columns = {c["name"] for c in inspect(engine).get_columns("entry")}
-    if "journal" not in columns:
-        with engine.begin() as conn:
+    inspector = inspect(engine)
+    wanted = {
+        "entry": {"journal": "VARCHAR(3) NOT NULL DEFAULT 'OD'"},
+        "line": {"letter": "VARCHAR(4)"},
+        "invoice": {
+            "kind": "VARCHAR NOT NULL DEFAULT 'invoice'",
+            "refers_to": "INTEGER",
+            "credited": "BOOLEAN NOT NULL DEFAULT 0",
+        },
+    }
+    with engine.begin() as conn:
+        for table, columns in wanted.items():
+            existing = {c["name"] for c in inspector.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        if "journal" in {c["name"] for c in inspector.get_columns("entry")}:
             conn.execute(
                 text(
-                    "ALTER TABLE entry ADD COLUMN journal VARCHAR(3) NOT NULL DEFAULT 'OD'"
+                    "UPDATE entry SET journal = 'VT' WHERE reference LIKE 'F%' AND journal = 'OD'"
                 )
-            )
-            conn.execute(
-                text("UPDATE entry SET journal = 'VT' WHERE reference LIKE 'F%'")
             )

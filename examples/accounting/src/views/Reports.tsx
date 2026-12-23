@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, fmt, type Amount, type Kind } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Empty, Field, Notice, Stat, useLoad } from "../ui";
+import { Button, Card, Dialog, Empty, Field, Notice, Stat, useLoad } from "../ui";
 
 const TABS = [
   ["trial", "Balance"],
@@ -9,6 +9,7 @@ const TABS = [
   ["balance", "Bilan"],
   ["ledger", "Grand livre"],
   ["aged", "Balance âgée"],
+  ["reminders", "Relances"],
   ["vat", "TVA (CA3)"],
   ["close", "Clôture"],
 ] as const;
@@ -29,6 +30,7 @@ export function Reports({ year }: { year: string }) {
       {tab === "balance" && <BalanceSheet year={year} />}
       {tab === "ledger" && <GeneralLedger year={year} />}
       {tab === "aged" && <AgedBalance />}
+      {tab === "reminders" && <Reminders />}
       {tab === "vat" && <Vat year={year} />}
       {tab === "close" && <YearEnd year={year} />}
     </>
@@ -256,6 +258,69 @@ function AgedBalance() {
             {[0, 1, 2, 3].map((i) => <td key={i} className="num">{fmt(sum(i))}</td>)}
             <td className="num">{fmt(sum(0) + sum(1) + sum(2) + sum(3))}</td></tr></tfoot>
         </table>
+      )}
+    </Card>
+  );
+}
+
+function Reminders() {
+  const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10));
+  const [shown, setShown] = useState(asOf);
+  const rows = useLoad(() => api.reminders(shown), [shown]);
+  const [preview, setPreview] = useState<{ contactId: number; name: string; url: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function open(r: { contact_id: number; contact: string }) {
+    setError(null);
+    try {
+      const b64 = await api.reminderPreview(r.contact_id, shown);
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      setPreview({ contactId: r.contact_id, name: r.contact, url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })) });
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  const close = () => {
+    if (preview) URL.revokeObjectURL(preview.url);
+    setPreview(null);
+  };
+
+  return (
+    <Card title="Relances clients" icon="warning">
+      <form className="form" onSubmit={(e) => { e.preventDefault(); setShown(asOf); }}>
+        <div className="grid-3">
+          <Field label="Au"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
+          <Field label=" "><Button variant="primary" type="submit">Calculer</Button></Field>
+        </div>
+      </form>
+      {error && <Notice>{error}</Notice>}
+      {rows.data?.length === 0 && <Empty icon="check">Aucune facture échue à cette date.</Empty>}
+      {rows.data && rows.data.length > 0 && (
+        <table className="table">
+          <thead><tr><th>Client</th><th>Factures échues</th><th>Niveau</th><th className="num">Montant dû</th><th /></tr></thead>
+          <tbody>
+            {rows.data.map((r) => (
+              <tr key={r.contact_id}>
+                <td>{r.contact}</td>
+                <td>{r.invoices.map((i) => `${i.number} (${i.days_late} j)`).join(", ")}</td>
+                <td><span className="pill late">{r.level}</span></td>
+                <td className="num">{fmt(r.total)}</td>
+                <td className="row-actions"><Button variant="subtle" onClick={() => open(r)}><Icon name="eye" size={15} />Lettre</Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {preview && (
+        <Dialog title={`Relance : ${preview.name}`} wide onClose={close}>
+          <div className="pdf-frame"><iframe title="Relance" src={preview.url} /></div>
+          <footer className="form-actions">
+            <Button onClick={async () => { try { await api.reveal(await api.reminderSave(preview.contactId, shown)); } catch (e) { setError(String(e)); } }}>
+              <Icon name="download" size={16} />Enregistrer la lettre
+            </Button>
+            <Button variant="primary" onClick={close}>Fermer</Button>
+          </footer>
+        </Dialog>
       )}
     </Card>
   );

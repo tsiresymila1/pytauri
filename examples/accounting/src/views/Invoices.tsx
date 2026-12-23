@@ -12,6 +12,7 @@ export function Invoices({ year }: { year: string }) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Invoice | null>(null);
+  const [crediting, setCrediting] = useState<Invoice | null>(null);
 
   useEffect(() => {
     const open = () => setCreating(true);
@@ -31,6 +32,10 @@ export function Invoices({ year }: { year: string }) {
 
   return (
     <>
+      {crediting && (
+        <CreditDialog invoice={crediting} onClose={() => setCrediting(null)} onError={setError}
+          onDone={() => { setCrediting(null); invoices.reload(); }} />
+      )}
       {preview && <PreviewDialog invoice={preview} onClose={() => setPreview(null)} onError={setError} />}
       {creating && (
         <NewInvoice customers={(contacts.data ?? []).filter((c) => c.is_customer)} year={year}
@@ -56,11 +61,14 @@ export function Invoices({ year }: { year: string }) {
                   <td>{inv.due}</td>
                   <td className="num">{fmt(inv.total_ht)}</td>
                   <td className="num">{fmt(inv.total_ttc)}</td>
-                  <td><span className={`pill ${inv.paid ? "paid" : inv.due < today() ? "late" : "open"}`}>
-                    {inv.paid ? "Payée" : inv.due < today() ? "En retard" : "À encaisser"}</span></td>
+                  <td>{inv.kind === "credit"
+                    ? <span className="pill open">Avoir</span>
+                    : <span className={`pill ${inv.credited ? "open" : inv.paid ? "paid" : inv.due < today() ? "late" : "open"}`}>
+                        {inv.credited ? "Annulée" : inv.paid ? "Payée" : inv.due < today() ? "En retard" : "À encaisser"}</span>}</td>
                   <td className="row-actions">
                     <Button variant="subtle" onClick={() => setPreview(inv)} aria-label="Aperçu"><Icon name="eye" size={16} />Aperçu</Button>
-                    {!inv.paid && <Button variant="subtle" onClick={() => pay(inv)}><Icon name="check" size={16} />Encaisser</Button>}
+                    {!inv.paid && inv.kind === "invoice" && <Button variant="subtle" onClick={() => pay(inv)}><Icon name="check" size={16} />Encaisser</Button>}
+                    {!inv.paid && inv.kind === "invoice" && !inv.credited && <Button variant="subtle" onClick={() => setCrediting(inv)}>Avoir</Button>}
                   </td>
                 </tr>
               ))}
@@ -195,6 +203,30 @@ function PreviewDialog({ invoice, onClose, onError }: { invoice: Invoice; onClos
         <Button onClick={save}><Icon name="download" size={16} />Enregistrer le PDF</Button>
         <Button variant="primary" onClick={onClose}>Fermer</Button>
       </footer>
+    </Dialog>
+  );
+}
+
+/** An avoir cancels the invoice in full: the revenue and the VAT are reversed. */
+function CreditDialog({ invoice, onClose, onDone, onError }: {
+  invoice: Invoice; onClose: () => void; onDone: () => void; onError: (m: string) => void;
+}) {
+  const [date, setDate] = useState(today());
+  const [reason, setReason] = useState("");
+  return (
+    <Dialog title={`Avoir sur ${invoice.number}`} onClose={onClose}>
+      <form className="form" onSubmit={async (e: FormEvent) => {
+        e.preventDefault();
+        try { await api.credit(invoice.id, date, reason); onDone(); } catch (err) { onError(String(err)); }
+      }}>
+        <p className="muted">Annule la facture de {fmt(invoice.total_ttc)} en totalité.</p>
+        <Field label="Date de l'avoir"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+        <Field label="Motif"><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <footer className="form-actions">
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit">Émettre l'avoir</Button>
+        </footer>
+      </form>
     </Dialog>
   );
 }

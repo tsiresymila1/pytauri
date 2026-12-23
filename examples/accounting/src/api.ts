@@ -8,10 +8,24 @@ export type EntryLine = { code: string; name: string; debit: number; credit: num
 export type Entry = { id: number; date: string; label: string; reference: string; journal: string; lines: EntryLine[] };
 export const JOURNALS: Record<string, string> = { VT: "Ventes", AC: "Achats", BQ: "Banque", OD: "Opérations diverses" };
 export type Aged = { contact: string; buckets: number[]; total: number };
+export type QuoteLine = { description: string; quantity: number; unit_price: number; vat_rate: number };
+export type Quote = {
+  id: number; number: string; contact_id: number; contact: string; date: string; valid_until: string;
+  status: "draft" | "sent" | "accepted" | "refused" | "invoiced"; total_ht: number; total_vat: number; total_ttc: number;
+  invoice_id: number | null; lines: QuoteLine[];
+};
+export type OpenLine = { id: number; date: string; label: string; reference: string; third: string; amount: number };
+export type LetterGroup = { letter: string; lines: { date: string; label: string; amount: number }[] };
+export type Reminder = {
+  contact_id: number; contact: string; total: number; level: string;
+  invoices: { number: string; due: string; amount: number; days_late: number; level: string }[];
+};
+export type Asset = { id: number; label: string; acquired: string; cost: number; years: number; account_code: string; yearly: number };
 export type InvoiceLine = { id: number; description: string; quantity: number; unit_price: number; vat_rate: number };
 export type Invoice = {
   id: number; number: string; contact: string; contact_id: number; date: string; due: string;
   total_ht: number; total_vat: number; total_ttc: number; paid: boolean; lines: InvoiceLine[];
+  kind: "invoice" | "credit"; credited: boolean; refers_to: number | null;
 };
 export type TrialRow = { code: string; name: string; kind: Kind; debit: number; credit: number };
 export type Amount = { code: string; name: string; amount: number };
@@ -60,6 +74,22 @@ export const api = {
   documentsDir: () => pyInvoke<string>("documents_dir"),
   exportFec: (year: string) => pyInvoke<string>("export_fec", { year }),
   aged: (asOf: string) => pyInvoke<Aged[]>("aged_receivables", { as_of: asOf }),
+  credit: (id: number, date: string, reason: string) => pyInvoke<{ id: number; number: string }>("invoice_credit", { id, date, reason }),
+  quotes: () => pyInvoke<Quote[]>("quotes"),
+  quoteCreate: (body: { contact_id: number; date: string; valid_until: string; lines: QuoteLine[] }) =>
+    pyInvoke<{ id: number; number: string }>("quote_create", body),
+  quoteStatus: (id: number, status: string) => pyInvoke<Quote>("quote_status", { id, status }),
+  quoteToInvoice: (id: number, date: string, due: string) => pyInvoke<{ id: number; number: string }>("quote_to_invoice", { id, date, due }),
+  lettingOpen: (account: string, contactId?: number | null) => pyInvoke<OpenLine[]>("lettering_open", { account, contact_id: contactId ?? null }),
+  lettering: (account: string) => pyInvoke<LetterGroup[]>("lettering_list", { account }),
+  letter: (lineIds: number[]) => pyInvoke<string>("lettering_letter", { line_ids: lineIds }),
+  unletter: (letter: string) => pyInvoke<number>("lettering_unletter", { letter }),
+  reminders: (asOf: string) => pyInvoke<Reminder[]>("reminders", { as_of: asOf }),
+  reminderPreview: (contactId: number, asOf: string) => pyInvoke<string>("reminder_preview", { contact_id: contactId, as_of: asOf }),
+  reminderSave: (contactId: number, asOf: string) => pyInvoke<string>("reminder_save", { contact_id: contactId, as_of: asOf }),
+  assets: () => pyInvoke<Asset[]>("assets"),
+  assetCreate: (a: { label: string; acquired: string; cost: number; years: number; account_code?: string }) => pyInvoke<Asset>("asset_create", a),
+  depreciationBook: (year: string) => pyInvoke<{ entries: number[] }>("depreciation_book", { year }),
   ca3: (start: string, end: string) => pyInvoke<Ca3>("ca3", { start, end }),
   bankImport: (text: string) => pyInvoke<{ added: number; read: number }>("bank_import", { text }),
   bankReconcile: () => pyInvoke<Reconciliation>("bank_reconcile"),

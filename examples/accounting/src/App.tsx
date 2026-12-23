@@ -4,6 +4,9 @@ import { currentYear } from "./api";
 import { Icon, type IconName } from "./Icon";
 import { Bank } from "./views/Bank";
 import { Accounts } from "./views/Accounts";
+import { Assets } from "./views/Assets";
+import { Lettering } from "./views/Lettering";
+import { Quotes } from "./views/Quotes";
 import { Contacts } from "./views/Contacts";
 import { Dashboard } from "./views/Dashboard";
 import { Invoices } from "./views/Invoices";
@@ -21,6 +24,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     items: [
       { id: "dashboard", label: "Tableau de bord", icon: "dashboard", view: Dashboard },
       { id: "invoices", label: "Factures", icon: "invoice", view: Invoices, create: "Nouvelle facture" },
+      { id: "quotes", label: "Devis", icon: "invoice", view: Quotes, create: "Nouveau devis" },
       { id: "journal", label: "Journal", icon: "journal", view: Journal, create: "Nouvelle écriture" },
       { id: "contacts", label: "Tiers", icon: "contacts", view: Contacts, create: "Nouveau tiers" },
     ],
@@ -29,6 +33,8 @@ const GROUPS: { title: string; items: Section[] }[] = [
     title: "Comptabilité",
     items: [
       { id: "accounts", label: "Plan comptable", icon: "list", view: Accounts, create: "Nouveau compte" },
+      { id: "lettering", label: "Lettrage", icon: "link", view: Lettering },
+      { id: "assets", label: "Immobilisations", icon: "book", view: Assets, create: "Nouvelle immobilisation" },
       { id: "bank", label: "Banque", icon: "bank", view: Bank },
       { id: "reports", label: "Rapports & TVA", icon: "reports", view: Reports },
     ],

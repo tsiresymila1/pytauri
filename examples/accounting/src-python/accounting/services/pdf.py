@@ -57,7 +57,7 @@ def invoice_pdf(
     pdf.cell(
         72,
         8,
-        _txt(f"Facture {invoice.number}"),
+        _txt(f"{'Avoir' if invoice.kind == 'credit' else 'Facture'} {invoice.number}"),
         align="R",
         new_x="LMARGIN",
         new_y="NEXT",

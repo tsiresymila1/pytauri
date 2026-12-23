@@ -135,3 +135,20 @@ def invoice_preview(body: InvoiceRef) -> str:
             )
         except LedgerError as e:
             raise fail(e) from e
+
+
+class CreditIn(BaseModel):
+    id: int
+    date: str
+    reason: str = ""
+
+
+@commands.command()
+def invoice_credit(body: CreditIn) -> dict[str, Any]:
+    """Issue a credit note (avoir) cancelling the invoice in full."""
+    try:
+        with db.write_lock, db.session() as session:
+            credit = service.issue_credit_note(session, body.id, body.date, body.reason)
+            return {"id": credit.id, "number": credit.number}
+    except LedgerError as e:
+        raise fail(e) from e

@@ -284,3 +284,7 @@ textarea { width: 100%; padding: 8px 10px; border-radius: var(--radius); border:
 .nav-group:last-of-type { margin-bottom: auto; }
 .theme-toggle { margin-top: 18px; color: var(--muted); }
 .theme-toggle:hover { color: var(--text); }
+
+.letter-group { margin-bottom: 14px; }
+.letter-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.table tr.clickable td:first-child { width: 36px; }
