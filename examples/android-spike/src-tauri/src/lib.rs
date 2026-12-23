@@ -1,7 +1,7 @@
 // Spike: CPython embedded in a Tauri Android app, Python owns the Tauri event loop.
 //
-// The Python root (stdlib + site-packages) is packed into the APK as assets
-// under `assets/python/` (see `scripts/stage-python-assets.sh`). On first launch
+// The Python root (stdlib + site-packages) is packed into the APK as one zip,
+// `assets/python.zip` (see `scripts/stage-python-assets.sh`). On first launch
 // it is extracted to the app files dir, then the interpreter starts on it.
 
 use std::{
@@ -15,8 +15,8 @@ use pyo3::wrap_pymodule;
 
 /// Marks a completed extraction; a new app version re-extracts.
 const EXTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Entries under this prefix in the APK are the Python root.
-const APK_PYTHON_PREFIX: &str = "assets/python/";
+/// The Python root, as one stored zip. Loose assets would lose `_*` dirs (e.g. `zipfile/_path`) to aapt.
+const APK_PYTHON_ZIP: &str = "assets/python.zip";
 
 // In-memory `ext_mod`, same wiring as `examples/tauri-app`: exports `pytauri` to Python.
 #[pyo3::pymodule(gil_used = false)]
@@ -53,23 +53,25 @@ fn apk_path() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no .apk in /proc/self/maps"))
 }
 
-/// Extracts the APK's `assets/python/` tree to `root`, unless already done for this version.
+/// Extracts the APK's `assets/python.zip` to `root`, unless already done for this version.
 fn ensure_python_root(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let marker = root.join(".extracted");
     if fs::read_to_string(&marker).ok().as_deref() == Some(EXTRACT_VERSION) {
         return Ok(());
     }
 
-    let apk = apk_path()?;
-    let mut archive = zip::ZipArchive::new(File::open(&apk)?)?;
+    // Copy the inner zip out of the APK first: `ZipArchive` needs a seekable file.
+    // The files dir may not exist yet on a fresh install.
     fs::create_dir_all(root)?;
+    let zip_path = root.with_extension("zip");
+    let mut apk = zip::ZipArchive::new(File::open(apk_path()?)?)?;
+    io::copy(&mut apk.by_name(APK_PYTHON_ZIP)?, &mut File::create(&zip_path)?)?;
+
+    let mut archive = zip::ZipArchive::new(File::open(&zip_path)?)?;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
-        let Some(rel) = entry.name().strip_prefix(APK_PYTHON_PREFIX) else {
-            continue;
-        };
         // Only plain components: no `..`, no absolute paths, so an entry cannot escape `root`.
-        let rel = PathBuf::from(rel);
+        let rel = PathBuf::from(entry.name());
         if !rel.components().all(|c| matches!(c, Component::Normal(_))) {
             return Err(format!("unsafe path in APK: {}", rel.display()).into());
         }
@@ -83,6 +85,7 @@ fn ensure_python_root(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
             io::copy(&mut entry, &mut File::create(&dest)?)?;
         }
     }
+    fs::remove_file(&zip_path)?;
     fs::write(&marker, EXTRACT_VERSION)?;
     Ok(())
 }
