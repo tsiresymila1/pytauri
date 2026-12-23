@@ -75,6 +75,9 @@ export default function App() {
 
   return (
     <div className="window">
+      {/* macOS overlay title bar: the web view covers it, so this strip keeps dragging and
+          the double-click zoom (maximize) working, like a native title bar */}
+      <div className="titlebar" data-tauri-drag-region />
       <nav className="sidebar" aria-label="Sections">
         <div className="brand">
           <img src={appIcon} alt="" width={28} height={28} />
