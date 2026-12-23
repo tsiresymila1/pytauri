@@ -319,6 +319,23 @@ def _add_fastapi(dest: Path, name: str, package: str) -> None:
     init.write_text(text, "utf-8")
 
 
+def _add_mobile(dest: Path, name: str, package: str, identifier: str) -> None:
+    """Make the project a mobile app: Rust `src-tauri/` (mobile entry), Python on `pytauri` only."""
+    _render(
+        _TEMPLATES / "mobile",
+        dest,
+        {"name": name, "package": package, "identifier": identifier, "title": name},
+        flavor="ts",
+    )
+    pyproject = dest / "pyproject.toml"
+    text = pyproject.read_text("utf-8")
+    desktop = '    "pytauri-next-wheel >= 0.9.8",  # brings pytauri-next\n'
+    assert text.count(desktop) == 1, desktop
+    text = text.replace(desktop, '    "pytauri-next >= 0.9.8",  # the pytauri API; mobile has no desktop wheel\n')
+    text = text.replace("A desktop app built", "A mobile app built")
+    pyproject.write_text(text, "utf-8")
+
+
 def _add_js_dependencies(package_json: Path, name: str | None) -> None:
     data: dict[str, Any] = json.loads(package_json.read_text("utf-8"))
     if name is not None:
@@ -370,6 +387,7 @@ def new(  # noqa: C901, PLR0912
     template: str | None = None,
     identifier: str | None = None,
     fastapi: bool | None = None,
+    mobile: bool = False,
     yes: bool = False,
     force: bool = False,
     create_vite: bool = True,
@@ -469,6 +487,8 @@ def new(  # noqa: C901, PLR0912
     )
     if fastapi:
         _add_fastapi(dest, name, package)
+    if mobile:
+        _add_mobile(dest, name, package, identifier or f"com.{name}.app")
     _add_js_dependencies(dest / "package.json", name)
     if pm.name == "yarn":
         # like create-tauri-app: Plug'n'Play breaks TypeScript's type lookup

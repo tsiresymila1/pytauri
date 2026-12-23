@@ -743,6 +743,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         default=None,
         help="add a FastAPI server inside the app (asked if not given)",
     )
+    p.add_argument(
+        "--mobile",
+        action="store_true",
+        help="a mobile app (Android): Rust src-tauri/ and Python on pytauri only",
+    )
     p.add_argument("-y", "--yes", action="store_true", help="use defaults, do not ask")
     p.add_argument(
         "-f", "--force", action="store_true", help="overwrite the target directory"
@@ -981,6 +986,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
                 template=args.template,
                 identifier=args.identifier,
                 fastapi=args.fastapi,
+                mobile=args.mobile,
                 yes=args.yes,
                 force=args.force,
             )
