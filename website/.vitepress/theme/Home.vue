@@ -213,6 +213,20 @@ onBeforeUnmount(() => stop());
       </div>
     </section>
 
+    <!-- showcase -->
+    <section class="block oss">
+      <h2 class="title">Built with it.</h2>
+      <p>
+        <b>Video Downloader</b>: search, watch and save videos, in Python with yt-dlp and a
+        React UI. A 35 MB installer for macOS, Linux and Windows that updates itself in the
+        background. Its source is an example of the repository.
+      </p>
+      <div class="actions">
+        <a class="btn metal" href="https://github.com/tsiresymila1/pytauri/releases/latest">Download the app</a>
+        <a class="btn dark" href="https://github.com/tsiresymila1/pytauri/tree/main/examples/video-downloader">Read the code</a>
+      </div>
+    </section>
+
     <!-- open source -->
     <section class="block oss">
       <h2 class="title">Independent, open source.</h2>

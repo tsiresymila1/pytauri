@@ -2,6 +2,14 @@
 
 # pytauri-next
 
+[![PyPI: pytauri-next-wheel](https://img.shields.io/pypi/v/pytauri-next-wheel?label=pytauri-next-wheel)](https://pypi.org/project/pytauri-next-wheel/)
+[![PyPI: pytauri-next-cli](https://img.shields.io/pypi/v/pytauri-next-cli?label=pytauri-next-cli)](https://pypi.org/project/pytauri-next-cli/)
+[![npm: pytauri-next](https://img.shields.io/npm/v/pytauri-next?label=npm%20pytauri-next)](https://www.npmjs.com/package/pytauri-next)
+[![Python](https://img.shields.io/pypi/pyversions/pytauri-next-wheel)](https://pypi.org/project/pytauri-next-wheel/)
+[![Desktop tests](https://github.com/tsiresymila1/pytauri/actions/workflows/desktop-test.yml/badge.svg)](https://github.com/tsiresymila1/pytauri/actions/workflows/desktop-test.yml)
+[![Bundle e2e](https://github.com/tsiresymila1/pytauri/actions/workflows/bundle-e2e.yml/badge.svg)](https://github.com/tsiresymila1/pytauri/actions/workflows/bundle-e2e.yml)
+[![Docs](https://img.shields.io/badge/docs-pytauri--next.vercel.app-blue)](https://pytauri-next.vercel.app/)
+
 [Tauri] bindings for Python through [PyO3], with a CLI to create, run, test, bundle and ship apps, including Android.
 
 pytauri-next is a community fork of [PyTauri](https://github.com/pytauri/pytauri) by Sean Wang ([WSH032](https://github.com/WSH032)). It is maintained at <https://github.com/tsiresymila1/pytauri>. Import names are unchanged (`import pytauri`, `use pytauri::...`); the packages are published under new names (see [Packages](#packages)).
