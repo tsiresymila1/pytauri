@@ -413,20 +413,27 @@ def run(
             on the event loop of the commands: tickers, a FastAPI/uvicorn server...
             They are cancelled when the app exits, then awaited for up to
             `shutdown_timeout` seconds.
-        setup: called with the app handle once the app is built (sync or async).
+        setup: called with the app handle when the app starts, its windows created
+            (`Manager.get_webview_window(app_handle, "main")`): tray icon, menus...
+            An async `setup` is started on the event loop, not awaited.
         shutdown_timeout: seconds to wait for the background tasks to finish.
     """
     with start_blocking_portal("asyncio") as portal:
+
+        def on_setup(handle: AppHandle) -> None:
+            # Tauri's setup hook, on the main thread: waiting here for the event loop
+            # could deadlock with window calls made there, so async setup is not awaited
+            result = setup(handle) if setup is not None else None
+            if isinstance(result, Awaitable):
+                portal.start_task_soon(_setup_task, cast("Awaitable[Any]", result))
+
         app = builder_factory().build(
             context=context_factory(commands.app_dir),
             invoke_handler=commands.generate_handler(portal),
             plugins=commands.native_plugins,
+            setup=on_setup,
         )
         handle = app.handle()
-        if setup is not None:
-            result = setup(handle)
-            if isinstance(result, Awaitable):
-                portal.call(_await, cast("Awaitable[Any]", result))
         future, scope = portal.start_task(_supervise, background, handle)
         try:
             return app.run_return()
@@ -461,5 +468,8 @@ async def _guarded(task: Background, handle: AppHandle) -> None:
         _logger.exception("background task %s failed", getattr(task, "__name__", task))
 
 
-async def _await(awaitable: Awaitable[Any]) -> Any:
-    return await awaitable
+async def _setup_task(awaitable: Awaitable[Any]) -> None:
+    try:
+        await awaitable
+    except Exception:
+        _logger.exception("async setup failed")

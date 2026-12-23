@@ -244,6 +244,7 @@ nav:
       - Events & Channels: develop/calling-frontend.md
       - State: develop/state.md
       - Background Tasks: develop/background.md
+      - Tray & Menus: develop/tray-menu.md
       - Configuration: develop/configuration.md
       - Plugins:
           - develop/plugins.md
