@@ -461,7 +461,7 @@ class Commands(_PyCommands):
         return register
 
 
-def run(
+def run(  # noqa: C901
     commands: Commands,
     /,
     *,
@@ -491,7 +491,13 @@ def run(
         def on_setup(handle: AppHandle) -> None:
             # Tauri's setup hook, on the main thread: waiting here for the event loop
             # could deadlock with window calls made there, so async setup is not awaited
-            result = setup(handle) if setup is not None else None
+            try:
+                result = setup(handle) if setup is not None else None
+            except Exception:
+                # raising into Tauri's setup hook aborts the process, without traceback
+                _logger.exception("setup failed")
+                handle.exit(1)
+                return
             if isinstance(result, Awaitable):
                 portal.start_task_soon(_setup_task, cast("Awaitable[Any]", result))
 
