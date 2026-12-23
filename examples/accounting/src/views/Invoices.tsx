@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { addDays, api, fmt, parseCents, today, type Contact, type Invoice } from "../api";
-import { Button, Card, Empty, Field, Notice, useLoad } from "../ui";
+import { Icon } from "../Icon";
+import { Button, Card, Dialog, Empty, Field, Notice, useLoad } from "../ui";
 
 const VAT_RATES = [0, 5.5, 10, 20];
 type Row = { description: string; quantity: string; price: string; vat: number };
@@ -10,6 +11,7 @@ export function Invoices({ year }: { year: string }) {
   const contacts = useLoad(() => api.contacts(), []);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Invoice | null>(null);
 
   useEffect(() => {
     const open = () => setCreating(true);
@@ -29,18 +31,17 @@ export function Invoices({ year }: { year: string }) {
 
   return (
     <>
+      {preview && <PreviewDialog invoice={preview} onClose={() => setPreview(null)} onError={setError} />}
       {creating && (
         <NewInvoice customers={(contacts.data ?? []).filter((c) => c.is_customer)} year={year}
           onDone={() => { setCreating(false); invoices.reload(); }} onCancel={() => setCreating(false)} />
       )}
-      <Card title={`Factures ${year}`} actions={
+      <Card title={`Factures ${year}`} icon="invoice" actions={
         <>
-          <Button onClick={() => api.exportCsv("trial-balance", year)}>Exporter CSV</Button>
-          {!creating && <Button variant="primary" onClick={() => setCreating(true)}>Nouvelle facture</Button>}
         </>
       }>
         {(error || invoices.error) && <Notice>{error ?? invoices.error}</Notice>}
-        {invoices.data?.length === 0 && <Empty>Aucune facture pour {year}.</Empty>}
+        {invoices.data?.length === 0 && <Empty icon="invoice">Aucune facture pour {year}. Créez la première avec le bouton en haut.</Empty>}
         {invoices.data && invoices.data.length > 0 && (
           <table className="table">
             <thead>
@@ -57,7 +58,10 @@ export function Invoices({ year }: { year: string }) {
                   <td className="num">{fmt(inv.total_ttc)}</td>
                   <td><span className={`pill ${inv.paid ? "paid" : inv.due < today() ? "late" : "open"}`}>
                     {inv.paid ? "Payée" : inv.due < today() ? "En retard" : "À encaisser"}</span></td>
-                  <td>{!inv.paid && <Button variant="subtle" onClick={() => pay(inv)}>Encaisser</Button>}</td>
+                  <td className="row-actions">
+                    <Button variant="subtle" onClick={() => setPreview(inv)} aria-label="Aperçu"><Icon name="eye" size={16} />Aperçu</Button>
+                    {!inv.paid && <Button variant="subtle" onClick={() => pay(inv)}><Icon name="check" size={16} />Encaisser</Button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -112,7 +116,7 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
   }
 
   return (
-    <Card title="Nouvelle facture">
+    <Card title="Nouvelle facture" icon="invoice">
       <form className="form" onSubmit={submit}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
@@ -158,5 +162,39 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
         </footer>
       </form>
     </Card>
+  );
+}
+
+/** The invoice PDF in a sheet: rendered by Python, shown by the webview's PDF view. */
+function PreviewDialog({ invoice, onClose, onError }: { invoice: Invoice; onClose: () => void; onError: (m: string) => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let created: string | null = null;
+    api.invoicePreview(invoice.id).then((b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      created = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      setUrl(created);
+    }, (e: unknown) => onError(String(e)));
+    return () => { if (created) URL.revokeObjectURL(created); };
+  }, [invoice.id, onError]);
+
+  async function save() {
+    try {
+      await api.reveal(await api.invoicePdf(invoice.id));
+    } catch (e) {
+      onError(String(e));
+    }
+  }
+
+  return (
+    <Dialog title={`Facture ${invoice.number}`} wide onClose={onClose}>
+      <div className="pdf-frame">
+        {url ? <iframe title={`Facture ${invoice.number}`} src={url} /> : <p className="muted">Génération du PDF…</p>}
+      </div>
+      <footer className="form-actions">
+        <Button onClick={save}><Icon name="download" size={16} />Enregistrer le PDF</Button>
+        <Button variant="primary" onClick={onClose}>Fermer</Button>
+      </footer>
+    </Dialog>
   );
 }

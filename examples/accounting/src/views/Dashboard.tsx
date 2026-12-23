@@ -12,15 +12,15 @@ export function Dashboard({ year }: { year: string }) {
   return (
     <>
       <div className="stats">
-        <Stat label="Chiffre d'affaires" value={fmt(s.revenue)} />
-        <Stat label="Charges" value={fmt(s.expense)} />
-        <Stat label="Résultat" value={fmt(s.result)} tone={s.result >= 0 ? "good" : "bad"} />
-        <Stat label="Créances clients" value={fmt(s.receivable)} />
-        <Stat label="Trésorerie" value={fmt(s.cash)} />
-        <Stat label="Factures en retard" value={`${s.overdue_invoices} · ${fmt(s.overdue_amount)}`} tone={s.overdue_invoices ? "bad" : undefined} />
+        <Stat label="Chiffre d'affaires" value={fmt(s.revenue)} icon="up" />
+        <Stat label="Charges" value={fmt(s.expense)} icon="money" />
+        <Stat label="Résultat" value={fmt(s.result)} tone={s.result >= 0 ? "good" : "bad"} icon="reports" />
+        <Stat label="Créances clients" value={fmt(s.receivable)} icon="invoice" />
+        <Stat label="Trésorerie" value={fmt(s.cash)} icon="bank" />
+        <Stat label="Factures en retard" value={`${s.overdue_invoices} · ${fmt(s.overdue_amount)}`} tone={s.overdue_invoices ? "bad" : undefined} icon="warning" />
       </div>
       <div className="grid-2">
-        <Card title="Dernières factures">
+        <Card title="Dernières factures" icon="invoice">
           {invoices.data?.length === 0 && <Empty>Aucune facture.</Empty>}
           <ul className="list">
             {invoices.data?.slice(0, 6).map((i) => (
@@ -28,7 +28,7 @@ export function Dashboard({ year }: { year: string }) {
             ))}
           </ul>
         </Card>
-        <Card title="Dernières écritures">
+        <Card title="Dernières écritures" icon="journal">
           {entries.data?.length === 0 && <Empty>Aucune écriture.</Empty>}
           <ul className="list">
             {entries.data?.slice(0, 6).map((e) => (

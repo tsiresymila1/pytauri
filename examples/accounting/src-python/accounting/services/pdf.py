@@ -1,0 +1,164 @@
+"""The invoice as a PDF, with the seller's legal mentions (core fonts: Latin-1 only)."""
+
+from fpdf import FPDF
+from sqlmodel import Session, select
+
+from accounting.errors import LedgerError
+from accounting.models import Company, Contact, Invoice, InvoiceLine
+
+
+def _txt(value: str) -> str:
+    """Core PDF fonts cover Latin-1: map the usual symbols, replace anything else."""
+    table = {
+        "\u20ac": "EUR",  # euro sign
+        "\u2019": "'",
+        "\u2018": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2026": "...",
+    }
+    for k, v in table.items():
+        value = value.replace(k, v)
+    return value.encode("latin-1", "replace").decode("latin-1")
+
+
+def _eur(cents: int) -> str:
+    return _txt(f"{cents / 100:,.2f}".replace(",", " ").replace(".", ",") + " EUR")
+
+
+def invoice_pdf(
+    invoice: Invoice, contact: Contact, lines: list[InvoiceLine], company: Company
+) -> bytes:
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+    pdf.set_margins(18, 18, 18)
+
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(
+        0, 9, _txt(company.name or "Mon entreprise"), new_x="LMARGIN", new_y="NEXT"
+    )
+    pdf.set_font("Helvetica", "", 9)
+    for part in (
+        *company.address.splitlines(),
+        f"SIRET : {company.siret}" if company.siret else "",
+        f"N° TVA intracommunautaire : {company.vat_number}"
+        if company.vat_number
+        else "",
+        company.email,
+    ):
+        if part:
+            pdf.cell(0, 4.5, _txt(part), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_xy(120, 18)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(
+        72,
+        8,
+        _txt(f"Facture {invoice.number}"),
+        align="R",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_x(120)
+    pdf.cell(
+        72, 5, _txt(f"Date : {invoice.date}"), align="R", new_x="LMARGIN", new_y="NEXT"
+    )
+    pdf.set_x(120)
+    pdf.cell(
+        72,
+        5,
+        _txt(f"Échéance : {invoice.due}"),
+        align="R",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+
+    pdf.ln(12)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(0, 5, "Facturé à", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 5, _txt(contact.name), new_x="LMARGIN", new_y="NEXT")
+    if contact.tax_id:
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(
+            0,
+            5,
+            _txt(f"N° TVA / SIRET : {contact.tax_id}"),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+
+    pdf.ln(8)
+    widths = (84, 16, 26, 14, 28)
+    head = ("Description", "Qté", "Prix HT", "TVA", "Total HT")
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_fill_color(240, 240, 240)
+    for w, h in zip(widths, head, strict=True):
+        pdf.cell(
+            w, 7, h, border="B", fill=True, align="L" if h == "Description" else "R"
+        )
+    pdf.ln()
+    pdf.set_font("Helvetica", "", 9)
+    for line in lines:
+        total = line.quantity * line.unit_price
+        pdf.cell(widths[0], 6.5, _txt(line.description)[:60], border="B")
+        pdf.cell(widths[1], 6.5, str(line.quantity), border="B", align="R")
+        pdf.cell(widths[2], 6.5, _eur(line.unit_price), border="B", align="R")
+        pdf.cell(widths[3], 6.5, f"{line.vat_rate} %", border="B", align="R")
+        pdf.cell(
+            widths[4],
+            6.5,
+            _eur(total),
+            border="B",
+            align="R",
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+
+    pdf.ln(4)
+    for label, value, bold in (
+        ("Total HT", invoice.total_ht, False),
+        ("TVA", invoice.total_vat, False),
+        ("Total TTC", invoice.total_ttc, True),
+    ):
+        pdf.set_font("Helvetica", "B" if bold else "", 10)
+        pdf.set_x(120)
+        pdf.cell(44, 6, label)
+        pdf.cell(28, 6, _eur(value), align="R", new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(10)
+    pdf.set_font("Helvetica", "", 9)
+    if company.iban:
+        pdf.cell(
+            0,
+            5,
+            _txt(f"Règlement par virement : {company.iban}"),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+    if company.legal_mention:
+        pdf.multi_cell(
+            0, 4.5, _txt(company.legal_mention), new_x="LMARGIN", new_y="NEXT"
+        )
+    return bytes(pdf.output())
+
+
+def render_invoice(session: Session, invoice_id: int) -> bytes:
+    """The PDF of an invoice, with its client and the seller's identity."""
+    inv = session.get(Invoice, invoice_id)
+    if inv is None:
+        raise LedgerError("unknown invoice")
+    contact = session.get(Contact, inv.contact_id)
+    lines = list(
+        session.exec(
+            select(InvoiceLine)
+            .where(InvoiceLine.invoice_id == inv.id)
+            .order_by(InvoiceLine.id)
+        )
+    )
+    company = session.get(Company, 1) or Company(id=1)
+    return invoice_pdf(inv, contact, lines, company)

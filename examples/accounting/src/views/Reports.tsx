@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, fmt, type Amount, type Kind } from "../api";
+import { Icon } from "../Icon";
 import { Button, Card, Empty, Field, Notice, Stat, useLoad } from "../ui";
 
 const TABS = [
@@ -7,7 +8,7 @@ const TABS = [
   ["income", "Compte de résultat"],
   ["balance", "Bilan"],
   ["ledger", "Grand livre"],
-  ["vat", "TVA"],
+  ["vat", "TVA (CA3)"],
   ["close", "Clôture"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -36,7 +37,7 @@ function TrialBalance({ year }: { year: string }) {
   const rows = useLoad(() => api.trialBalance(year), [year]);
   const totals = rows.data?.reduce((t, r) => ({ d: t.d + r.debit, c: t.c + r.credit }), { d: 0, c: 0 });
   return (
-    <Card title={`Balance ${year}`} actions={<Button onClick={() => api.exportCsv("trial-balance", year)}>Exporter CSV</Button>}>
+    <Card title={`Balance ${year}`} icon="reports" actions={<Button onClick={() => api.exportCsv("trial-balance", year)}><Icon name="download" size={16} />Exporter CSV</Button>}>
       {rows.error && <Notice>{rows.error}</Notice>}
       {rows.data?.length === 0 && <Empty>Aucune écriture pour {year}.</Empty>}
       {rows.data && rows.data.length > 0 && (
@@ -77,7 +78,7 @@ function Income({ year }: { year: string }) {
   if (!d.data) return d.error ? <Notice>{d.error}</Notice> : null;
   const r = d.data;
   return (
-    <Card title={`Compte de résultat ${year}`}>
+    <Card title={`Compte de résultat ${year}`} icon="reports">
       <Lines title="Produits" items={r.revenue} total={r.total_revenue} />
       <Lines title="Charges" items={r.expense} total={r.total_expense} />
       <p className={`result ${r.result >= 0 ? "good" : "bad"}`}>Résultat : {fmt(r.result)}</p>
@@ -92,10 +93,10 @@ function BalanceSheet({ year }: { year: string }) {
   const sum = (xs: Amount[]) => xs.reduce((s, x) => s + x.amount, 0);
   return (
     <div className="grid-2">
-      <Card title="Actif">
+      <Card title="Actif" icon="bank">
         <Lines title="Total actif" items={b.assets} total={b.total_assets} />
       </Card>
-      <Card title="Passif">
+      <Card title="Passif" icon="bank">
         <Lines title="Capitaux propres" items={b.equity} total={sum(b.equity)} />
         <Lines title="Dettes" items={b.liabilities} total={sum(b.liabilities)} />
         <table className="table compact"><tbody><tr className="sum"><td>Résultat de l'exercice</td><td className="num">{fmt(b.result)}</td></tr>
@@ -113,7 +114,7 @@ function GeneralLedger({ year }: { year: string }) {
   const [code, setCode] = useState("512");
   const d = useLoad(() => api.ledger(code, year), [code, year]);
   return (
-    <Card title="Grand livre" actions={
+    <Card title="Grand livre" icon="book" actions={
       <select value={code} onChange={(e) => setCode(e.target.value)} aria-label="Compte">
         {accounts.data?.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}
       </select>
@@ -137,18 +138,47 @@ function GeneralLedger({ year }: { year: string }) {
 }
 
 function Vat({ year }: { year: string }) {
-  const v = useLoad(() => api.vat(year), [year]);
-  if (!v.data) return v.error ? <Notice>{v.error}</Notice> : null;
-  const d = v.data;
+  const [start, setStart] = useState(`${year}-01-01`);
+  const [end, setEnd] = useState(`${year}-12-31`);
+  // shown right away for the whole year; "Calculer" changes the period
+  const [shown, setShown] = useState<{ start: string; end: string }>({ start: `${year}-01-01`, end: `${year}-12-31` });
+  const v = useLoad(() => api.ca3(shown.start, shown.end), [shown.start, shown.end]);
   return (
-    <Card title={`TVA ${year}`} actions={<span className="muted">Montants hors taxes en centimes affichés en euros</span>}>
-      <div className="stats">
-        <Stat label="TVA collectée" value={fmt(d.collected)} />
-        <Stat label="TVA déductible" value={fmt(d.deductible)} />
-        <Stat label={d.due >= 0 ? "TVA à payer" : "Crédit de TVA"} value={fmt(Math.abs(d.due))}
-          tone={d.due > 0 ? "bad" : "good"} />
-      </div>
-      <p className="muted">Calcul sur les comptes 44571 et 44566 (écritures de l'exercice). Pas encore de détail par taux.</p>
+    <Card title="Déclaration TVA (récapitulatif CA3)" icon="percent">
+      <form className="form" onSubmit={(e) => { e.preventDefault(); setShown({ start, end }); }}>
+        <div className="grid-3">
+          <Field label="Du"><input type="date" value={start} onChange={(e) => setStart(e.target.value)} required /></Field>
+          <Field label="Au"><input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required /></Field>
+          <Field label=" "><Button variant="primary" type="submit"><Icon name="percent" size={16} />Calculer</Button></Field>
+        </div>
+      </form>
+      {v.error && <Notice>{v.error}</Notice>}
+      {v.data && (
+        <>
+          <h3 className="subhead">Ventes par taux (factures émises sur la période)</h3>
+          {v.data.sales.length === 0 ? <Empty>Aucune facture sur la période.</Empty> : (
+            <table className="table compact">
+              <thead><tr><th>Taux</th><th className="num">Base HT</th><th className="num">TVA</th></tr></thead>
+              <tbody>
+                {v.data.sales.map((r) => (
+                  <tr key={r.rate}><td>{r.rate} %</td><td className="num">{fmt(r.base)}</td><td className="num">{fmt(r.vat)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <div className="stats">
+            <Stat label="TVA brute (collectée)" value={fmt(v.data.collected)} icon="up" />
+            <Stat label="TVA déductible" value={fmt(v.data.deductible)} icon="download" />
+            <Stat label={v.data.due >= 0 ? "TVA à payer" : "Crédit de TVA à reporter"}
+              value={fmt(Math.abs(v.data.due))} tone={v.data.due > 0 ? "bad" : "good"} />
+          </div>
+          {!v.data.consistent && (
+            <Notice>Écart entre les factures ({fmt(v.data.collected)}) et le journal ({fmt(v.data.journal_collected)}) sur la période : vérifiez les écritures manuelles sur le compte 44571.</Notice>
+          )}
+          <p className="muted">Récapitulatif pour remplir la CA3 : ce n'est pas le formulaire officiel, à déposer sur impots.gouv.fr.
+            La TVA déductible vient des écritures du compte 44566, sans détail par taux.</p>
+        </>
+      )}
     </Card>
   );
 }
@@ -174,7 +204,7 @@ function YearEnd({ year }: { year: string }) {
 
   if (!d.data) return d.error ? <Notice>{d.error}</Notice> : null;
   return (
-    <Card title={`Clôture ${year}`}>
+    <Card title={`Clôture ${year}`} icon="lock">
       {error && <Notice>{error}</Notice>}
       {done && <p className="good">{done}</p>}
       {d.data.closed ? (

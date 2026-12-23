@@ -1,0 +1,147 @@
+"""Reports, year end, VAT and CSV exports."""
+
+import csv
+from pathlib import Path
+from typing import Any, Optional
+
+from pydantic import BaseModel
+from sqlmodel import select
+
+from accounting import db
+from accounting.api.common import commands, fail
+from accounting.errors import LedgerError
+from accounting.models import Account, Entry, Line
+from accounting.services import closing, reports, tax
+
+
+class Year(BaseModel):
+    year: str
+
+
+class YearOpt(BaseModel):
+    year: Optional[str] = None
+
+
+class LedgerQuery(BaseModel):
+    code: str
+    year: Optional[str] = None
+
+
+class PeriodIn(BaseModel):
+    start: str
+    end: str
+
+
+class ExportIn(BaseModel):
+    report: str  # "trial-balance" | "entries"
+    year: Optional[str] = None
+
+
+def amount_csv(cents: int) -> str:
+    """Cents as the French CSV convention: "1234,50" (Excel with ';' separators)."""
+    return f"{cents / 100:.2f}".replace(".", ",")
+
+
+@commands.command()
+def dashboard(body: Year) -> dict[str, Any]:
+    with db.session() as s:
+        return reports.dashboard(s, body.year)
+
+
+@commands.command()
+def trial_balance(body: YearOpt) -> list[dict[str, Any]]:
+    with db.session() as s:
+        return reports.trial_balance(s, body.year)
+
+
+@commands.command()
+def income_statement(body: YearOpt) -> dict[str, Any]:
+    with db.session() as s:
+        return reports.income_statement(s, body.year)
+
+
+@commands.command()
+def balance_sheet(body: YearOpt) -> dict[str, Any]:
+    with db.session() as s:
+        return reports.balance_sheet(s, body.year)
+
+
+@commands.command()
+def ledger_of(body: LedgerQuery) -> dict[str, Any]:
+    try:
+        with db.session() as s:
+            return reports.ledger(s, body.code, body.year)
+    except LedgerError as e:
+        raise fail(e) from e
+
+
+@commands.command()
+def vat_summary(body: YearOpt) -> dict[str, Any]:
+    with db.session() as s:
+        return tax.vat(s, body.year)
+
+
+@commands.command()
+def ca3(body: PeriodIn) -> dict[str, Any]:
+    try:
+        with db.session() as s:
+            return tax.ca3(s, body.start, body.end)
+    except LedgerError as e:
+        raise fail(e) from e
+
+
+@commands.command()
+def close_year(body: Year) -> dict[str, Any]:
+    """Transfer the result to 120/129 and lock the year."""
+    try:
+        with db.write_lock, db.session() as s:
+            return {"entry_id": closing.close_year(s, body.year)}
+    except LedgerError as e:
+        raise fail(e) from e
+
+
+@commands.command()
+def export_csv(body: ExportIn) -> str:
+    """Write a CSV in ~/Documents/Accounting and return its path."""
+    out_dir = Path.home() / "Documents" / "Accounting"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    suffix = body.year or "all"
+    path = out_dir / f"{body.report}-{suffix}.csv"
+    with db.session() as s, path.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f, delimiter=";")
+        if body.report == "trial-balance":
+            w.writerow(["Code", "Account", "Debit", "Credit"])
+            for r in reports.trial_balance(s, body.year):
+                w.writerow(
+                    [
+                        r["code"],
+                        r["name"],
+                        amount_csv(r["debit"]),
+                        amount_csv(r["credit"]),
+                    ]
+                )
+        elif body.report == "entries":
+            w.writerow(["Date", "Reference", "Label", "Account", "Debit", "Credit"])
+            names = {a.id: a for a in s.exec(select(Account))}
+            q = (
+                select(Entry, Line)
+                .join(Line, Line.entry_id == Entry.id)
+                .order_by(Entry.date, Entry.id, Line.id)
+            )
+            for e, line in s.exec(q):
+                if body.year and not e.date.startswith(body.year):
+                    continue
+                a = names[line.account_id]
+                w.writerow(
+                    [
+                        e.date,
+                        e.reference,
+                        e.label,
+                        f"{a.code} {a.name}",
+                        amount_csv(line.debit),
+                        amount_csv(line.credit),
+                    ]
+                )
+        else:
+            raise fail(LedgerError(f"unknown report {body.report!r}"))
+    return str(path)

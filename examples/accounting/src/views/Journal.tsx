@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, fmt, parseCents, today, type Account, type Entry } from "../api";
+import { Icon } from "../Icon";
 import { Button, Card, Empty, Field, Notice, useLoad } from "../ui";
 
 type Row = { code: string; debit: string; credit: string };
@@ -22,14 +23,13 @@ export function Journal({ year }: { year: string }) {
         <NewEntry accounts={accounts.data ?? []} year={year}
           onDone={() => { setCreating(false); entries.reload(); }} onCancel={() => setCreating(false)} />
       )}
-      <Card title={`Journal ${year}`} actions={
+      <Card title={`Journal ${year}`} icon="journal" actions={
         <>
-          <Button onClick={() => api.exportCsv("entries", year)}>Exporter CSV</Button>
-          {!creating && <Button variant="primary" onClick={() => setCreating(true)}>Nouvelle écriture</Button>}
+          <Button onClick={() => api.exportCsv("entries", year)}><Icon name="download" size={16} />Exporter CSV</Button>
         </>
       }>
         {entries.error && <Notice>{entries.error}</Notice>}
-        {entries.data?.length === 0 && <Empty>Aucune écriture pour {year}.</Empty>}
+        {entries.data?.length === 0 && <Empty icon="journal">Aucune écriture pour {year}.</Empty>}
         <div className="entries">
           {entries.data?.map((e: Entry) => (
             <article key={e.id} className="entry">
@@ -97,7 +97,7 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
   }
 
   return (
-    <Card title="Nouvelle écriture">
+    <Card title="Nouvelle écriture" icon="journal">
       <form className="form" onSubmit={submit}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
@@ -120,7 +120,7 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
                   onChange={(e) => set(i, { debit: e.target.value, credit: e.target.value ? "" : r.credit })} /></td>
                 <td><input className="num" inputMode="decimal" placeholder="0,00" value={r.credit}
                   onChange={(e) => set(i, { credit: e.target.value, debit: e.target.value ? "" : r.debit })} /></td>
-                <td>{rows.length > 2 && <Button variant="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Supprimer la ligne">×</Button>}</td>
+                <td>{rows.length > 2 && <Button variant="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Supprimer la ligne"><Icon name="trash" size={16} /></Button>}</td>
               </tr>
             ))}
           </tbody>

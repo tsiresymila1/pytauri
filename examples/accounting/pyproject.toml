@@ -8,6 +8,7 @@ dependencies = [
     "sqlmodel >= 0.0.24",
     "pydantic >= 2",
     "anyio >= 4",
+    "fpdf2 >= 2.8",
 ]
 
 [project.gui-scripts]

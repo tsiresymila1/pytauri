@@ -18,7 +18,18 @@ export type Balance = {
   assets: Amount[]; liabilities: Amount[]; equity: Amount[]; result: number;
   total_assets: number; total_liabilities_equity: number;
 };
-export type Vat = { collected: number; deductible: number; due: number };
+export type Company = {
+  name: string; address: string; siret: string; vat_number: string; email: string; iban: string; legal_mention: string;
+};
+export type Ca3 = {
+  start: string; end: string; sales: { rate: number; base: number; vat: number }[]; base_total: number;
+  collected: number; deductible: number; due: number; journal_collected: number; consistent: boolean;
+};
+export type Unmatched = { id: number; date: string; label: string; amount: number };
+export type BookLine = { date: string; label: string; amount: number };
+export type Reconciliation = {
+  matched: number; unmatched_bank: Unmatched[]; unmatched_book: BookLine[]; statement_total: number;
+};
 export type Dashboard = {
   year: string; closed: boolean; revenue: number; expense: number; result: number; receivable: number; cash: number;
   open_invoices: number; overdue_invoices: number; overdue_amount: number;
@@ -38,7 +49,16 @@ export const api = {
     pyInvoke<{ id: number; number: string }>("invoice_issue", body),
   invoicePay: (id: number, date: string) => pyInvoke<{ id: number; number: string }>("invoice_pay", { id, date }),
   dashboard: (year: string) => pyInvoke<Dashboard>("dashboard", { year }),
-  vat: (year?: string) => pyInvoke<Vat>("vat_summary", { year: year ?? null }),
+  company: () => pyInvoke<Company>("company_get"),
+  companySave: (c: Company) => pyInvoke<Company>("company_save", c),
+  invoicePdf: (id: number) => pyInvoke<string>("invoice_pdf", { id }),
+  invoicePreview: (id: number) => pyInvoke<string>("invoice_preview", { id }),
+  accountSave: (a: { code: string; name: string; kind: Kind }) => pyInvoke<Account>("account_save", a),
+  reveal: (path: string) => pyInvoke<void>("reveal", { path }),
+  documentsDir: () => pyInvoke<string>("documents_dir"),
+  ca3: (start: string, end: string) => pyInvoke<Ca3>("ca3", { start, end }),
+  bankImport: (text: string) => pyInvoke<{ added: number; read: number }>("bank_import", { text }),
+  bankReconcile: () => pyInvoke<Reconciliation>("bank_reconcile"),
   closeYear: (year: string) => pyInvoke<{ entry_id: number | null }>("close_year", { year }),
   trialBalance: (year?: string) => pyInvoke<TrialRow[]>("trial_balance", { year: year ?? null }),
   income: (year?: string) => pyInvoke<Income>("income_statement", { year: year ?? null }),

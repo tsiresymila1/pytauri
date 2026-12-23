@@ -1,60 +1,117 @@
 import { useEffect, useState } from "react";
+import appIcon from "./assets/app-icon.png";
 import { currentYear } from "./api";
+import { Icon, type IconName } from "./Icon";
+import { Bank } from "./views/Bank";
+import { Accounts } from "./views/Accounts";
 import { Contacts } from "./views/Contacts";
 import { Dashboard } from "./views/Dashboard";
 import { Invoices } from "./views/Invoices";
 import { Journal } from "./views/Journal";
 import { Reports } from "./views/Reports";
+import { Settings } from "./views/Settings";
+import { getTheme, setTheme, type Theme } from "./theme";
 
-const SECTIONS = [
-  { id: "dashboard", label: "Tableau de bord", view: Dashboard },
-  { id: "invoices", label: "Factures", view: Invoices },
-  { id: "journal", label: "Journal", view: Journal },
-  { id: "contacts", label: "Tiers", view: Contacts },
-  { id: "reports", label: "Rapports", view: Reports },
-] as const;
-type Id = (typeof SECTIONS)[number]["id"];
+type View = React.ComponentType<{ year: string }>;
+type Section = { id: string; label: string; icon: IconName; view: View; create?: string };
+
+const GROUPS: { title: string; items: Section[] }[] = [
+  {
+    title: "Activité",
+    items: [
+      { id: "dashboard", label: "Tableau de bord", icon: "dashboard", view: Dashboard },
+      { id: "invoices", label: "Factures", icon: "invoice", view: Invoices, create: "Nouvelle facture" },
+      { id: "journal", label: "Journal", icon: "journal", view: Journal, create: "Nouvelle écriture" },
+      { id: "contacts", label: "Tiers", icon: "contacts", view: Contacts, create: "Nouveau tiers" },
+    ],
+  },
+  {
+    title: "Comptabilité",
+    items: [
+      { id: "accounts", label: "Plan comptable", icon: "list", view: Accounts, create: "Nouveau compte" },
+      { id: "bank", label: "Banque", icon: "bank", view: Bank },
+      { id: "reports", label: "Rapports & TVA", icon: "reports", view: Reports },
+    ],
+  },
+  {
+    title: "Configuration",
+    items: [{ id: "settings", label: "Paramètres", icon: "sliders", view: Settings }],
+  },
+];
+const SECTIONS = GROUPS.flatMap((g) => g.items);
 
 export default function App() {
-  const [section, setSection] = useState<Id>("dashboard");
+  const [section, setSection] = useState("dashboard");
+  const [theme, setThemeState] = useState<Theme>(getTheme());
+  const toggleTheme = () => {
+    const next: Theme = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    setThemeState(next);
+  };
   const thisYear = Number(currentYear());
   const [year, setYear] = useState(String(thisYear));
   const years = [thisYear, thisYear - 1, thisYear - 2].map(String);
   const current = SECTIONS.find((s) => s.id === section)!;
-  const View = current.view as React.ComponentType<{ year: string }>;
+  const View = current.view;
 
-  // Cmd/Ctrl+N: "new" in the current section (each view listens for `app:new`)
+  // the toolbar's primary action and Cmd/Ctrl+N both send "app:new" to the current view
+  const create = () => window.dispatchEvent(new Event("app:new"));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n" && current.create) {
         e.preventDefault();
-        window.dispatchEvent(new Event("app:new"));
+        create();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [current.create]);
 
   return (
     <div className="window">
       <nav className="sidebar" aria-label="Sections">
-        <div className="brand">Comptabilité</div>
-        {SECTIONS.map((s) => (
-          <button key={s.id} className={`nav-item ${section === s.id ? "on" : ""}`}
-            aria-current={section === s.id ? "page" : undefined} onClick={() => setSection(s.id)}>
-            {s.label}
-          </button>
+        <div className="brand">
+          <img src={appIcon} alt="" width={28} height={28} />
+          <div>
+            <strong>Comptabilité</strong>
+            <span>Exercice {year}</span>
+          </div>
+        </div>
+        {GROUPS.map((g) => (
+          <div className="nav-group" key={g.title}>
+            <h3>{g.title}</h3>
+            {g.items.map((s) => (
+              <button key={s.id} className={`nav-item ${section === s.id ? "on" : ""}`}
+                aria-current={section === s.id ? "page" : undefined} onClick={() => setSection(s.id)}>
+                <Icon name={s.icon} />
+                <span>{s.label}</span>
+              </button>
+            ))}
+          </div>
         ))}
+        <button className="nav-item theme-toggle" onClick={toggleTheme}
+          aria-label={theme === "light" ? "Passer en mode sombre" : "Passer en mode clair"}>
+          <Icon name={theme === "light" ? "moon" : "sun"} />
+          <span>{theme === "light" ? "Mode sombre" : "Mode clair"}</span>
+        </button>
       </nav>
       <main className="content">
         <header className="toolbar">
           <h1>{current.label}</h1>
-          <label className="year">
-            Exercice
-            <select value={year} onChange={(e) => setYear(e.target.value)}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </label>
+          <div className="toolbar-actions">
+            <label className="year">
+              <Icon name="calendar" size={16} />
+              <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Exercice">
+                {years.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </label>
+            {current.create && (
+              <button type="button" className="btn btn-primary" onClick={create}>
+                <Icon name="plus" size={16} />
+                {current.create}
+              </button>
+            )}
+          </div>
         </header>
         <View year={year} />
       </main>
