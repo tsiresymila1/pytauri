@@ -63,7 +63,8 @@ merged["platforms"][target] = entry
 manifest.write_text(json.dumps(merged, indent=2))
 out = work / "assets"
 out.mkdir()
-for f in [*bundle.glob("macos/*.dmg"), *bundle.glob("macos/*.app.tar.gz*")]:
+version = merged["version"]  # older .dmg files may still be in target/bundle
+for f in [*bundle.glob(f"macos/*_{version}.dmg"), *bundle.glob("macos/*.app.tar.gz*")]:
     shutil.copy(f, out / asset(f.name))
 shutil.copy(manifest, out / "latest.json")
 print(json.dumps(merged, indent=2))
