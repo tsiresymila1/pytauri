@@ -22,14 +22,11 @@ async def ping() -> str:
 
 
 def main() -> int:
-    _log("app.main: start portal")
     with start_blocking_portal("asyncio") as portal:
-        _log("app.main: build")
         app = builder_factory().build(
             context=context_factory(),
             invoke_handler=commands.generate_handler(portal),
         )
-        _log("app.main: run_return")
         code = app.run_return()
         _log(f"app.main: run_return -> {code}")
         return code
