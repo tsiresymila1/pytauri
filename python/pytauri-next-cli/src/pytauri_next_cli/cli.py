@@ -516,7 +516,10 @@ def _ts_api_module(project: Project) -> str:
 
 def _project_interpreter(root: Path) -> str:
     """The project's own Python (its `.venv`, where the app is installed), else this one."""
-    for candidate in (root / ".venv" / "bin" / "python", root / ".venv" / "Scripts" / "python.exe"):
+    for candidate in (
+        root / ".venv" / "bin" / "python",
+        root / ".venv" / "Scripts" / "python.exe",
+    ):
         if candidate.is_file():
             return str(candidate)
     return sys.executable
@@ -585,7 +588,9 @@ BUNDLES: tuple[str, ...] = PLATFORM_BUNDLES.get(
 )
 
 
-def _smoke(created: list[Path], driver: Path, package: str, timeout: float = 200) -> None:
+def _smoke(
+    created: list[Path], driver: Path, package: str, timeout: float = 200
+) -> None:
     """`--smoke`: run the bundled `.app` with an e2e driver; fail unless its checks pass.
 
     The driver follows `.github/e2e/drive.py`: last stdout line is a JSON object of
@@ -909,40 +914,69 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
 
     sub.add_parser("info", help="show the environment, packages and app config")
 
-    sub.add_parser("inspect", help="show the app config as Tauri resolves it, and its capabilities")
+    sub.add_parser(
+        "inspect", help="show the app config as Tauri resolves it, and its capabilities"
+    )
 
     p = sub.add_parser(
         "capability",
         help="list and create capabilities (which windows get which permissions)",
     )
-    cap_sub = p.add_subparsers(dest="capability_command", required=True, metavar="<command>")
+    cap_sub = p.add_subparsers(
+        dest="capability_command", required=True, metavar="<command>"
+    )
     cap_sub.add_parser("list", help="list the capabilities of the app")
     p2 = cap_sub.add_parser("new", help="create a capability file")
     p2.add_argument("identifier", metavar="IDENTIFIER")
     p2.add_argument(
-        "--window", action="append", required=True, metavar="LABEL",
+        "--window",
+        action="append",
+        required=True,
+        metavar="LABEL",
         help="window label the capability applies to (repeat for several)",
     )
     p2.add_argument(
-        "--permission", action="append", default=[], metavar="PERMISSION",
+        "--permission",
+        action="append",
+        default=[],
+        metavar="PERMISSION",
         help="e.g. dialog:default (repeat for several)",
     )
     p2.add_argument("--description", default="", help="what the capability is for")
     p2.add_argument("--force", action="store_true", help="overwrite an existing file")
 
-    p = sub.add_parser("permission", help="grant or revoke a permission in a capability")
-    perm_sub = p.add_subparsers(dest="permission_command", required=True, metavar="<command>")
-    for name, help_text in (("grant", "add a permission"), ("revoke", "remove a permission")):
+    p = sub.add_parser(
+        "permission", help="grant or revoke a permission in a capability"
+    )
+    perm_sub = p.add_subparsers(
+        dest="permission_command", required=True, metavar="<command>"
+    )
+    for name, help_text in (
+        ("grant", "add a permission"),
+        ("revoke", "remove a permission"),
+    ):
         p2 = perm_sub.add_parser(name, help=help_text)
-        p2.add_argument("capability", metavar="CAPABILITY", help="capability identifier")
+        p2.add_argument(
+            "capability", metavar="CAPABILITY", help="capability identifier"
+        )
         p2.add_argument("permission", metavar="PERMISSION", help="e.g. dialog:default")
 
     p = sub.add_parser("plugin", help="Python plugins: create one")
-    plugin_sub = p.add_subparsers(dest="plugin_command", required=True, metavar="<command>")
+    plugin_sub = p.add_subparsers(
+        dest="plugin_command", required=True, metavar="<command>"
+    )
     p2 = plugin_sub.add_parser("new", help="create a Python plugin project")
     p2.add_argument("name", metavar="NAME", help="lowercase, e.g. my-tools")
-    p2.add_argument("--directory", type=Path, default=None, metavar="DIR", help="default: pytauri-NAME")
-    p2.add_argument("--force", action="store_true", help="write into a non-empty directory")
+    p2.add_argument(
+        "--directory",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="default: pytauri-NAME",
+    )
+    p2.add_argument(
+        "--force", action="store_true", help="write into a non-empty directory"
+    )
 
     p = sub.add_parser("completions", help="print a shell completion script")
     p.add_argument("shell", choices=["bash", "zsh", "fish"])
@@ -953,11 +987,25 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     )
     p.add_argument("pytest_args", nargs=argparse.REMAINDER, metavar="PYTEST_ARGS")
 
-    p = sub.add_parser("android", help="Android: generate the Gradle project, build a signed app")
-    android_sub = p.add_subparsers(dest="android_command", required=True, metavar="<command>")
-    android_sub.add_parser("init", help="generate gen/android and the release signing config")
-    p = android_sub.add_parser("build", help="stage the Python root, build the signed AAB (or APK)")
-    p.add_argument("--python-root", type=Path, required=True, metavar="DIR", help="cross-compiled CPython root (lib/python3.14)")
+    p = sub.add_parser(
+        "android", help="Android: generate the Gradle project, build a signed app"
+    )
+    android_sub = p.add_subparsers(
+        dest="android_command", required=True, metavar="<command>"
+    )
+    android_sub.add_parser(
+        "init", help="generate gen/android and the release signing config"
+    )
+    p = android_sub.add_parser(
+        "build", help="stage the Python root, build the signed AAB (or APK)"
+    )
+    p.add_argument(
+        "--python-root",
+        type=Path,
+        required=True,
+        metavar="DIR",
+        help="cross-compiled CPython root (lib/python3.14)",
+    )
     p.add_argument("--apk", action="store_true", help="build an APK instead of an AAB")
 
     p = sub.add_parser("signer", help="update signing keys and signatures")
@@ -1168,9 +1216,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
             return bundle(project, bundles=args.bundles, smoke=args.smoke)
         if args.command == "bundle":
             bundles = ["app"] if args.no_dmg else args.bundles
-            return bundle(
-                project, bundles=bundles, build_first=False, smoke=args.smoke
-            )
+            return bundle(project, bundles=bundles, build_first=False, smoke=args.smoke)
         app_toml = project.tauri_dir / "app.toml"
         if args.command in ("add", "remove"):
             if not app_toml.is_file():
@@ -1192,8 +1238,17 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
             # `uv run` keeps the app's own environment; pytest is added for this run only
             pytest_cmd = [sys.executable, "-m", "pytest", *args.pytest_args]
             if shutil.which("uv"):
-                pytest_cmd = ["uv", "run", "--with", "pytest", "python", "-m", "pytest", *args.pytest_args]
-            return subprocess.call(pytest_cmd, cwd=project.root)  # noqa: S603
+                pytest_cmd = [
+                    "uv",
+                    "run",
+                    "--with",
+                    "pytest",
+                    "python",
+                    "-m",
+                    "pytest",
+                    *args.pytest_args,
+                ]
+            return subprocess.call(pytest_cmd, cwd=project.root)
         if args.command == "icon":
             for path in tools.icon(
                 args.input, args.output or project.tauri_dir / "icons"
@@ -1201,7 +1256,13 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
                 _log(f"created {path}")
             return 0
         raise AssertionError(args.command)
-    except (CliError, create.CreateError, tools.ToolError, AndroidError, PluginError) as e:
+    except (
+        CliError,
+        create.CreateError,
+        tools.ToolError,
+        AndroidError,
+        PluginError,
+    ) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -1214,7 +1275,11 @@ def inspect_text(tauri_dir: Path) -> str:
     app = config.get("app", {})
     lines = [
         f"product:    {config.get('productName', '?')} ({config.get('identifier', '?')})",
-        "windows:    " + (", ".join(str(w.get("title", "?")) for w in app.get("windows", [])) or "none"),
+        "windows:    "
+        + (
+            ", ".join(str(w.get("title", "?")) for w in app.get("windows", []))
+            or "none"
+        ),
         "plugins:    " + (", ".join(sorted(config.get("plugins", {}))) or "none"),
     ]
     return "\n".join([*lines, *_capability_lines(tauri_dir)])
@@ -1225,7 +1290,8 @@ def _capability_lines(tauri_dir: Path) -> list[str]:
     if not caps:
         return ["capabilities: none"]
     return ["capabilities:"] + [
-        f"  {cap.identifier}: windows {cap.windows}, permissions {cap.permissions}" for cap in caps
+        f"  {cap.identifier}: windows {cap.windows}, permissions {cap.permissions}"
+        for cap in caps
     ]
 
 
@@ -1248,10 +1314,18 @@ def _capability_command(tauri_dir: Path, args: argparse.Namespace) -> int:
 def _permission_command(tauri_dir: Path, args: argparse.Namespace) -> int:
     if args.permission_command == "grant":
         changed = capabilities.grant(tauri_dir, args.capability, args.permission)
-        _log(f"granted {args.permission} to {args.capability}" if changed else "already granted")
+        _log(
+            f"granted {args.permission} to {args.capability}"
+            if changed
+            else "already granted"
+        )
     else:
         changed = capabilities.revoke(tauri_dir, args.capability, args.permission)
-        _log(f"revoked {args.permission} from {args.capability}" if changed else "not granted")
+        _log(
+            f"revoked {args.permission} from {args.capability}"
+            if changed
+            else "not granted"
+        )
     return 0
 
 
@@ -1263,14 +1337,16 @@ def _subcommands(parser: argparse.ArgumentParser) -> dict[str, tuple[str, list[s
             helps = {a.dest: a.help or "" for a in action._choices_actions}  # pyright: ignore[reportPrivateUsage]
             for name, sub_parser in action.choices.items():
                 nested = [
-                    a for a in sub_parser._actions  # pyright: ignore[reportPrivateUsage]
+                    a
+                    for a in sub_parser._actions  # pyright: ignore[reportPrivateUsage]
                     if isinstance(a, argparse._SubParsersAction)  # pyright: ignore[reportPrivateUsage]
                 ]
                 if nested:  # `capability new`: complete the nested command names
                     options = sorted(nested[0].choices)
                 else:
                     options = sorted(
-                        o for o in sub_parser._option_string_actions  # pyright: ignore[reportPrivateUsage]
+                        o
+                        for o in sub_parser._option_string_actions  # pyright: ignore[reportPrivateUsage]
                         if o.startswith("--") and o != "--help"
                     )
                 out[name] = (helps.get(name, ""), options)
@@ -1330,10 +1406,9 @@ _pytauri_next "$@"
         f"complete -c pytauri-next -n '__fish_use_subcommand' -a '{name}' -d {json.dumps(help_text)}"
         for name, (help_text, _) in commands.items()
     ]
-    for name, (_, opts) in commands.items():
-        for opt in opts:
-            lines.append(
-                f"complete -c pytauri-next -n '__fish_seen_subcommand_from {name}' -l {opt[2:]}"
-            )
+    lines += [
+        f"complete -c pytauri-next -n '__fish_seen_subcommand_from {name}' -l {opt[2:]}"
+        for name, (_, opts) in commands.items()
+        for opt in opts
+    ]
     return "\n".join(lines) + "\n"
-

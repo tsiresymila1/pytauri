@@ -53,7 +53,9 @@ def patch_gradle(gradle_file: Path) -> bool:
     if _MARK in text:
         return False
     if "    buildTypes {" not in text:
-        raise AndroidError(f"no `buildTypes` block in {gradle_file}; regenerate with `android init`")
+        raise AndroidError(
+            f"no `buildTypes` block in {gradle_file}; regenerate with `android init`"
+        )
     text = text.replace("    buildTypes {", _SIGNING + "    buildTypes {", 1)
     text = text.replace(
         '        getByName("release") {\n',
@@ -84,7 +86,9 @@ def stage_python_root(python_root: Path, gen_dir: Path) -> tuple[Path, Path]:
     stdlib = lib / "python3.14"
     libpython = lib / "libpython3.14.so"
     if not stdlib.is_dir() or not libpython.is_file():
-        raise AndroidError(f"not a Python root (need lib/python3.14 and lib/libpython3.14.so): {python_root}")
+        raise AndroidError(
+            f"not a Python root (need lib/python3.14 and lib/libpython3.14.so): {python_root}"
+        )
 
     assets = gen_dir / "app" / "src" / "main" / "assets"
     assets.mkdir(parents=True, exist_ok=True)
@@ -93,7 +97,11 @@ def stage_python_root(python_root: Path, gen_dir: Path) -> tuple[Path, Path]:
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as z:
         for path in sorted(python_root.rglob("*")):
             rel = path.relative_to(python_root)
-            if not path.is_file() or "__pycache__" in rel.parts or path.name.startswith("libpython"):
+            if (
+                not path.is_file()
+                or "__pycache__" in rel.parts
+                or path.name.startswith("libpython")
+            ):
                 continue
             z.write(path, rel.as_posix())
 
@@ -103,14 +111,20 @@ def stage_python_root(python_root: Path, gen_dir: Path) -> tuple[Path, Path]:
     return zip_path, jni / libpython.name
 
 
-def run_tauri(tauri_dir: Path, args: list[str], *, env: dict[str, str] | None = None) -> None:
+def run_tauri(
+    tauri_dir: Path, args: list[str], *, env: dict[str, str] | None = None
+) -> None:
     """Run `cargo tauri android <args>` in the project's `src-tauri`."""
     if shutil.which("cargo") is None:
         raise AndroidError("cargo not found")
     cmd = ["cargo", "tauri", "android", *args]
-    result = subprocess.run(cmd, cwd=tauri_dir, env={**os.environ, **(env or {})}, check=False)  # noqa: S603
+    result = subprocess.run(
+        cmd, cwd=tauri_dir, env={**os.environ, **(env or {})}, check=False
+    )
     if result.returncode != 0:
-        raise AndroidError(f"`{' '.join(cmd)}` failed with exit code {result.returncode}")
+        raise AndroidError(
+            f"`{' '.join(cmd)}` failed with exit code {result.returncode}"
+        )
 
 
 def init(tauri_dir: Path) -> None:
@@ -138,7 +152,11 @@ def build(
     patch_gradle(gen / "app" / "build.gradle.kts")
     stage_python_root(python_root, gen)
     write_keystore_properties(gen, env)
-    run_tauri(tauri_dir, ["build", "--aab" if aab else "--apk", "--target", "aarch64"], env=env)
+    run_tauri(
+        tauri_dir,
+        ["build", "--aab" if aab else "--apk", "--target", "aarch64"],
+        env=env,
+    )
     suffix = "aab" if aab else "apk"
     found = sorted(gen.rglob(f"*-release.{suffix}"), key=lambda p: p.stat().st_mtime)
     if not found:

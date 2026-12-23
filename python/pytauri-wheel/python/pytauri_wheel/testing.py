@@ -24,6 +24,7 @@ from unittest.mock import MagicMock
 
 import anyio
 import pytest
+
 from pytauri_wheel.lib import AppHandle, Commands
 
 __all__ = ["E2EReport", "app_handle", "e2e_run", "invoke", "run_bundled_app"]
@@ -81,7 +82,7 @@ def run_bundled_app(
     prints one JSON object as its last stdout line, and exits 0 when all checks pass.
     The report gets a `returncode` key with the process exit code.
     """
-    proc = subprocess.run(  # noqa: S603
+    proc = subprocess.run(
         [str(executable), str(driver), package],
         capture_output=True,
         text=True,
@@ -113,8 +114,9 @@ def e2e_run() -> Callable[..., E2EReport]:
         exe = executable or os.environ.get("PYTAURI_E2E_APP")
         drv = driver or os.environ.get("PYTAURI_E2E_DRIVER")
         if not exe or not drv:
-            pytest.skip("set PYTAURI_E2E_APP and PYTAURI_E2E_DRIVER to run the e2e test")
+            pytest.skip(
+                "set PYTAURI_E2E_APP and PYTAURI_E2E_DRIVER to run the e2e test"
+            )
         return run_bundled_app(exe, drv, package, timeout=timeout)
 
     return run
-

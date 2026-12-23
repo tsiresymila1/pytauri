@@ -95,7 +95,9 @@ def _find(tauri_dir: Path, identifier: str) -> Capability:
 
 def _check_permission(permission: str) -> None:
     if not _PERMISSION.fullmatch(permission):
-        raise CapabilityError(f"invalid permission `{permission}`: expected `plugin:permission`")
+        raise CapabilityError(
+            f"invalid permission `{permission}`: expected `plugin:permission`"
+        )
 
 
 def new_capability(
@@ -109,9 +111,13 @@ def new_capability(
 ) -> Path:
     """Write `<identifier>.toml` in the capabilities folder; returns its path."""
     if not _IDENTIFIER.fullmatch(identifier):
-        raise CapabilityError(f"invalid identifier `{identifier}`: use lowercase letters, digits, `-` and `_`")
+        raise CapabilityError(
+            f"invalid identifier `{identifier}`: use lowercase letters, digits, `-` and `_`"
+        )
     if not windows:
-        raise CapabilityError("a capability applies to at least one window (`--window`)")
+        raise CapabilityError(
+            "a capability applies to at least one window (`--window`)"
+        )
     for permission in permissions:
         _check_permission(permission)
     path = _dir(tauri_dir) / f"{identifier}.toml"

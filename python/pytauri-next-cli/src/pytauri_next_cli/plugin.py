@@ -25,7 +25,9 @@ def _class_name(name: str) -> str:
     return "".join(part.capitalize() for part in name.split("-")) + "Plugin"
 
 
-def new_plugin(name: str, directory: Path | None = None, *, force: bool = False) -> Path:
+def new_plugin(
+    name: str, directory: Path | None = None, *, force: bool = False
+) -> Path:
     """Create a plugin project `directory` (default `pytauri-<name>`); returns its path."""
     if not _NAME.fullmatch(name):
         raise PluginError(

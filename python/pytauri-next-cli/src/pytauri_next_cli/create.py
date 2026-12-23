@@ -331,7 +331,10 @@ def _add_mobile(dest: Path, name: str, package: str, identifier: str) -> None:
     text = pyproject.read_text("utf-8")
     desktop = '    "pytauri-next-wheel >= 0.9.8",  # brings pytauri-next\n'
     assert text.count(desktop) == 1, desktop
-    text = text.replace(desktop, '    "pytauri-next >= 0.9.8",  # the pytauri API; mobile has no desktop wheel\n')
+    text = text.replace(
+        desktop,
+        '    "pytauri-next >= 0.9.8",  # the pytauri API; mobile has no desktop wheel\n',
+    )
     text = text.replace("A desktop app built", "A mobile app built")
     pyproject.write_text(text, "utf-8")
 

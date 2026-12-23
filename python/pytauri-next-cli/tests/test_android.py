@@ -57,7 +57,10 @@ def test_keystore_properties_only_when_all_set(tmp_path: Path) -> None:
 
     partial = tmp_path / "partial"
     partial.mkdir()
-    assert android.write_keystore_properties(partial, {"PYTAURI_ANDROID_KEY_ALIAS": "x"}) is False
+    assert (
+        android.write_keystore_properties(partial, {"PYTAURI_ANDROID_KEY_ALIAS": "x"})
+        is False
+    )
     assert not (partial / "keystore.properties").exists()
 
 
@@ -74,8 +77,12 @@ def test_stage_python_root_packs_one_stored_zip(tmp_path: Path) -> None:
 
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()
-        assert "lib/python3.14/_path/__init__.py" in names  # `_*` dirs kept inside the zip
-        assert not any("__pycache__" in n or n.startswith("lib/libpython") for n in names)
+        assert (
+            "lib/python3.14/_path/__init__.py" in names
+        )  # `_*` dirs kept inside the zip
+        assert not any(
+            "__pycache__" in n or n.startswith("lib/libpython") for n in names
+        )
         assert all(info.compress_type == zipfile.ZIP_STORED for info in z.infolist())
     assert libpython.read_bytes() == b"so"
 

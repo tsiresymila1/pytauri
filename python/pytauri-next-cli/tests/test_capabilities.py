@@ -38,11 +38,15 @@ def test_json_capability_keeps_its_shape(tmp_path: Path) -> None:
 
 def test_refuses_bad_input_and_overwrite(tmp_path: Path) -> None:
     with pytest.raises(capabilities.CapabilityError, match="invalid identifier"):
-        capabilities.new_capability(tmp_path, "Bad Name", windows=["main"], permissions=[])
+        capabilities.new_capability(
+            tmp_path, "Bad Name", windows=["main"], permissions=[]
+        )
     with pytest.raises(capabilities.CapabilityError, match="at least one window"):
         capabilities.new_capability(tmp_path, "x", windows=[], permissions=[])
     with pytest.raises(capabilities.CapabilityError, match="invalid permission"):
-        capabilities.new_capability(tmp_path, "x", windows=["main"], permissions=["Dialog!"])
+        capabilities.new_capability(
+            tmp_path, "x", windows=["main"], permissions=["Dialog!"]
+        )
     capabilities.new_capability(tmp_path, "x", windows=["main"], permissions=[])
     with pytest.raises(capabilities.CapabilityError, match="--force"):
         capabilities.new_capability(tmp_path, "x", windows=["main"], permissions=[])
@@ -56,6 +60,8 @@ def test_completions_list_every_command_and_nested_ones() -> None:
     for shell in ("bash", "zsh", "fish"):
         script = cli.completion_script(parser, shell)
         for name in names:
-            assert f" {name}" in script or f"'{name}" in script or f"{name}:" in script, (shell, name)
+            assert (
+                f" {name}" in script or f"'{name}" in script or f"{name}:" in script
+            ), (shell, name)
         assert "list new" in cli.completion_script(parser, "bash")  # capability
         assert "grant revoke" in cli.completion_script(parser, "bash")  # permission

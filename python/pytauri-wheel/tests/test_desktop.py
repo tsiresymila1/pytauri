@@ -29,7 +29,7 @@ def app_handle() -> Iterator[object]:
         invoke_handler=None,
         context=context_factory(_TAURI_DIR),
     )
-    yield app.handle()
+    return app.handle()
 
 
 def test_main_window(app_handle: object) -> None:
