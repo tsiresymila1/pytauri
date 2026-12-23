@@ -18,3 +18,5 @@ pyo3 = { workspace = true }
 pytauri = { workspace = true, features = ["standalone"] }
 # direct dep: tauri-build reads the plugin permissions via its `links` key
 tauri-plugin-pytauri = { workspace = true }
+# extract the Python root from the APK on first launch; pure-Rust inflate only
+zip = { version = "4.3", default-features = false, features = ["deflate-flate2-zlib-rs"] }
