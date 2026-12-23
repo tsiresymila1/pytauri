@@ -513,13 +513,21 @@ def _ts_api_module(project: Project) -> str:
     return "pytauri-next" if "pytauri-next" in deps else ""
 
 
+def _project_interpreter(root: Path) -> str:
+    """The project's own Python (its `.venv`, where the app is installed), else this one."""
+    for candidate in (root / ".venv" / "bin" / "python", root / ".venv" / "Scripts" / "python.exe"):
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
 def gen_ts(project: Project) -> int:
     """Write the TypeScript client of the app's commands into `ts-client`."""
     if project.ts_client is None:
         raise CliError('set `ts-client` in [tool.pytauri-next], e.g. "src/client"')
     return subprocess.run(
         [
-            sys.executable,
+            _project_interpreter(project.root),
             "-m",
             "pytauri_next_cli._gents",
             project.app,
