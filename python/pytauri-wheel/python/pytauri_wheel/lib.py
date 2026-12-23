@@ -11,6 +11,7 @@ which means you can normally use the `pytauri` API, except for the following API
 
 import json
 import logging
+import os
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from concurrent.futures import wait as futures_wait
@@ -305,6 +306,14 @@ def _capability_ids(src_dir: Path) -> list[str]:
 def _tauri_config(src_dir: Path, app_config: Mapping[str, Any]) -> dict[str, Any]:
     """`app_config` as a Tauri config, with a capability for the enabled plugins."""
     config = dict(app_config)
+    # the wheel is built with devtools, for `dev`: shipped apps get no web inspector
+    # unless a window asks for it (`devtools = true` in `[[app.windows]]`)
+    dev = os.environ.get("PYTAURI_NEXT_DEV") == "1"
+    if "app" in config:
+        app = config["app"] = dict(config["app"])
+        app["windows"] = [
+            {"devtools": dev, **window} for window in app.get("windows", [])
+        ]
     enabled, _ = _enabled(app_config)
     # an empty table only enables the plugin: plugins without a config reject `{}`;
     # Python plugins are configured in Python

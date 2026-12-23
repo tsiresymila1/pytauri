@@ -152,3 +152,19 @@ def test_app_commands(tmp_path: Path) -> None:
     assert "store:get" in (commands._experimental_gen_ts or {})  # pyright: ignore[reportPrivateUsage]
     # without `app_dir`: the directory of the module creating the commands
     assert lib.Commands().app_dir == Path(__file__).parent.absolute()
+
+
+def test_devtools_only_in_dev(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src = _project(
+        tmp_path,
+        'identifier = "com.example.t"\n'
+        '[[app.windows]]\ntitle = "a"\n'
+        '[[app.windows]]\ntitle = "b"\ndevtools = true\n',
+    )
+    app_config = lib.load_app_config(src) or {}
+    monkeypatch.delenv("PYTAURI_NEXT_DEV", raising=False)
+    windows = lib._tauri_config(src, app_config)["app"]["windows"]  # pyright: ignore[reportPrivateUsage]
+    assert [w["devtools"] for w in windows] == [False, True]  # an explicit value wins
+    monkeypatch.setenv("PYTAURI_NEXT_DEV", "1")
+    windows = lib._tauri_config(src, app_config)["app"]["windows"]  # pyright: ignore[reportPrivateUsage]
+    assert [w["devtools"] for w in windows] == [True, True]
