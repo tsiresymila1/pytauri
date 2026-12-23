@@ -1,197 +1,149 @@
-<!-- The content will be also use in `docs/index.md` by `pymdownx.snippets` -->
-<!-- Do not use any **relative link** and  **GitHub-specific syntax** ！-->
-<!-- Do not rename or move the file -->
+<p align="center"><img src="https://pytauri-next.vercel.app/assets/logo.svg" width="120" alt="pytauri-next logo"></p>
 
-# PyTauri Next
+# pytauri-next
 
-> **pytauri-next** is a community-maintained fork of [pytauri](https://github.com/pytauri/pytauri) by Sean Wang (WSH032), published under new package names (`pytauri-next`, `pytauri-next-wheel`, `pytauri-next-core`, `tauri-plugin-pytauri-next`, `tauri-plugin-pytauri-next-api`). Import names are unchanged (`import pytauri`, `use pytauri::...`); the Tauri plugin identifier is `pytauri-next` (use the `"pytauri-next:default"` permission). Source: <https://github.com/tsiresymila1/pytauri>.
+[Tauri] bindings for Python through [PyO3], with a CLI to create, run, test, bundle and ship apps, including Android.
 
-![banner.png](https://raw.githubusercontent.com/pytauri/branding/6832e0defd4220b8a3f5c1f111bd164cee616bbe/assets/banner.png)
+pytauri-next is a community fork of [PyTauri](https://github.com/pytauri/pytauri) by Sean Wang ([WSH032](https://github.com/WSH032)). It is maintained at <https://github.com/tsiresymila1/pytauri>. Import names are unchanged (`import pytauri`, `use pytauri::...`); the packages are published under new names (see [Packages](#packages)).
 
-[Tauri] bindings for Python through [Pyo3]
+Documentation: <https://pytauri-next.vercel.app/>
 
-[Tauri]: https://github.com/tauri-apps/tauri
-[Pyo3]: https://github.com/PyO3/pyo3
+Source code: <https://github.com/tsiresymila1/pytauri/>
 
----
+Upstream: <https://github.com/pytauri/pytauri/>
 
-[![CI: docs]][CI: docs#link] [![msrv]][msrv#link] [![requires-python]][requires-python#link] [![Discord]][Discord#link]
+## Packages
 
-Documentation: <https://pytauri.github.io/pytauri/>
+| Package | Registry | What it is |
+| --- | --- | --- |
+| `pytauri-next` | PyPI | The Python API (`import pytauri`), with the native extension |
+| `pytauri-next-wheel` | PyPI | Precompiled wheels: build apps without a Rust toolchain |
+| `pytauri-next-cli` | PyPI | The `pytauri-next` command: new, dev, build, bundle, test, android |
+| `pytauri-next-core` | crates.io | Rust core: bindings between Tauri and Python |
+| `pytauri-next` | crates.io | Rust crate for the Python API |
+| `tauri-plugin-pytauri-next` | crates.io | Tauri plugin; permission id `pytauri-next:default` |
 
-Source Code: <https://github.com/pytauri/pytauri/>
+## Quick start
 
-[CI: docs]: https://github.com/pytauri/pytauri/actions/workflows/docs.yml/badge.svg
-[CI: docs#link]: https://github.com/pytauri/pytauri/actions/workflows/docs.yml
-[Discord]: https://img.shields.io/discord/1411349756202188942?logo=discord&label=discord
-[Discord#link]: https://discord.gg/TaXhVp7Shw
-[msrv]: https://img.shields.io/crates/msrv/pytauri?logo=rust
-[msrv#link]: https://rust-lang.github.io/rfcs/2495-min-rust-version.html
-<!--
-TODO: Switch to <https://shields.io/badges/py-pi-python-version>,
-but need to add python version classifiers in `pyproject.toml` first.
-See also <https://github.com/badges/shields/issues/5551>.
--->
-[requires-python]: https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fpytauri%2Fpytauri%2Frefs%2Fheads%2Fmain%2Fpython%2Fpytauri%2Fpyproject.toml&logo=python
-[requires-python#link]: https://packaging.python.org/en/latest/specifications/core-metadata/#requires-python
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/). No Rust toolchain is needed for desktop apps with the precompiled wheel.
 
----
+```sh
+uvx --from pytauri-next-cli pytauri-next new my-app -m npm -t vanilla-ts -y
+cd my-app
+npm install
+uv sync
+uv run pytauri-next dev      # hot reload: frontend and Python
+uv run pytauri-next build    # wheel and bundles
+```
 
-This is a completely free and open-source project, but it is difficult to maintain without incentives and contributions from the community.
+A command written in Python, called from the frontend:
 
-If you think this project is helpful, consider giving it a star [![GitHub Repo stars]][Github Repo], it would be very helpful for my work and studies. 🥺👉👈
+```python
+from pydantic import BaseModel
+from pytauri_wheel import Commands
 
-[GitHub Repo stars]: https://img.shields.io/github/stars/pytauri/pytauri?style=social
-[Github Repo]: https://github.com/pytauri/pytauri
-
----
-
-## Features
-
-> **TL;DR**
->
-> You are hurry and just wanna see/run the demo? See [examples/tauri-app](https://github.com/pytauri/pytauri/tree/main/examples/tauri-app).
-
-[notification]: https://docs.rs/tauri-plugin-notification/latest/tauri_plugin_notification/
-
-- Need Rust compiler, but **almost don't need to write Rust code**!
-- Or use `pytauri-wheel`, **you won't need the Rust compiler, everything can be done in Python**! Check out [examples/tauri-app-wheel](https://github.com/pytauri/pytauri/tree/main/examples/tauri-app-wheel).
-- Can be integrated with `tauri-cli` to build and package standalone executables!
-    - Use `Cython` to protect your source code!
-- No IPC (inter-process communication) overhead, secure and fast, thanks to [Pyo3]!
-- Support Tauri official plugins(e.g., [notification]), and you can write your own plugins!
-
-    ![demo](https://github.com/user-attachments/assets/14ad5b51-b333-4d80-b04b-af72c4179571)
-
-- Natively support async python (`asyncio`, `trio` or `anyio`)
-- **100%** [Type Completeness](https://microsoft.github.io/pyright/#/typed-libraries?id=type-completeness)
-- Ergonomic API (and as close as possible to the Tauri Rust API)
-    - [Automatically generated TypeScript types and client for IPC](https://github.com/pytauri/pytauri/tree/main/examples/tauri-app/src/client)
-    - Python
-
-        ```python
-        import sys
-
-        from pydantic import BaseModel
-        from pytauri import (
-            AppHandle,
-            Commands,
-        )
-        from pytauri_plugins.notification import NotificationExt
-
-        commands: Commands = Commands()
+commands = Commands()
 
 
-        class Person(BaseModel):
-            name: str
+class Person(BaseModel):
+    name: str
 
 
-        class Greeting(BaseModel):
-            message: str
+@commands.command()
+async def greet(body: Person) -> str:
+    return f"Hello, {body.name}!"
+```
+
+```ts
+import { greet } from "./client/apiClient";
+
+const message = await greet({ name: "Ada" });
+```
+
+`src/client/apiClient.ts` is generated from the Python commands (`pytauri-next gen-ts`), so the TypeScript side is typed.
+
+## CLI
+
+```
+pytauri-next new <name>        create a project (asks what is not given)
+pytauri-next init              add a Python app to an existing frontend project
+pytauri-next dev               run with the frontend dev server and hot reload
+pytauri-next build             build the frontend, the wheel, then the bundles
+pytauri-next bundle            make standalone bundles of the built app
+pytauri-next add <plugin>      enable a built-in plugin and install its JavaScript API
+pytauri-next remove <plugin>   disable a built-in plugin
+pytauri-next gen-ts            generate the typed TypeScript client of the commands
+pytauri-next test              run the app's pytest suite
+pytauri-next icon <png>        generate the app icons from a square PNG
+pytauri-next info              show the environment, packages and app config
+pytauri-next signer ...        generate keys and sign update payloads
+pytauri-next android ...       Android: generate the Gradle project, build a signed app
+```
+
+`pytauri-next new --fastapi` adds a FastAPI server inside the app; `pytauri-next new --mobile` creates an Android project (see below).
+
+## Testing
+
+`pytauri_wheel.testing` provides pytest helpers, so commands can be tested without a window:
+
+```python
+# conftest.py
+pytest_plugins = ["pytauri_wheel.testing"]
+
+# provide your app's `Commands` instance, e.g. from your package:
+# @pytest.fixture
+# def commands():
+#     from my_app import commands
+#     return commands
+```
+
+```python
+from pytauri_wheel.testing import invoke
 
 
-        @commands.command()
-        async def greet(body: Person, app_handle: AppHandle) -> Greeting:
-            notification_builder = NotificationExt.builder(app_handle)
-            notification_builder.show(title="Greeting", body=f"Hello, {body.name}!")
+def test_greet(commands):
+    assert invoke(commands, "greet", {"name": "Ada"}) == "Hello, Ada!"
+```
 
-            return Greeting(
-                message=f"Hello, {body.name}! You've been greeted from Python {sys.version}!"
-            )
-        ```
+`invoke` calls the command the way the frontend does. `e2e_run` drives a bundled app with an end-to-end script (the same contract as the CI driver in `.github/e2e/drive.py`).
 
-    - Frontend
+## Android (experimental)
 
-        ```ts
-        import { pyInvoke } from "tauri-plugin-pytauri-next-api";
-        // or: `const { pyInvoke } = window.__TAURI__.pytauri;`
+Android is supported at the level of a working spike, not yet a stable release. Verified: the app starts on an emulator, Python 3.14 runs inside the app, and a command round trip works. Not done yet: `android dev`, iOS, and reproducible Android wheels for `pydantic-core` and `pytauri`.
 
-        export interface Person {
-            name: string;
-        }
+- `scripts/android/build-python.sh` cross-compiles CPython 3.14.4 and its C dependencies for arm64 (API 24). It needs the Android NDK (`ANDROID_NDK_HOME`).
+- `pytauri-next android init` generates `gen/android` and a release signing config.
+- `pytauri-next android build --python-root <dir>` packs the Python root as one `assets/python.zip`, signs with the keystore set in `PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and `PYTAURI_ANDROID_KEY_PASSWORD`, and produces the AAB (or `--apk`).
 
-        export interface Greeting {
-            message: string;
-        }
+Keep release keystores out of the repository.
 
-        export async function greet(body: Person): Promise<Greeting> {
-            return await pyInvoke("greet", body);
-        }
-        ```
+## Examples
 
-- Can be integrated with [nicegui]/[gradio]/[FastAPI] to achieve a full-stack Python development experience (i.g., without `Node.js`). See [examples/nicegui-app](https://github.com/pytauri/pytauri/tree/main/examples/nicegui-app).
+- [`examples/tauri-app`](examples/tauri-app): the basic app, with TypeScript types generated from the commands.
+- [`examples/tauri-app-wheel`](examples/tauri-app-wheel): the same app built from the precompiled wheel, no Rust compiler.
+- [`examples/video-downloader`](examples/video-downloader): a small app with a Python backend.
+- [`examples/nicegui-app`](examples/nicegui-app): NiceGUI inside a Tauri window.
+- [`examples/showcase`](examples/showcase): several features together.
+- [`examples/android-spike`](examples/android-spike): the Android spike (Python embedded in the APK).
 
-## Release
+## Development
 
-We follow [Semantic Versioning 2.0.0](https://semver.org/).
+```sh
+uv sync                                        # Python environment of the workspace
+uv run pytest python/pytauri-next-cli/tests    # CLI tests
+uv run pytest python/pytauri-wheel/tests       # wheel and testing helpers
+cargo check --workspace                        # Rust crates
+```
 
-Rust and its Python bindings, PyTauri core and its plugins will keep the same `MAJOR.MINOR` version number.
-
-| name | pypi | crates.io | npmjs |
-|:-------:|:----:|:---------:|:-----:|
-| 👉 **core** | - | - | - |
-| pytauri | [![pytauri-pypi-v]][pytauri-pypi] | [![pytauri-crates-v]][pytauri-crates] | |
-| pytauri-core | | [![pytauri-core-crates-v]][pytauri-core-crates] | |
-| tauri-plugin-pytauri | | [![tauri-plugin-pytauri-crates-v]][tauri-plugin-pytauri-crates] | [![tauri-plugin-pytauri-api-npm-v]][tauri-plugin-pytauri-api-npm] |
-| 👉 **wheel** | - | - | - |
-| pytauri-wheel | [![pytauri-wheel-pypi-v]][pytauri-wheel-pypi] | | |
-| 👉 **utils** | - | - | - |
-| pyo3-utils | [![pyo3-utils-pypi-v]][pyo3-utils-pypi] | [![pyo3-utils-crates-v]][pyo3-utils-crates] | |
-| codelldb | [![codelldb-pypi-v]][codelldb-pypi] | | |
-
-[pytauri-pypi-v]: https://img.shields.io/pypi/v/pytauri
-[pytauri-pypi]: https://pypi.org/project/pytauri
-[pytauri-crates-v]: https://img.shields.io/crates/v/pytauri
-[pytauri-crates]: https://crates.io/crates/pytauri
-[pytauri-core-crates-v]: https://img.shields.io/crates/v/pytauri-core
-[pytauri-core-crates]: https://crates.io/crates/pytauri-core
-[pytauri-wheel-pypi-v]: https://img.shields.io/pypi/v/pytauri-wheel
-[pytauri-wheel-pypi]: https://pypi.org/project/pytauri-wheel
-[tauri-plugin-pytauri-crates-v]: https://img.shields.io/crates/v/tauri-plugin-pytauri
-[tauri-plugin-pytauri-crates]: https://crates.io/crates/tauri-plugin-pytauri
-[tauri-plugin-pytauri-api-npm-v]:https://img.shields.io/npm/v/tauri-plugin-pytauri-next-api
-[tauri-plugin-pytauri-api-npm]: https://www.npmjs.com/package/tauri-plugin-pytauri-next-api
-[pyo3-utils-pypi-v]: https://img.shields.io/pypi/v/pyo3-utils
-[pyo3-utils-pypi]: https://pypi.org/project/pyo3-utils
-[pyo3-utils-crates-v]: https://img.shields.io/crates/v/pyo3-utils
-[pyo3-utils-crates]: https://crates.io/crates/pyo3-utils
-[codelldb-pypi-v]: https://img.shields.io/pypi/v/codelldb
-[codelldb-pypi]: https://pypi.org/project/codelldb
-
-## Philosophy
-
-### For Pythoneer
-
-I hope `PyTauri` can become an alternative to [pywebview] and [Pystray], leveraging Tauri's comprehensive features to offer Python developers a GUI framework and a batteries-included development experience similar to [electron] and [PySide].
-
-> PyTauri is inspired by [FastAPI] and [Pydantic], aiming to offer a similar development experience.
-
-### For Rustacean
-
-Through [Pyo3], I hope Rust developers can better utilize the Python ecosystem (e.g., building AI GUI applications with [PyTorch]).
-
-Although Rust's lifetime and ownership system makes Rust code safer, Python's garbage collection (GC) will make life easier. 😆
-
-[pywebview]: https://github.com/r0x0r/pywebview
-[Pystray]: https://github.com/moses-palmer/pystray
-[electron]: https://github.com/electron/electron
-[PySide]: https://wiki.qt.io/Qt_for_Python
-[FastAPI]: https://github.com/fastapi/fastapi
-[Pydantic]: https://github.com/pydantic/pydantic
-[PyTorch]: https://github.com/pytorch/pytorch
-[nicegui]: https://github.com/zauberzeug/nicegui
-[gradio]: https://github.com/gradio-app/gradio
-
-## Used By
-
-Although PyTauri is a fairly young project, a few people have used it to make cool projects:
-
-- [Digger Solo](https://solo.digger.lol/) - AI powered file manager
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
-PyTauri is a project that aims to provide Python bindings for [Tauri], a cross-platform webview GUI library. `Tauri` is a trademark of the Tauri Program within the Commons Conservancy and PyTauri is not officially endorsed or supported by them. PyTauri is an independent and community-driven effort that respects the original goals and values of Tauri. PyTauri does not claim any ownership or affiliation with the Tauri Program.
+pytauri-next builds on [PyTauri](https://github.com/pytauri/pytauri) by Sean Wang ([WSH032](https://github.com/WSH032)) and its contributors. PyTauri is a project that aims to provide Python bindings for [Tauri], a cross-platform webview GUI library. `Tauri` is a trademark of the Tauri Program within the Commons Conservancy and neither PyTauri nor pytauri-next is officially endorsed or supported by them. Both are independent, community-driven efforts. They claim no ownership or affiliation with the Tauri Program.
 
 ## License
 
-This project is licensed under the terms of the *Apache License 2.0*.
+This project is licensed under the terms of the *Apache License 2.0*. See [LICENSE](LICENSE).
+
+[Tauri]: https://tauri.app
+[PyO3]: https://pyo3.rs
