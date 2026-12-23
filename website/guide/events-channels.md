@@ -132,30 +132,5 @@ event loop with the portal (see below).
 
 ## Background tasks
 
-Commands only run when called. For work that runs on its own (polling, timers, file
-watching), start a task on the app's event loop in `main()`:
-
-```python
-from anyio import sleep
-from datetime import datetime
-
-
-async def ticker(app_handle: AppHandle) -> None:
-    while True:
-        Emitter.emit(app_handle, "tick", Tick(time=datetime.now().strftime("%H:%M:%S")))
-        await sleep(1)
-
-
-def main() -> int:
-    with start_blocking_portal("asyncio") as portal:
-        app = builder_factory().build(
-            context=context_factory(APP_DIR),
-            invoke_handler=commands.generate_handler(portal),
-        )
-        background = portal.start_task_soon(ticker, app.handle())
-        try:
-            return app.run_return()
-        finally:
-            background.cancel()
-```
-
+Work that runs on its own (a timer pushing `tick` events, polling, a file watcher) is a
+background task given to `run()`: see [Background Tasks](./background.md).

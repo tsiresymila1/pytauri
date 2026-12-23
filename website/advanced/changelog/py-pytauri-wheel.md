@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [0.9.10]
+
+### Added
+
+- `[plugins.single-instance]` in `app.toml`: launching the app again focuses it and emits `second-instance` with `{args, cwd}`.
+- `Commands.event(name)`: declare an event's payload model, typed by `pytauri-next gen-ts` (`events.ts`).
+
+### Fixed
+
+- The app no longer hangs when it exits while a command is running (e.g. `app_handle.exit()` from a command): running commands and background tasks are cancelled first.
+- `run()` returns the code given to `exit()` (Tauri's `run_return` returned 0 on macOS).
+- An exception in `run()`'s `setup` exits with code 1 and a traceback, instead of aborting.
+- An exception in a Python event handler (listener, window/menu/tray event, dialog callback) is printed and the app keeps running, instead of aborting.
+
+## [0.9.8]
+
+### Added
+
+- One import for an app: `from pytauri_wheel import Commands, run, AppHandle, Emitter, Channel, ...` (loaded on first use, so `pytauri_wheel` still never imports `pytauri` eagerly).
+- `Commands()`: the app's commands; finds `app.toml` next to the module creating it, adds the commands of its Python plugins and keeps its native plugins; records the types for the TypeScript client.
+- `run(commands, background=[...], setup=...)`: runs the app; background tasks share the commands' event loop, are cancelled when the app closes (one failing does not stop the others) and awaited for up to `shutdown_timeout` seconds.
+
+### Changed
+
+- Depends on `pytauri-next >= 0.9.8`: apps only need `pytauri-next-wheel` as dependency.
+
 ## [0.9.7]
 
 ### Changed

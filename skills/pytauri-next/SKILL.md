@@ -170,7 +170,7 @@ You usually cannot see the window, so check what can be checked headlessly:
 
 | File | Read it when |
 |---|---|
-| `references/python-api.md` | writing commands, channels, events, state, windows, setup |
+| `references/python-api.md` | writing commands, channels, events, state, windows, setup, exit and errors, tests |
 | `references/plugins.md` | using a built-in plugin, store/sql/log/keyring, writing a plugin |
 | `references/config.md` | editing `app.toml`, capabilities, `[tool.pytauri-next]` |
 | `references/distribute.md` | building installers, icons, signing, updates, CI |

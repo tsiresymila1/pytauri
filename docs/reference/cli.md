@@ -26,7 +26,7 @@ section.
 ## `new`
 
 ```text
-pytauri-next new [NAME] [DIRECTORY] [-m MANAGER] [-t TEMPLATE] [--identifier ID] [-y] [-f]
+pytauri-next new [NAME] [DIRECTORY] [-m MANAGER] [-t TEMPLATE] [--identifier ID] [--fastapi | --no-fastapi] [--mobile] [-y] [-f]
 ```
 
 Creates a project: a [create-vite](https://vite.dev/guide/#scaffolding-your-first-vite-project)
@@ -40,6 +40,8 @@ everything not given as an option.
 | `-m`, `--manager` | the one running the command, else `npm` | `npm`, `pnpm`, `yarn`, `bun` |
 | `-t`, `--template` | `vanilla-ts` | `vanilla`, `react`, `vue`, `svelte`, `solid`, `preact`; add `-ts` for TypeScript |
 | `--identifier` | `com.NAME.app` | reverse domain name |
+| `--fastapi`, `--no-fastapi` | asked | add a FastAPI server inside the app |
+| `--mobile` | | an Android app (experimental): a Rust `src-tauri/`, Python on `pytauri` only |
 | `-y`, `--yes` | | do not ask, use the defaults |
 | `-f`, `--force` | | overwrite a non-empty directory |
 
@@ -102,7 +104,7 @@ pytauri-next dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--
 ## `build`
 
 ```text
-pytauri-next build [-b BUNDLES] [--no-bundle]
+pytauri-next build [-b BUNDLES] [--no-bundle] [--smoke DRIVER]
 ```
 
 1. runs `build.beforeBuildCommand`;
@@ -114,6 +116,7 @@ pytauri-next build [-b BUNDLES] [--no-bundle]
 |---|---|
 | `-b`, `--bundles` | comma separated, default all: `app,dmg` (macOS), `deb,appimage,rpm` (Linux; `rpm` with rpmbuild), `app,nsis,msi` (Windows; `msi` with WiX) |
 | `--no-bundle` | stop after the wheel |
+| `--smoke DRIVER` | run this e2e driver in the bundled `.app` (macOS) and fail if a check fails; see [Testing](../develop/testing.md#test-the-bundled-app) |
 
 See [Distribute](../distribute/index.md).
 
@@ -149,6 +152,70 @@ It also checks the build tools of this OS (`✔` found, `✘` missing, with the 
 install it): the Linux WebKitGTK library, WebView2 and WiX on Windows, `codesign` on macOS...
 Run it first when `dev` or `build` fails.
 
+## `inspect`
+
+```text
+pytauri-next inspect
+```
+
+Prints the app config the way the app reads it (product, windows, plugins) and each
+capability: its windows and permissions.
+
+## `capability` / `permission` { #capability-permission }
+
+```text
+pytauri-next capability list
+pytauri-next capability new IDENTIFIER --window LABEL [--permission PERMISSION]... [--description TEXT] [--force]
+pytauri-next permission grant CAPABILITY PERMISSION
+pytauri-next permission revoke CAPABILITY PERMISSION
+```
+
+A capability (a file in `capabilities/`) gives windows permissions: `core:default`,
+`dialog:default`, `fs:allow-read-text-file`... `--window` and `--permission` can be
+repeated. A window must be listed in a capability to call Python; see
+[Multiple Windows](../develop/multi-window.md#let-the-new-window-call-python).
+
+## `plugin new`
+
+```text
+pytauri-next plugin new NAME [--directory DIR] [--force]
+```
+
+Creates a Python plugin project (default `pytauri-NAME/`): a package with a
+`pytauri_next.plugins` entry point. An app that installs it enables it with
+`[plugins.NAME]` in `app.toml`. See [Write a Plugin](../develop/python-plugins.md).
+
+## `test`
+
+```text
+pytauri-next test [PYTEST_ARGS]...
+```
+
+Runs the app's pytest suite in the project's environment (`uv run --with pytest`); the
+arguments go to pytest. See [Testing](../develop/testing.md).
+
+## `android` (experimental) { #android }
+
+```text
+pytauri-next android init
+pytauri-next android build --python-root DIR [--apk]
+```
+
+For a project made with `new --mobile`. `init` generates `gen/android/` and the release
+signing config; `build` packs a cross-compiled CPython (`DIR` holds `lib/python3.14/` and
+`lib/libpython3.14.so`, see `scripts/android/build-python.sh`) and builds the AAB (or APK
+with `--apk`). It is signed when `PYTAURI_ANDROID_KEYSTORE`,
+`PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
+`PYTAURI_ANDROID_KEY_PASSWORD` are set.
+
+## `completions`
+
+```text
+pytauri-next completions {bash,zsh,fish}
+```
+
+Prints the shell completion script, e.g. `pytauri-next completions zsh > ~/.zfunc/_pytauri-next`.
+
 ## `gen-ts`
 
 ```text
@@ -156,7 +223,8 @@ pytauri-next gen-ts
 ```
 
 Writes the typed TypeScript client of the commands (`apiClient.ts`, `_apiTypes.d.ts`)
-into `ts-client`. `dev` runs it at start and after every hot reload, `build` before
+into `ts-client`, and of the events declared with `@commands.event(name)` (`events.ts`,
+`_eventTypes.d.ts`). `dev` runs it at start and after every hot reload, `build` before
 `beforeBuildCommand`. See [TypeScript client](../develop/typescript.md).
 
 ## `signer`
@@ -185,3 +253,4 @@ app's `icons/` (or `-o DIR`).
 
 `0` on success, `1` on a CLI error (printed as `error: ...`), `130` when interrupted,
 otherwise the exit code of the failing frontend or build command.
+

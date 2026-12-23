@@ -254,6 +254,7 @@ nav:
           - Write a Plugin: develop/python-plugins.md
       - TypeScript Client: develop/typescript.md
       - Debugging: develop/debugging.md
+      - Testing: develop/testing.md
   - Distribute:
       - distribute/index.md
       - macOS: distribute/macos.md

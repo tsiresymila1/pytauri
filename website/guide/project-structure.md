@@ -26,34 +26,31 @@ my-app/
 
 ## `src-python/my_app/__init__.py`
 
-The whole backend. `main()` builds and runs the app:
+The whole backend: your commands, and `main()` which runs the app.
 
 ```python
-from anyio.from_thread import start_blocking_portal
-from pytauri import Commands
-from pytauri_wheel.lib import builder_factory, context_factory, plugins
+from pytauri_wheel import Commands, run
 
-APP_DIR = Path(__file__).parent.absolute()
-commands = Commands(experimental_gen_ts=True)
-app_plugins = plugins(APP_DIR, commands)  # the [plugins.*] of app.toml
+commands = Commands()  # finds app.toml next to this file, with its plugins
+
+
+@commands.command()
+async def greet(body: Person) -> str:
+    return f"Hello, {body.name}!"
 
 
 def main() -> int:
-    # commands and background tasks run on this asyncio event loop (in its own thread)
-    with start_blocking_portal("asyncio") as portal:
-        app = builder_factory().build(
-            context=context_factory(APP_DIR),
-            invoke_handler=commands.generate_handler(portal),
-            plugins=app_plugins,
-        )
-        return app.run_return()
+    return run(commands, background=[ticker])  # until the last window closes
 ```
 
-- `context_factory(APP_DIR)` reads `app.toml`, `capabilities/` and `icons/` from the
-  package directory, and serves the built `frontend/`.
-- `plugins(APP_DIR, commands)` enables the [plugins](plugins.md) of `app.toml`.
-- `commands.generate_handler(portal)` exposes your commands to the frontend.
-- `app.run_return()` runs the event loop until the last window closes.
+- `Commands()` uses `app.toml`, `capabilities/` and `icons/` of the package directory,
+  and enables the [plugins](./plugins.md) of `app.toml`.
+- `run()` starts the app and its [background tasks](./background.md), and stops them
+  when the app closes.
+
+Everything an app needs is imported from `pytauri_wheel`: `Commands`, `run`,
+`AppHandle`, `Emitter`, `Listener`, `Manager`, `Channel`, `JavaScriptChannelId`,
+`WebviewWindow`, `InvokeException`.
 
 ## `app.toml`
 

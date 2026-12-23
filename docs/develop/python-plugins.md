@@ -78,6 +78,16 @@ The [Store](store.md) and the [SQL plugin](sql.md) are built exactly this way.
 
 ## Publish it on PyPI
 
+Start from a ready project:
+
+```bash
+uv run pytauri-next plugin new my-tools   # creates pytauri-my-tools/
+```
+
+It has the plugin class, its `pytauri_next.plugins` entry point, a test and a README;
+`uv add ./pytauri-my-tools` installs it in an app, `[plugins.my-tools]` enables it.
+
+
 Any Python package can provide a plugin: declare a factory in the
 `pytauri_next.plugins` entry point group. It is called with the keys of the plugin's
 table in `app.toml` and returns the `Plugin`.

@@ -14,6 +14,8 @@ Full API: <https://pytauri-next.vercel.app/reference/python/pytauri>.
 - Background tasks and setup
 - State
 - Paths and windows
+- Exit and errors
+- Testing
 
 ## Commands
 
@@ -219,3 +221,41 @@ prefer managed state for anything mutable.
   capability's `windows` (or `["*"]`), else its calls to Python are refused silently.
   One window only: `Emitter.emit_to(app_handle, EventTarget.WebviewWindow(label), ...)`.
 - More (menus, tray): `pytauri.menu`, `pytauri.tray` in the API reference.
+
+## Exit and errors
+
+- `run()` returns when the last window closes (`0`) or on `app_handle.exit(code)` (`code`).
+  First it cancels the running commands and background tasks and waits for them up to
+  `shutdown_timeout` (5 s).
+- An exception in a command rejects the frontend's call; in a background task it is
+  logged; in an event handler (`Listener`, window/menu/tray event, dialog callback) its
+  traceback is printed. The app keeps running in all three. In `setup`, `run()` returns 1.
+
+## Testing
+
+```python
+# tests/conftest.py
+import pytest
+from my_app import commands as app_commands
+
+pytest_plugins = ["pytauri_wheel.testing"]  # `app_handle` (a stub) and `e2e_run` fixtures
+
+
+@pytest.fixture
+def commands():
+    return app_commands
+```
+
+```python
+from pytauri_wheel.testing import invoke
+
+def test_greet(commands):
+    assert invoke(commands, "greet", {"name": "Ada"}) == "Hello, Ada!"  # JSON in/out
+# a rejection raises pytauri.ipc.InvokeException; other params by name: app_handle=app_handle
+```
+
+Run with `uv run pytauri-next test`. Bundled-app checks: a driver run as
+`<app executable> driver.py <package>` prints one JSON object (boolean checks) as its last
+line and exits 0; `pytauri-next build --smoke driver.py` (macOS) or the `e2e_run` fixture
+(`PYTAURI_E2E_APP`, `PYTAURI_E2E_DRIVER`).
+

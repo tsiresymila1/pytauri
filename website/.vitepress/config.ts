@@ -20,12 +20,14 @@ const guide: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Commands", link: "/guide/commands" },
       { text: "Events & Channels", link: "/guide/events-channels" },
+      { text: "Background Tasks", link: "/guide/background" },
       { text: "State", link: "/guide/state" },
       { text: "Tray & Menus", link: "/guide/tray-menu" },
       { text: "Multiple Windows", link: "/guide/multi-window" },
       { text: "Configuration", link: "/guide/configuration" },
       { text: "TypeScript Client", link: "/guide/typescript" },
       { text: "Debugging", link: "/guide/debugging" },
+      { text: "Testing", link: "/guide/testing" },
     ],
   },
   {

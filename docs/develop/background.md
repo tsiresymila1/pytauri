@@ -33,14 +33,30 @@ for blocking calls).
 
 ## When the app closes
 
-When the last window closes, `run()` **cancels** the background tasks, waits for them
-(up to `shutdown_timeout`, 5 seconds), then returns. A task that fails is logged and
-does not stop the others. Hot reload (`pytauri-next dev`) does not restart them: use
-`dev --cold` while you work on a background task.
+The app closes when its last window closes, or on `app_handle.exit(code)` (from a
+command, a menu, a background task...). Before it stops, `run()` **cancels** the
+background tasks and the commands still running, waits for them (up to
+`shutdown_timeout`, 5 seconds), then returns the exit code: `run()` returns `code`, and
+`0` when the last window closed. A cancelled command gets no answer: its window is
+closing.
+
+Hot reload (`pytauri-next dev`) does not restart the background tasks: use `dev --cold`
+while you work on one.
 
 When the process is killed (`kill -9`, the task manager), every thread stops with it:
 the app is a single process. Only processes you start yourself (`subprocess`,
 `multiprocessing`) can outlive it: stop them in a `try` / `finally` in your task.
+
+## When something fails
+
+An exception in your Python code does not take the app down:
+
+| Where | What happens |
+|---|---|
+| a command | the frontend's call is rejected with the error (with the traceback in `dev`) |
+| a background task | it is logged; the other tasks keep running |
+| an event handler: `Listener`, window, menu or tray event, dialog callback | its traceback is printed; the app keeps running |
+| `setup` of `run()` | its traceback is logged and `run()` returns `1` |
 
 ## Example: a FastAPI server
 
