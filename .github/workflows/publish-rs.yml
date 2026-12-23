@@ -52,7 +52,8 @@ jobs:
         with:
           name: rust-crate
           # see: <https://doc.rust-lang.org/cargo/commands/cargo-package.html#description>
-          path: target/package/*.crate
+          # cargo >= 1.89 packages into target/package/tmp-crate/
+          path: target/package/**/*.crate
           if-no-files-found: error
 
   publish:
