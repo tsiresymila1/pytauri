@@ -232,3 +232,16 @@ def test_window_command_rules() -> None:
         Path("."), {"commands": {"windows": {}}, "identifier": "x"}
     )  # pyright: ignore[reportPrivateUsage]
     assert "commands" not in config
+
+
+def test_windows_without_python(tmp_path: Path) -> None:
+    src = _project(
+        tmp_path, '[[app.windows]]\ntitle = "a"\n[[app.windows]]\nlabel = "settings"\n'
+    )
+    (src / "capabilities").mkdir(exist_ok=True)
+    (src / "capabilities" / "default.toml").write_text(
+        'identifier = "default"\nwindows = ["main"]\npermissions = ["pytauri-next:default"]\n',
+        "utf-8",
+    )
+    config = lib.load_app_config(src) or {}
+    assert lib._windows_without_python(src, config) == ["settings"]  # pyright: ignore[reportPrivateUsage]

@@ -6,6 +6,7 @@
 
 ### Added
 
+- A warning names the windows of `app.toml` that no capability lets call Python (their calls would be refused without a message).
 - `[commands.windows]` in `app.toml`: the Python commands each window may call (fnmatch patterns, `"*"` for the other windows); a refused call is rejected before the command runs. Windows not listed call every command.
 
 ### Fixed

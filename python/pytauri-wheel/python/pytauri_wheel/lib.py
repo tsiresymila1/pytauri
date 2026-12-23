@@ -173,6 +173,12 @@ def context_factory(
             )
             config = _merge(config, override)
         _check_frontend(src_tauri_dir, config)
+        for label in _windows_without_python(src_tauri_dir, config):
+            _logger.warning(
+                "window `%s` is in no capability with `pytauri-next:default`: its calls "
+                "to Python will be refused. Add it to `windows` in capabilities/default.toml",
+                label,
+            )
         tauri_config = config
     return pytauri_context_factory(src_tauri_dir, tauri_config=tauri_config)
 
@@ -332,9 +338,9 @@ def plugins(src_dir: Path, commands: Optional[_PyCommands] = None, /) -> list[Pl
     return [factories[name]() for name in native]
 
 
-def _capability_ids(src_dir: Path) -> list[str]:
-    """Identifiers of the capability files in `src_dir/capabilities`."""
-    ids: list[str] = []
+def _capabilities(src_dir: Path) -> list[dict[str, Any]]:
+    """The capabilities of the files in `src_dir/capabilities`."""
+    found: list[dict[str, Any]] = []
     for path in sorted((src_dir / "capabilities").rglob("*")):
         if path.suffix == ".toml":
             data: Any = _toml(path.read_text("utf-8"))
@@ -346,8 +352,29 @@ def _capability_ids(src_dir: Path) -> list[str]:
             "list[Any]",
             data if isinstance(data, list) else data.get("capabilities", [data]),
         )
-        ids += [str(c["identifier"]) for c in caps if "identifier" in c]
-    return ids
+        found += [c for c in caps if isinstance(c, dict)]
+    return found
+
+
+def _capability_ids(src_dir: Path) -> list[str]:
+    """Identifiers of the capability files in `src_dir/capabilities`."""
+    return [str(c["identifier"]) for c in _capabilities(src_dir) if "identifier" in c]
+
+
+def _windows_without_python(src_dir: Path, config: Mapping[str, Any]) -> list[str]:
+    """Labels of the windows of `app.toml` that no capability lets call Python."""
+    patterns = [
+        str(w)
+        for c in _capabilities(src_dir)
+        if "pytauri-next:default" in c.get("permissions", [])
+        for w in c.get("windows", [])
+    ]
+    labels = [
+        str(w.get("label", "main")) for w in config.get("app", {}).get("windows", [])
+    ]
+    return [
+        label for label in labels if not any(fnmatchcase(label, p) for p in patterns)
+    ]
 
 
 def _tauri_config(src_dir: Path, app_config: Mapping[str, Any]) -> dict[str, Any]:
