@@ -76,6 +76,11 @@ pytauri-next gen-ts            generate the typed TypeScript client of the comma
 pytauri-next test              run the app's pytest suite
 pytauri-next icon <png>        generate the app icons from a square PNG
 pytauri-next info              show the environment, packages and app config
+pytauri-next inspect           show the app config as Tauri resolves it, and its capabilities
+pytauri-next capability list   list the capabilities (windows and permissions)
+pytauri-next capability new ID --window main --permission dialog:default
+pytauri-next permission grant CAPABILITY PERMISSION   (or `revoke`)
+pytauri-next completions zsh   print a completion script (bash, zsh, fish)
 pytauri-next signer ...        generate keys and sign update payloads
 pytauri-next android ...       Android: generate the Gradle project, build a signed app
 ```

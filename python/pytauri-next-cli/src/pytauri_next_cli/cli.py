@@ -38,7 +38,7 @@ from urllib.request import urlopen
 
 from watchfiles import watch
 
-from pytauri_next_cli import android
+from pytauri_next_cli import android, capabilities
 from pytauri_next_cli.android import AndroidError
 
 if sys.version_info >= (3, 11):
@@ -838,6 +838,37 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
 
     sub.add_parser("info", help="show the environment, packages and app config")
 
+    sub.add_parser("inspect", help="show the app config as Tauri resolves it, and its capabilities")
+
+    p = sub.add_parser(
+        "capability",
+        help="list and create capabilities (which windows get which permissions)",
+    )
+    cap_sub = p.add_subparsers(dest="capability_command", required=True, metavar="<command>")
+    cap_sub.add_parser("list", help="list the capabilities of the app")
+    p2 = cap_sub.add_parser("new", help="create a capability file")
+    p2.add_argument("identifier", metavar="IDENTIFIER")
+    p2.add_argument(
+        "--window", action="append", required=True, metavar="LABEL",
+        help="window label the capability applies to (repeat for several)",
+    )
+    p2.add_argument(
+        "--permission", action="append", default=[], metavar="PERMISSION",
+        help="e.g. dialog:default (repeat for several)",
+    )
+    p2.add_argument("--description", default="", help="what the capability is for")
+    p2.add_argument("--force", action="store_true", help="overwrite an existing file")
+
+    p = sub.add_parser("permission", help="grant or revoke a permission in a capability")
+    perm_sub = p.add_subparsers(dest="permission_command", required=True, metavar="<command>")
+    for name, help_text in (("grant", "add a permission"), ("revoke", "remove a permission")):
+        p2 = perm_sub.add_parser(name, help=help_text)
+        p2.add_argument("capability", metavar="CAPABILITY", help="capability identifier")
+        p2.add_argument("permission", metavar="PERMISSION", help="e.g. dialog:default")
+
+    p = sub.add_parser("completions", help="print a shell completion script")
+    p.add_argument("shell", choices=["bash", "zsh", "fish"])
+
     p = sub.add_parser(
         "test",
         help="run the app's pytest suite (commands via pytauri_wheel.testing)",
@@ -1009,6 +1040,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             return 0
         if args.command == "signer":
             return _signer(args)
+        if args.command == "completions":
+            print(completion_script(build_parser(), args.shell), end="")
+            return 0
         if args.command == "info":
             try:
                 project = load_project(Path.cwd())
@@ -1022,6 +1056,13 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
             return 0
 
         project = load_project(Path.cwd())
+        if args.command == "inspect":
+            print(inspect_text(project.tauri_dir))
+            return 0
+        if args.command == "capability":
+            return _capability_command(project.tauri_dir, args)
+        if args.command == "permission":
+            return _permission_command(project.tauri_dir, args)
         if args.command == "dev":
             config: dict[str, Any] = {}
             for patch in args.config:
@@ -1077,3 +1118,133 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912
         return 1
     except KeyboardInterrupt:
         return 130
+
+
+def inspect_text(tauri_dir: Path) -> str:
+    """The app config the way Tauri reads it (`app.toml`), and the capabilities of the app."""
+    config = _read_tauri_config(tauri_dir)
+    app = config.get("app", {})
+    lines = [
+        f"product:    {config.get('productName', '?')} ({config.get('identifier', '?')})",
+        "windows:    " + (", ".join(str(w.get("title", "?")) for w in app.get("windows", [])) or "none"),
+        "plugins:    " + (", ".join(sorted(config.get("plugins", {}))) or "none"),
+    ]
+    return "\n".join([*lines, *_capability_lines(tauri_dir)])
+
+
+def _capability_lines(tauri_dir: Path) -> list[str]:
+    caps = capabilities.list_capabilities(tauri_dir)
+    if not caps:
+        return ["capabilities: none"]
+    return ["capabilities:"] + [
+        f"  {cap.identifier}: windows {cap.windows}, permissions {cap.permissions}" for cap in caps
+    ]
+
+
+def _capability_command(tauri_dir: Path, args: argparse.Namespace) -> int:
+    if args.capability_command == "list":
+        print("\n".join(_capability_lines(tauri_dir)))
+        return 0
+    path = capabilities.new_capability(
+        tauri_dir,
+        args.identifier,
+        windows=args.window,
+        permissions=args.permission,
+        description=args.description,
+        force=args.force,
+    )
+    _log(f"created {path}")
+    return 0
+
+
+def _permission_command(tauri_dir: Path, args: argparse.Namespace) -> int:
+    if args.permission_command == "grant":
+        changed = capabilities.grant(tauri_dir, args.capability, args.permission)
+        _log(f"granted {args.permission} to {args.capability}" if changed else "already granted")
+    else:
+        changed = capabilities.revoke(tauri_dir, args.capability, args.permission)
+        _log(f"revoked {args.permission} from {args.capability}" if changed else "not granted")
+    return 0
+
+
+def _subcommands(parser: argparse.ArgumentParser) -> dict[str, tuple[str, list[str]]]:
+    """Top-level commands: name -> (help, long options, or nested command names)."""
+    out: dict[str, tuple[str, list[str]]] = {}
+    for action in parser._actions:  # pyright: ignore[reportPrivateUsage]
+        if isinstance(action, argparse._SubParsersAction):  # pyright: ignore[reportPrivateUsage]
+            helps = {a.dest: a.help or "" for a in action._choices_actions}  # pyright: ignore[reportPrivateUsage]
+            for name, sub_parser in action.choices.items():
+                nested = [
+                    a for a in sub_parser._actions  # pyright: ignore[reportPrivateUsage]
+                    if isinstance(a, argparse._SubParsersAction)  # pyright: ignore[reportPrivateUsage]
+                ]
+                if nested:  # `capability new`: complete the nested command names
+                    options = sorted(nested[0].choices)
+                else:
+                    options = sorted(
+                        o for o in sub_parser._option_string_actions  # pyright: ignore[reportPrivateUsage]
+                        if o.startswith("--") and o != "--help"
+                    )
+                out[name] = (helps.get(name, ""), options)
+    return out
+
+
+def completion_script(parser: argparse.ArgumentParser, shell: str) -> str:
+    """A completion script for `shell` (bash, zsh or fish): commands, then their options or nested commands."""
+    commands = _subcommands(parser)
+    names = " ".join(commands)
+    if shell == "bash":
+        cases = "\n".join(
+            f'        {name}) COMPREPLY=( $(compgen -W "{" ".join(opts)}" -- "$cur") ) ;;'
+            for name, (_, opts) in commands.items()
+            if opts
+        )
+        return f"""_pytauri_next() {{
+  local cur="${{COMP_WORDS[COMP_CWORD]}}"
+  COMPREPLY=()
+  if [ "$COMP_CWORD" -eq 1 ]; then
+    COMPREPLY=( $(compgen -W "{names}" -- "$cur") )
+    return
+  fi
+  case "${{COMP_WORDS[1]}}" in
+{cases}
+  esac
+}}
+complete -F _pytauri_next pytauri-next
+"""
+    if shell == "zsh":
+        entries = "\n".join(
+            "    '" + f"{name}:{help_text.replace(':', chr(92) + ':')}" + "'"
+            for name, (help_text, _) in commands.items()
+        )
+        cases = "\n".join(
+            f"      {name}) _arguments '*:option:({' '.join(opts)})' ;;"
+            for name, (_, opts) in commands.items()
+            if opts
+        )
+        return f"""#compdef pytauri-next
+_pytauri_next() {{
+  local -a commands
+  commands=(
+{entries}
+  )
+  if (( CURRENT == 2 )); then
+    _describe 'command' commands
+  else
+    case $words[2] in
+{cases}
+    esac
+  fi
+}}
+_pytauri_next "$@"
+"""
+    lines = [
+        f"complete -c pytauri-next -n '__fish_use_subcommand' -a '{name}' -d {json.dumps(help_text)}"
+        for name, (help_text, _) in commands.items()
+    ]
+    for name, (_, opts) in commands.items():
+        for opt in opts:
+            lines.append(
+                f"complete -c pytauri-next -n '__fish_seen_subcommand_from {name}' -l {opt[2:]}"
+            )
+    return "\n".join(lines) + "\n"
