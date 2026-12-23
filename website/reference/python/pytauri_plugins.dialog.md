@@ -1,0 +1,327 @@
+---
+outline: [2, 3]
+---
+
+# pytauri_plugins.dialog
+
+[tauri_plugin_dialog::self](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/index.html)
+
+**Submodules**
+
+- [pytauri_plugins.dialog.ffi](/reference/python/pytauri_plugins.dialog.ffi)
+
+## DialogExt <Badge type="info" text="class" /> {#pytauri_plugins-dialog-dialogext}
+
+```python
+class DialogExt
+```
+
+[tauri_plugin_dialog::DialogExt](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/trait.DialogExt.html)
+
+### message <Badge type="info" text="method" /> <Badge type="info" text="staticmethod" /> {#pytauri_plugins-dialog-dialogext-message}
+
+```python
+def message(slf: ImplDialogExt, message: str, /) -> MessageDialogBuilder
+```
+
+### file <Badge type="info" text="method" /> <Badge type="info" text="staticmethod" /> {#pytauri_plugins-dialog-dialogext-file}
+
+```python
+def file(slf: ImplDialogExt, /) -> FileDialogBuilder
+```
+
+## FileDialogBuilder <Badge type="info" text="class" /> {#pytauri_plugins-dialog-filedialogbuilder}
+
+```python
+class FileDialogBuilder
+```
+
+[tauri_plugin_dialog::FileDialogBuilder](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html)
+
+### pick_file <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-pick_file}
+
+```python
+def pick_file(
+    handler: Callable[[Optional[FilePath]], object],
+    /,
+    **kwargs: Unpack[FileDialogBuilderArgs] = {},
+) -> None
+```
+
+### blocking_pick_file <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-blocking_pick_file}
+
+```python
+def blocking_pick_file(**kwargs: Unpack[FileDialogBuilderArgs] = {}) -> Optional[FilePath]
+```
+
+### pick_files <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-pick_files}
+
+```python
+def pick_files(
+    handler: Callable[[Optional[list[FilePath]]], object],
+    /,
+    **kwargs: Unpack[FileDialogBuilderArgs] = {},
+) -> None
+```
+
+### blocking_pick_files <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-blocking_pick_files}
+
+```python
+def blocking_pick_files(**kwargs: Unpack[FileDialogBuilderArgs] = {}) -> Optional[list[FilePath]]
+```
+
+### pick_folder <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-pick_folder}
+
+```python
+def pick_folder(
+    handler: Callable[[Optional[FilePath]], object],
+    /,
+    **kwargs: Unpack[FileDialogBuilderArgs] = {},
+) -> None
+```
+
+### blocking_pick_folder <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-blocking_pick_folder}
+
+```python
+def blocking_pick_folder(**kwargs: Unpack[FileDialogBuilderArgs] = {}) -> Optional[FilePath]
+```
+
+### pick_folders <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-pick_folders}
+
+```python
+def pick_folders(
+    handler: Callable[[Optional[list[FilePath]]], object],
+    /,
+    **kwargs: Unpack[FileDialogBuilderArgs] = {},
+) -> None
+```
+
+### blocking_pick_folders <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-blocking_pick_folders}
+
+```python
+def blocking_pick_folders(**kwargs: Unpack[FileDialogBuilderArgs] = {}) -> Optional[list[FilePath]]
+```
+
+### save_file <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-save_file}
+
+```python
+def save_file(
+    handler: Callable[[Optional[FilePath]], object],
+    /,
+    **kwargs: Unpack[FileDialogBuilderArgs] = {},
+) -> None
+```
+
+### blocking_save_file <Badge type="info" text="method" /> {#pytauri_plugins-dialog-filedialogbuilder-blocking_save_file}
+
+```python
+def blocking_save_file(**kwargs: Unpack[FileDialogBuilderArgs] = {}) -> Optional[FilePath]
+```
+
+## FileDialogBuilderArgs <Badge type="info" text="class" /> {#pytauri_plugins-dialog-filedialogbuilderargs}
+
+```python
+class FileDialogBuilderArgs
+```
+
+**Bases:** `TypedDict`
+
+[tauri_plugin_dialog::FileDialogBuilder](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html)
+
+### add_filter <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filedialogbuilderargs-add_filter}
+
+```python
+add_filter: tuple[str, Sequence[str]]
+```
+
+(name, extensions)
+
+### set_directory <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filedialogbuilderargs-set_directory}
+
+```python
+set_directory: Pyo3PathFrom
+```
+
+### set_file_name <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filedialogbuilderargs-set_file_name}
+
+```python
+set_file_name: str
+```
+
+### set_parent <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filedialogbuilderargs-set_parent}
+
+```python
+set_parent: _HasWindowHandleAndHasDisplayHandle
+```
+
+### set_title <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filedialogbuilderargs-set_title}
+
+```python
+set_title: str
+```
+
+### set_can_create_directories <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filedialogbuilderargs-set_can_create_directories}
+
+```python
+set_can_create_directories: bool
+```
+
+## FilePath <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-filepath}
+
+```python
+FilePath = TypeAliasType('FilePath', Pyo3PathInto)
+```
+
+[tauri_plugin_dialog::FilePath](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/enum.FilePath.html)
+
+## ImplDialogExt <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-impldialogext}
+
+```python
+ImplDialogExt: TypeAlias = ImplManager
+```
+
+The implementers of `DialogExt`.
+
+## MessageDialogBuilder <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuilder}
+
+```python
+class MessageDialogBuilder
+```
+
+[tauri_plugin_dialog::MessageDialogBuilder](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.MessageDialogBuilder.html)
+
+### blocking_show <Badge type="info" text="method" /> {#pytauri_plugins-dialog-messagedialogbuilder-blocking_show}
+
+```python
+def blocking_show(**kwargs: Unpack[MessageDialogBuilderArgs] = {}) -> bool
+```
+
+### show <Badge type="info" text="method" /> {#pytauri_plugins-dialog-messagedialogbuilder-show}
+
+```python
+def show(
+    handler: Callable[[bool], object],
+    /,
+    **kwargs: Unpack[MessageDialogBuilderArgs] = {},
+) -> None
+```
+
+## MessageDialogBuilderArgs <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuilderargs}
+
+```python
+class MessageDialogBuilderArgs
+```
+
+**Bases:** `TypedDict`
+
+[tauri_plugin_dialog::MessageDialogBuilder](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.MessageDialogBuilder.html)
+
+### title <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogbuilderargs-title}
+
+```python
+title: str
+```
+
+### parent <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogbuilderargs-parent}
+
+```python
+parent: _HasWindowHandleAndHasDisplayHandle
+```
+
+### buttons <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogbuilderargs-buttons}
+
+```python
+buttons: MessageDialogButtonsType
+```
+
+### kind <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogbuilderargs-kind}
+
+```python
+kind: MessageDialogKind
+```
+
+## MessageDialogButtons <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuttons}
+
+```python
+class MessageDialogButtons
+```
+
+[tauri_plugin_dialog::MessageDialogButtons](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/enum.MessageDialogButtons.html)
+
+### Ok <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuttons-ok}
+
+```python
+class Ok
+```
+
+### OkCancel <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuttons-okcancel}
+
+```python
+class OkCancel
+```
+
+### YesNo <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuttons-yesno}
+
+```python
+class YesNo
+```
+
+### OkCustom <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuttons-okcustom}
+
+```python
+class OkCustom
+```
+
+**Bases:** `tuple[str]`
+
+### OkCancelCustom <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogbuttons-okcancelcustom}
+
+```python
+class OkCancelCustom
+```
+
+**Bases:** `tuple[str, str]`
+
+## MessageDialogButtonsType <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogbuttonstype}
+
+```python
+MessageDialogButtonsType
+```
+
+See [MessageDialogButtons](/reference/python/pytauri_plugins.dialog#pytauri_plugins-dialog-messagedialogbuttons) for details.
+
+## MessageDialogKind <Badge type="info" text="class" /> {#pytauri_plugins-dialog-messagedialogkind}
+
+```python
+class MessageDialogKind
+```
+
+**Bases:** `Enum`
+
+[tauri_plugin_dialog::MessageDialogKind](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/enum.MessageDialogKind.html)
+
+### Info <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogkind-info}
+
+```python
+Info = auto()
+```
+
+### Warning <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogkind-warning}
+
+```python
+Warning = auto()
+```
+
+### Error <Badge type="info" text="attribute" /> {#pytauri_plugins-dialog-messagedialogkind-error}
+
+```python
+Error = auto()
+```
+
+## init <Badge type="info" text="function" /> {#pytauri_plugins-dialog-init}
+
+```python
+def init() -> Plugin
+```
+
+[tauri_plugin_dialog::init](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/fn.init.html)

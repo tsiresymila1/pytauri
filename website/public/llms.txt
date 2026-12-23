@@ -1,0 +1,31 @@
+# PyTauri Next
+
+> Build desktop apps with Python and a web frontend (React, Vue, Svelte, Solid, Preact or vanilla) on Tauri 2, without Rust. The frontend runs in the system webview and calls Python functions ("commands") in the same process with `pyInvoke`; Python pushes data back with events and channels. Packages: `pytauri-next-wheel` (runtime, PyPI), `pytauri-next-cli` (the `pytauri-next` command), `pytauri-next` (npm, frontend API).
+
+Agent skill (recommended for AI coding agents): https://pytauri-next.vercel.app/skills/pytauri-next/SKILL.md (download: https://pytauri-next.vercel.app/skills/pytauri-next.tar.gz)
+
+## Quick start
+
+- [Quick Start](https://pytauri-next.vercel.app/guide/quick-start): `uvx pytauri-next-cli new my-app -t react-ts -y`, `npm install && uv sync`, `uv run pytauri-next dev`
+- [Project Structure](https://pytauri-next.vercel.app/guide/project-structure): `src-python/<pkg>/` with `__init__.py`, `app.toml`, `capabilities/`, `icons/`
+
+## Guide
+
+- [Commands](https://pytauri-next.vercel.app/guide/commands): `from pytauri_wheel import Commands, run`; `@commands.command()`; payload parameter named `body`
+- [Events & Channels](https://pytauri-next.vercel.app/guide/events-channels)
+- [State](https://pytauri-next.vercel.app/guide/state)
+- [Configuration](https://pytauri-next.vercel.app/guide/configuration): `app.toml`, capabilities, `[tool.pytauri-next]`
+- [Plugins](https://pytauri-next.vercel.app/guide/plugins): `pytauri-next add <name>`; store, sql, log, keyring, dialog, fs, updater...
+- [TypeScript Client](https://pytauri-next.vercel.app/guide/typescript): generated `src/client/apiClient.ts`
+- [Debugging](https://pytauri-next.vercel.app/guide/debugging)
+
+## Distribute
+
+- [Overview](https://pytauri-next.vercel.app/distribute/): `pytauri-next build` makes `.dmg`, `.deb`/AppImage/`.rpm`, Windows `setup.exe`/`.msi` with an embedded Python
+- [Updates](https://pytauri-next.vercel.app/distribute/updates)
+
+## Reference
+
+- [CLI](https://pytauri-next.vercel.app/reference/cli)
+- [Configuration](https://pytauri-next.vercel.app/reference/config)
+- [Python API](https://pytauri-next.vercel.app/reference/python/pytauri)

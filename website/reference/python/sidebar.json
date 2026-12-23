@@ -1,0 +1,196 @@
+[
+  {
+    "text": "pytauri",
+    "items": [
+      {
+        "text": "pytauri",
+        "link": "/reference/python/pytauri"
+      },
+      {
+        "text": "pytauri.image",
+        "link": "/reference/python/pytauri.image"
+      },
+      {
+        "text": "pytauri.ipc",
+        "link": "/reference/python/pytauri.ipc"
+      },
+      {
+        "text": "pytauri.menu",
+        "link": "/reference/python/pytauri.menu"
+      },
+      {
+        "text": "pytauri.path",
+        "link": "/reference/python/pytauri.path"
+      },
+      {
+        "text": "pytauri.plugin",
+        "link": "/reference/python/pytauri.plugin"
+      },
+      {
+        "text": "pytauri.tray",
+        "link": "/reference/python/pytauri.tray"
+      },
+      {
+        "text": "pytauri.webview",
+        "link": "/reference/python/pytauri.webview"
+      },
+      {
+        "text": "pytauri.window",
+        "link": "/reference/python/pytauri.window"
+      }
+    ]
+  },
+  {
+    "text": "pytauri_plugins",
+    "items": [
+      {
+        "text": "pytauri_plugins",
+        "link": "/reference/python/pytauri_plugins"
+      },
+      {
+        "text": "pytauri_plugins.autostart",
+        "link": "/reference/python/pytauri_plugins.autostart"
+      },
+      {
+        "text": "pytauri_plugins.clipboard_manager",
+        "link": "/reference/python/pytauri_plugins.clipboard_manager"
+      },
+      {
+        "text": "pytauri_plugins.deep_link",
+        "link": "/reference/python/pytauri_plugins.deep_link"
+      },
+      {
+        "text": "pytauri_plugins.dialog",
+        "link": "/reference/python/pytauri_plugins.dialog"
+      },
+      {
+        "text": "pytauri_plugins.fs",
+        "link": "/reference/python/pytauri_plugins.fs"
+      },
+      {
+        "text": "pytauri_plugins.global_shortcut",
+        "link": "/reference/python/pytauri_plugins.global_shortcut"
+      },
+      {
+        "text": "pytauri_plugins.http",
+        "link": "/reference/python/pytauri_plugins.http"
+      },
+      {
+        "text": "pytauri_plugins.notification",
+        "link": "/reference/python/pytauri_plugins.notification"
+      },
+      {
+        "text": "pytauri_plugins.opener",
+        "link": "/reference/python/pytauri_plugins.opener"
+      },
+      {
+        "text": "pytauri_plugins.os",
+        "link": "/reference/python/pytauri_plugins.os"
+      },
+      {
+        "text": "pytauri_plugins.persisted_scope",
+        "link": "/reference/python/pytauri_plugins.persisted_scope"
+      },
+      {
+        "text": "pytauri_plugins.positioner",
+        "link": "/reference/python/pytauri_plugins.positioner"
+      },
+      {
+        "text": "pytauri_plugins.process",
+        "link": "/reference/python/pytauri_plugins.process"
+      },
+      {
+        "text": "pytauri_plugins.shell",
+        "link": "/reference/python/pytauri_plugins.shell"
+      },
+      {
+        "text": "pytauri_plugins.single_instance",
+        "link": "/reference/python/pytauri_plugins.single_instance"
+      },
+      {
+        "text": "pytauri_plugins.updater",
+        "link": "/reference/python/pytauri_plugins.updater"
+      },
+      {
+        "text": "pytauri_plugins.upload",
+        "link": "/reference/python/pytauri_plugins.upload"
+      },
+      {
+        "text": "pytauri_plugins.websocket",
+        "link": "/reference/python/pytauri_plugins.websocket"
+      },
+      {
+        "text": "pytauri_plugins.window_state",
+        "link": "/reference/python/pytauri_plugins.window_state"
+      }
+    ]
+  },
+  {
+    "text": "pytauri_utils",
+    "items": [
+      {
+        "text": "pytauri_utils",
+        "link": "/reference/python/pytauri_utils"
+      },
+      {
+        "text": "pytauri_utils.async_tools",
+        "link": "/reference/python/pytauri_utils.async_tools"
+      },
+      {
+        "text": "pytauri_utils.keyring",
+        "link": "/reference/python/pytauri_utils.keyring"
+      },
+      {
+        "text": "pytauri_utils.log",
+        "link": "/reference/python/pytauri_utils.log"
+      },
+      {
+        "text": "pytauri_utils.plugin",
+        "link": "/reference/python/pytauri_utils.plugin"
+      },
+      {
+        "text": "pytauri_utils.sql",
+        "link": "/reference/python/pytauri_utils.sql"
+      },
+      {
+        "text": "pytauri_utils.store",
+        "link": "/reference/python/pytauri_utils.store"
+      }
+    ]
+  },
+  {
+    "text": "pytauri_wheel",
+    "items": [
+      {
+        "text": "pytauri_wheel",
+        "link": "/reference/python/pytauri_wheel"
+      },
+      {
+        "text": "pytauri_wheel.ext_mod",
+        "link": "/reference/python/pytauri_wheel.ext_mod"
+      },
+      {
+        "text": "pytauri_wheel.lib",
+        "link": "/reference/python/pytauri_wheel.lib"
+      }
+    ]
+  },
+  {
+    "text": "pyo3_utils",
+    "items": [
+      {
+        "text": "pyo3_utils",
+        "link": "/reference/python/pyo3_utils"
+      }
+    ]
+  },
+  {
+    "text": "codelldb",
+    "items": [
+      {
+        "text": "codelldb",
+        "link": "/reference/python/codelldb"
+      }
+    ]
+  }
+]

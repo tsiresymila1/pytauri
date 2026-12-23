@@ -1,0 +1,25 @@
+# CLI: `pytauri-next`
+
+Installed in the project's `dev` group (`uv run pytauri-next ...`); outside a project use
+`uvx pytauri-next-cli ...`. Every command but `new`/`init` works from anywhere inside the
+project (it finds the `pyproject.toml` with `[tool.pytauri-next]`).
+
+| Command | Synopsis | Notes |
+|---|---|---|
+| `new` | `new [NAME] [DIR] [-t TEMPLATE] [-m npm\|pnpm\|yarn\|bun] [--identifier ID] [-y] [-f]` | templates `vanilla react vue svelte solid preact` (+`-ts`, default `vanilla-ts`). Asks for missing values unless `-y`. Needs Node. Name: lowercase, digits, `-`, not a stdlib module name. |
+| `init` | `init [-A NAME] [-W TITLE] [-D DIST] [-P DEV_URL] [--before-dev-command C] [--before-build-command C] [--identifier ID] [--ci] [-f] [-d DIR]` | add the Python app to an existing frontend; defaults `dist`, `http://localhost:5173`, `<manager> run dev/build`. `--ci` = no questions. |
+| `dev` | `dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--debug [PORT]] [-- ARGS]` | hot reload of `.py`; restart on `app.toml`/capabilities; `-c` merges JSON/TOML into `app.toml` for the run. Closing the window ends it. |
+| `build` | `build [-b BUNDLES] [--no-bundle]` | beforeBuildCommand → gen-ts first → `target/wheels/` → `target/bundle/` |
+| `bundle` | `bundle [-b BUNDLES]` | bundles from the last wheel |
+| `add` / `remove` | `add PLUGIN` | edits `[plugins.PLUGIN]` in `app.toml` |
+| `info` | `info` | versions, missing build tools (with install commands), config summary |
+| `gen-ts` | `gen-ts` | writes `ts-client` (`apiClient.ts`, `_apiTypes.d.ts`); needs `json-schema-to-typescript` in the frontend |
+| `icon` | `icon [IMAGE] [-o DIR]` | default input `app-icon.png`, output the app's `icons/` |
+| `signer` | `signer generate [-w FILE] [-p PASS] [-f] [--ci]` / `signer sign FILE [-k KEY] [-p PASS]` | update signing keys (distribute.md) |
+
+Exit codes: `0` ok, `1` CLI error (`error: ...` on stderr), `130` interrupted, else the
+failing frontend/build command's code.
+
+Non-interactive use (agents, CI): always pass `-y` to `new`, `--ci` to `init` and
+`signer generate`, otherwise the command waits for answers. `dev` runs until the window
+closes: start it for the user, or in the background, rather than waiting on it.
