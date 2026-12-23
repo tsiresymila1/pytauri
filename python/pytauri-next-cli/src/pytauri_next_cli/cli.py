@@ -340,7 +340,11 @@ def _macos_dev_app(project: Project) -> Path | None:
 
     base = Path(os.path.realpath(sys.executable))
     lib = base.parent.parent / "lib"
-    pyver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    import sysconfig  # noqa: PLC0415
+
+    # the free-threaded build keeps its standard library in `lib/python3.14t`
+    free_threaded = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
+    pyver = f"python{sys.version_info.major}.{sys.version_info.minor}{'t' if free_threaded else ''}"
     if not (lib / pyver / "os.py").is_file():
         return None
     config = _read_tauri_config(project.tauri_dir)
