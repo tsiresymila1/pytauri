@@ -123,6 +123,7 @@ impl TrayIcon {
     }
 
     #[pyo3(signature = (icon))]
+    #[cfg(desktop)]
     fn set_icon(&self, py: Python<'_>, icon: Option<Py<ext_mod::image::Image>>) -> PyResult<()> {
         let icon = icon.as_ref().map(|icon| icon.get().to_tauri(py));
         py.detach(|| delegate_inner!(self, set_icon, icon))

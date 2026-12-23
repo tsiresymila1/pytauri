@@ -20,10 +20,11 @@ impl PathResolver {
 }
 
 macro_rules! impl_path_resolver_method {
-    ($path_resolver:ident => : $($fn_name:ident),*) => {
+    ($path_resolver:ident => : $( $(#[$meta:meta])* $fn_name:ident ),*) => {
         #[pymethods]
         impl $path_resolver {
             $(
+                $(#[$meta])*
                 fn $fn_name(&self, py: Python<'_>) -> PyResult<PathBuf> {
                     // TODO, PERF: do we really need to release the GIL here?
                     py.detach(|| delegate_inner!(self, $fn_name,))
@@ -34,6 +35,8 @@ macro_rules! impl_path_resolver_method {
 
 }
 
+// `#[pymethods]` allows a single impl block per class, so desktop-only methods
+// (absent on android/ios in tauri) are gated inside the same invocation.
 impl_path_resolver_method!(
     PathResolver => :
     audio_dir,
@@ -41,16 +44,11 @@ impl_path_resolver_method!(
     config_dir,
     data_dir,
     local_data_dir,
-    desktop_dir,
     document_dir,
     download_dir,
-    executable_dir,
-    font_dir,
     home_dir,
     picture_dir,
     public_dir,
-    runtime_dir,
-    template_dir,
     video_dir,
     resource_dir,
     app_config_dir,
@@ -58,5 +56,15 @@ impl_path_resolver_method!(
     app_local_data_dir,
     app_cache_dir,
     app_log_dir,
-    temp_dir
+    temp_dir,
+    #[cfg(desktop)]
+    desktop_dir,
+    #[cfg(desktop)]
+    executable_dir,
+    #[cfg(desktop)]
+    font_dir,
+    #[cfg(desktop)]
+    runtime_dir,
+    #[cfg(desktop)]
+    template_dir
 );

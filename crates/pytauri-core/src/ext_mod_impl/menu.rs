@@ -680,6 +680,7 @@ impl Submenu {
         })
     }
 
+    #[cfg(desktop)]
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
         py.detach(|| {
             let menu = self.0.inner_ref();
@@ -801,6 +802,7 @@ impl MenuItem {
         })
     }
 
+    #[cfg(desktop)]
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
         py.detach(|| {
             let menu = self.0.inner_ref();
@@ -950,6 +952,7 @@ impl PredefinedMenuItem {
 
     #[staticmethod]
     #[pyo3(signature = (manager, text=None))]
+    #[cfg(desktop)]
     fn hide(py: Python<'_>, manager: ImplManager, text: Option<&str>) -> PyResult<Self> {
         manager_method_impl!(py, &manager, |py, manager| Self::delegate_inner(
             py,
@@ -1174,6 +1177,7 @@ impl CheckMenuItem {
         })
     }
 
+    #[cfg(desktop)]
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
         py.detach(|| {
             let menu = self.0.inner_ref();
@@ -1538,6 +1542,7 @@ impl IconMenuItem {
         })
     }
 
+    #[cfg(desktop)]
     fn set_enabled(&self, py: Python<'_>, enabled: bool) -> PyResult<()> {
         py.detach(|| {
             let menu = self.0.inner_ref();
@@ -1557,6 +1562,7 @@ impl IconMenuItem {
     }
 
     #[pyo3(signature = (icon))]
+    #[cfg(desktop)]
     fn set_icon(&self, py: Python<'_>, icon: Option<Py<ext_mod::image::Image>>) -> PyResult<()> {
         let icon = icon.as_ref().map(|icon| icon.get().to_tauri(py));
         py.detach(|| {

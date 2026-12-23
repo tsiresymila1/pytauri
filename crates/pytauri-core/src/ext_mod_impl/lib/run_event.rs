@@ -7,10 +7,14 @@ use pyo3::{
 };
 use pyo3_utils::py_wrapper::{PyWrapper, PyWrapperT0};
 
-use crate::ext_mod::{
-    menu::MenuEvent, tray::TrayIconEvent, PhysicalPositionF64, PhysicalPositionI32,
-    PhysicalSizeU32, Theme,
-};
+#[cfg(desktop)]
+use crate::ext_mod::{menu::MenuEvent, tray::TrayIconEvent};
+// ponytail: pyo3 ignores `cfg` on enum variants, so keep the variants on mobile with a placeholder payload (never built there)
+#[cfg(not(desktop))]
+type MenuEvent = PyAny;
+#[cfg(not(desktop))]
+type TrayIconEvent = PyAny;
+use crate::ext_mod::{PhysicalPositionF64, PhysicalPositionI32, PhysicalSizeU32, Theme};
 
 /// See also: [tauri::RunEvent]
 #[pyclass(frozen)]
@@ -75,9 +79,11 @@ impl RunEvent {
             tauri::RunEvent::Ready => Self::Ready(),
             tauri::RunEvent::Resumed => Self::Resumed(),
             tauri::RunEvent::MainEventsCleared => Self::MainEventsCleared(),
+            #[cfg(desktop)]
             tauri::RunEvent::MenuEvent(event) => {
                 Self::MenuEvent(MenuEvent::intern(py, &event.id.0).unbind())
             }
+            #[cfg(desktop)]
             tauri::RunEvent::TrayIconEvent(event) => Self::TrayIconEvent(
                 TrayIconEvent::from_tauri(py, &event)?
                     .into_pyobject(py)?

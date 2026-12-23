@@ -1,0 +1,20 @@
+[package]
+name = "android-spike"
+version = "0.1.0"
+description = "Spike: embed CPython in a Tauri Android app"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "android_spike_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+tauri = { workspace = true }
+pyo3 = { workspace = true }
+pytauri = { workspace = true, features = ["standalone"] }
+# direct dep: tauri-build reads the plugin permissions via its `links` key
+tauri-plugin-pytauri = { workspace = true }
