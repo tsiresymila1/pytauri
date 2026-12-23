@@ -31,15 +31,17 @@ def _anyio():
 
     return f"anyio {importlib.metadata.version("anyio")}, {anyio.run(go)}"
 
-# ponytail: spike shortcut, preload OpenSSL sonames so _ssl/_hashlib resolve.
-# Production: ship libssl_python.so/libcrypto_python.so in jniLibs next to libpython.
 def _openssl():
-    for so in ("libcrypto_python.so", "libssl_python.so"):
-        ctypes.CDLL(os.path.join(sys.prefix, "lib", so), mode=ctypes.RTLD_GLOBAL)
     import ssl, hashlib
     return f"{ssl.OPENSSL_VERSION}, sha256={hashlib.sha256(b'x').hexdigest()[:8]}"
 
+def _pytauri():
+    import pytauri
+    import pytauri.ffi
+    return f"ext_mod={pytauri.ffi.EXT_MOD.__name__}, App={pytauri.App.__name__}"
+
 probe("openssl", _openssl)
+probe("pytauri", _pytauri)
 probe("pydantic", _pydantic)
 probe("anyio._backends._asyncio", lambda: importlib.import_module("anyio._backends._asyncio") and "ok")
 probe("anyio", _anyio)

@@ -6,9 +6,21 @@
 use pytauri::standalone::{PythonInterpreterBuilder, PythonInterpreterEnv, PythonScript};
 use pyo3::wrap_pymodule;
 
-#[pyo3::pymodule]
+// In-memory `ext_mod`, same wiring as `examples/tauri-app`: exports `pytauri` to Python.
+#[pyo3::pymodule(gil_used = false)]
 #[pyo3(name = "ext_mod")]
-pub mod ext_mod {}
+pub mod ext_mod {
+    use pyo3::prelude::*;
+
+    #[pymodule_init]
+    fn init(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        pytauri::pymodule_export(
+            module,
+            |_args, _kwargs| Ok(tauri::generate_context!()),
+            |_args, _kwargs| Ok(tauri::Builder::default()),
+        )
+    }
+}
 
 #[tauri::mobile_entry_point]
 fn run() {
