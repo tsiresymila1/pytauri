@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.5]
+
+### Added
+
+- `Invoke.webview_label`: the label of the webview that sent a call, so that an app can allow a command to some windows only.
+
 ## [0.9.4]
 
 ### Fixed

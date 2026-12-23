@@ -206,3 +206,29 @@ def test_frontend_paths_stay_inside(path: str, leaves: bool) -> None:
     from pytauri_utils._paths import leaves_directory  # noqa: PLC0415
 
     assert leaves_directory(path) is leaves
+
+
+def test_window_command_rules() -> None:
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    rules = lib._command_rules(  # pyright: ignore[reportPrivateUsage]
+        {"commands": {"windows": {"settings": ["get_settings", "store:*"], "*": []}}}
+    )
+
+    def denied(label: str, command: str) -> object:
+        invoke = SimpleNamespace(webview_label=label, command=command)
+        return lib._denied(rules, invoke)  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+    assert denied("settings", "get_settings") is None
+    assert denied("settings", "store:get") is None
+    assert "may not call `delete_all`" in str(denied("settings", "delete_all"))
+    assert denied("other", "greet") is not None  # "*": nothing
+    # no rules: every window calls every command; an older extension: no check
+    assert lib._denied({}, SimpleNamespace(webview_label="x", command="y")) is None  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    assert lib._denied(rules, SimpleNamespace(command="y")) is None  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    with pytest.raises(ValueError, match="commands.windows"):
+        lib._command_rules({"commands": {"windows": {"main": "greet"}}})  # pyright: ignore[reportPrivateUsage]
+    config = lib._tauri_config(
+        Path("."), {"commands": {"windows": {}}, "identifier": "x"}
+    )  # pyright: ignore[reportPrivateUsage]
+    assert "commands" not in config

@@ -3673,7 +3673,7 @@ dependencies = [
 
 [[package]]
 name = "pytauri-next-core"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "pyo3",
  "pytauri-next-pyo3-utils",

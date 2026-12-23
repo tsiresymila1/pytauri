@@ -120,6 +120,10 @@ pub struct Invoke {
     inner: PyWrapper<PyWrapperT2<IpcInvoke>>,
     #[pyo3(get)]
     command: Py<PyString>,
+    /// The label of the webview that sent this call: lets an app allow a command to
+    /// some windows only.
+    #[pyo3(get)]
+    webview_label: Py<PyString>,
 }
 
 impl Invoke {
@@ -138,10 +142,12 @@ impl Invoke {
         //     > unconditionally using [PyString::intern] will cause continuous memory growth issues.
         //     > TODO, XXX: 👆 is this right?
         let command = PyString::new(py, func_name).unbind();
+        let webview_label = PyString::new(py, invoke.message.webview_ref().label()).unbind();
 
         let slf = Self {
             inner: PyWrapper::new2(invoke),
             command,
+            webview_label,
         };
         Some(slf)
     }

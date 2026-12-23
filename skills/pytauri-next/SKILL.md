@@ -106,6 +106,10 @@ Rules that matter (each one is a common source of bugs):
   window events). Commands still running at exit are cancelled.
 - A window other than `main` must be listed in a capability's `windows` (or `["*"]`),
   otherwise its calls to Python are refused silently.
+- Security: keep the CSP of `app.toml` (`[app.security] csp`); add only the origins the
+  page needs. Restrict what a window may call with `[commands.windows]` (`label =
+  ["cmd", "store:*"]`). Validate `body` with Pydantic; never build shell/SQL/paths from
+  raw arguments.
 - Exceptions do not crash the app: commands reject the promise, tasks and event handlers
   log, `setup` makes `run()` return 1.
 

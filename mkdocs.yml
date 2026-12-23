@@ -247,6 +247,7 @@ nav:
       - Tray & Menus: develop/tray-menu.md
       - Multiple Windows: develop/multi-window.md
       - Files & Assets: develop/files-assets.md
+      - Security: develop/security.md
       - Configuration: develop/configuration.md
       - Plugins:
           - develop/plugins.md

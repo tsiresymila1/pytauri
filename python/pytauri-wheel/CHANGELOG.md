@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.9.14]
+
+### Added
+
+- `[commands.windows]` in `app.toml`: the Python commands each window may call (fnmatch patterns, `"*"` for the other windows); a refused call is rejected before the command runs. Windows not listed call every command.
+
+### Fixed
+
+- Setting a Content Security Policy (`app.security.csp`) aborted the app at start: the file server of the wheel did not implement `csp_hashes`.
+
 ## [0.9.13]
 
 ### Added

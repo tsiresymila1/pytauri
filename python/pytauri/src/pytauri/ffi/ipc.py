@@ -141,6 +141,11 @@ if TYPE_CHECKING:
             """The name of the current command."""
             ...
 
+        @property
+        def webview_label(self) -> str:
+            """The label of the webview that sent this call (pytauri-next-core >= 0.9.5)."""
+            ...
+
         def bind_to(
             self, parameters: ParametersType
         ) -> Optional["InvokeResolver[_ArgumentsTypeVar]"]:

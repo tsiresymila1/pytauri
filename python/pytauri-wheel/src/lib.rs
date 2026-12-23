@@ -55,7 +55,11 @@ impl Assets<Runtime> for DirAssets {
     }
 
     fn csp_hashes(&self, _html_path: &AssetKey) -> Box<dyn Iterator<Item = CspHash<'_>> + '_> {
-        unimplemented!()
+        // Hashes of the page's inline scripts and styles, computed at compile time in a
+        // Rust app. The frontend here is read at runtime: none. Pages built by Vite load
+        // their scripts from files, which `script-src 'self'` allows; Tauri adds the
+        // nonces of its own scripts. (This was `unimplemented!()`: any CSP aborted the app.)
+        Box::new(std::iter::empty())
     }
 
     fn iter(&self) -> Box<AssetsIter<'_>> {

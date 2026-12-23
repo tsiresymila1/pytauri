@@ -23,6 +23,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from concurrent.futures import Future
 from concurrent.futures import wait as futures_wait
 from contextlib import AbstractAsyncContextManager, nullcontext
+from fnmatch import fnmatchcase
 from inspect import signature
 from pathlib import Path
 from typing import Any, Optional, Union, cast
@@ -352,6 +353,7 @@ def _capability_ids(src_dir: Path) -> list[str]:
 def _tauri_config(src_dir: Path, app_config: Mapping[str, Any]) -> dict[str, Any]:
     """`app_config` as a Tauri config, with a capability for the enabled plugins."""
     config = dict(app_config)
+    config.pop("commands", None)  # read by `run()`, not a Tauri key
     # the wheel is built with devtools, for `dev`: shipped apps get no web inspector
     # unless a window asks for it (`devtools = true` in `[[app.windows]]`)
     dev = os.environ.get("PYTAURI_NEXT_DEV") == "1"
@@ -523,7 +525,13 @@ def run(  # noqa: C901, PLR0915
         running: set[Future[Any]] = set()
         handler = commands._async_invoke_handler  # pyright: ignore[reportPrivateUsage]
 
+        allowed = _command_rules(load_app_config(commands.app_dir) or {})
+
         def invoke_handler(invoke: Invoke) -> None:
+            denied = _denied(allowed, invoke)
+            if denied:
+                invoke.reject(denied)
+                return
             task = portal.start_task_soon(handler, invoke)
             running.add(task)
             task.add_done_callback(running.discard)
@@ -695,6 +703,42 @@ def _on_signals(callback: Callable[[int], None]) -> Callable[[], None]:
         reader.close()
 
     return restore
+
+
+CommandRules = Mapping[str, Sequence[str]]
+"""`[commands.windows]` of `app.toml`: window label (or `"*"`) -> command patterns."""
+
+
+def _command_rules(app_config: Mapping[str, Any]) -> CommandRules:
+    """The Python commands each window may call, from `[commands.windows]` in `app.toml`."""
+    rules: Any = app_config.get("commands", {}).get("windows", {})
+    if not isinstance(rules, Mapping) or not all(
+        isinstance(v, list) for v in cast("Mapping[str, Any]", rules).values()
+    ):
+        raise ValueError(
+            f"{APP_CONFIG}: [commands.windows] maps window labels to lists of commands, "
+            'e.g. settings = ["get_settings", "store:*"]'
+        )
+    return cast("CommandRules", rules)
+
+
+def _denied(rules: CommandRules, invoke: Invoke) -> Optional[str]:
+    """Why the window of `invoke` may not call its command, or `None` if it may.
+
+    A window listed in `rules` (or `"*"` for the others) calls only the commands matching
+    its patterns (`fnmatch`); without a rule, a window calls every command.
+    """
+    if not rules:
+        return None
+    label: Optional[str] = getattr(
+        invoke, "webview_label", None
+    )  # older extension: no check
+    if label is None:
+        return None
+    patterns = rules.get(label, rules.get("*"))
+    if patterns is None or any(fnmatchcase(invoke.command, p) for p in patterns):
+        return None
+    return f"window `{label}` may not call `{invoke.command}` ([commands.windows] in {APP_CONFIG})"
 
 
 def _start_portal() -> tuple[BlockingPortal, threading.Thread]:

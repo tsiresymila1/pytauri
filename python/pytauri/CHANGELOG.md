@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.10]
+
+### Added
+
+- `Invoke.webview_label` in the type stubs (`pytauri-next-core` >= 0.9.5).
+
 ## [0.9.9]
 
 ### Security

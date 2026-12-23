@@ -31,6 +31,8 @@ Key facts:
 - [State](https://pytauri-next.vercel.app/guide/state): `Manager.manage`, `Annotated[T, State()]`
 - [Tray & Menus](https://pytauri-next.vercel.app/guide/tray-menu): `TrayIcon`, `Menu`, menu bar, close to tray
 - [Multiple Windows](https://pytauri-next.vercel.app/guide/multi-window): `[[app.windows]]`, `WebviewWindowBuilder.build`, capabilities per window, `emit_to`
+- [Files & Assets](https://pytauri-next.vercel.app/guide/files-assets): frontend assets, data files of the Python package, `convertFileSrc()` with `[app.security.assetProtocol]`
+- [Security](https://pytauri-next.vercel.app/guide/security): CSP, which window calls which command (`[commands.windows]`), commands as an API, checklist before publishing
 - [Configuration](https://pytauri-next.vercel.app/guide/configuration): `app.toml`, capabilities, `[tool.pytauri-next]`
 - [TypeScript Client](https://pytauri-next.vercel.app/guide/typescript): `pytauri-next gen-ts`, `apiClient.ts`, `events.ts`
 - [Debugging](https://pytauri-next.vercel.app/guide/debugging): `dev --debug` (debugpy), web inspector in dev
