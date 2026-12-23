@@ -9,11 +9,13 @@ which means you can normally use the `pytauri` API, except for the following API
 - [pytauri.context_factory][] -> [pytauri_wheel.lib.context_factory][]
 """
 
+import asyncio
 import json
 import logging
 import os
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from concurrent.futures import Future
 from concurrent.futures import wait as futures_wait
 from inspect import signature
 from pathlib import Path
@@ -23,7 +25,17 @@ from anyio import TASK_STATUS_IGNORED, CancelScope, create_task_group
 from anyio.abc import TaskStatus
 from anyio.from_thread import start_blocking_portal
 from pydantic import BaseModel
-from pytauri import AppHandle, Builder, Context, Emitter, Listener, Manager
+from pytauri import (
+    RESTART_EXIT_CODE,
+    AppHandle,
+    Builder,
+    Context,
+    Emitter,
+    Listener,
+    Manager,
+    RunEvent,
+    RunEventType,
+)
 from pytauri import Commands as _PyCommands
 from pytauri import (
     builder_factory as pytauri_builder_factory,
@@ -31,7 +43,7 @@ from pytauri import (
 from pytauri import (
     context_factory as pytauri_context_factory,
 )
-from pytauri.ipc import Channel, InvokeException, JavaScriptChannelId
+from pytauri.ipc import Channel, Invoke, InvokeException, JavaScriptChannelId
 from pytauri.plugin import Plugin
 from pytauri.webview import WebviewWindow
 from typing_extensions import TypeAliasType, TypeVar
@@ -469,6 +481,10 @@ def run(
             (`Manager.get_webview_window(app_handle, "main")`): tray icon, menus...
             An async `setup` is started on the event loop, not awaited.
         shutdown_timeout: seconds to wait for the background tasks to finish.
+
+    On exit, the commands still running and the background tasks are cancelled, and
+    awaited while the app still runs: a command answering the frontend needs the app's
+    event loop (on macOS, WebKit waits for the main thread).
     """
     with start_blocking_portal("asyncio") as portal:
 
@@ -479,16 +495,56 @@ def run(
             if isinstance(result, Awaitable):
                 portal.start_task_soon(_setup_task, cast("Awaitable[Any]", result))
 
+        running: set[Future[Any]] = set()
+        handler = commands._async_invoke_handler  # pyright: ignore[reportPrivateUsage]
+
+        def invoke_handler(invoke: Invoke) -> None:
+            task = portal.start_task_soon(handler, invoke)
+            running.add(task)
+            task.add_done_callback(running.discard)
+
         app = builder_factory().build(
             context=context_factory(commands.app_dir),
-            invoke_handler=commands.generate_handler(portal),
+            invoke_handler=invoke_handler,
             plugins=commands.native_plugins,
             setup=on_setup,
         )
         handle = app.handle()
         future, scope = portal.start_task(_supervise, background, handle)
+        loop = portal.call(asyncio.get_running_loop)
+        exiting = False
+        exit_code = 0  # `run_return` returns 0 whatever the code given to `exit`
+        stopping: list[asyncio.Task[None]] = []  # a reference keeps the task alive
+
+        async def shutdown(code: int) -> None:
+            scope.cancel()
+            tasks = [future, *running]
+            for task in tasks:
+                task.cancel()
+            _, pending = await asyncio.wait(
+                [asyncio.wrap_future(t) for t in tasks], timeout=shutdown_timeout
+            )
+            if pending:
+                _logger.warning("tasks did not stop within %ss", shutdown_timeout)
+            handle.exit(code)
+
+        def on_event(_: AppHandle, event: RunEventType) -> None:
+            # on the main thread: never wait for the event loop here
+            nonlocal exiting, exit_code
+            if (
+                isinstance(event, RunEvent.ExitRequested)
+                and not exiting
+                and event.code != RESTART_EXIT_CODE
+            ):
+                exiting = True
+                event.api.prevent_exit()
+                code = exit_code = event.code or 0
+                loop.call_soon_threadsafe(
+                    lambda: stopping.append(loop.create_task(shutdown(code)))
+                )
+
         try:
-            return app.run_return()
+            return app.run_return(on_event) or exit_code
         finally:
             portal.call(scope.cancel)
             done, pending = futures_wait([future], timeout=shutdown_timeout)
