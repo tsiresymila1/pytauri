@@ -13,3 +13,9 @@ identifier = "com.pytauri-wheel.app"
 # TODO, FIXME: We need create a feature request to tauri for this,
 # at least allow us to disable `withGlobalTauri` at runtime.
 withGlobalTauri = true
+
+# Allows the `protocol-asset` feature of `tauri` (`convertFileSrc()`). Build-time only:
+# at runtime the protocol is off unless an app enables it in its `app.toml`, with a
+# scope of allowed directories.
+[app.security.assetProtocol]
+enable = true

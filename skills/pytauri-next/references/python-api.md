@@ -262,6 +262,11 @@ prefer managed state for anything mutable.
   find one with `Manager.get_webview_window(app_handle, label)`. Add its label to the
   capability's `windows` (or `["*"]`), else its calls to Python are refused silently.
   One window only: `Emitter.emit_to(app_handle, EventTarget.WebviewWindow(label), ...)`.
+- Files: frontend assets go in the frontend (`src/assets`, `public/`); data files of the
+  Python code in the package, read with `Path(__file__).parent / ...`; user files in
+  `Manager.path(app_handle).app_data_dir()` (the app is read-only). A disk file in the page:
+  `convertFileSrc(path)` from `pytauri-next`, with `[app.security.assetProtocol] enable =
+  true, scope = ["$DOWNLOAD/**"]` in `app.toml` (wheel >= 0.9.13).
 - One running app: `[plugins.single-instance]`; launching again focuses the first window
   and emits `second-instance` (`{args, cwd}`, Python: `pytauri_wheel.lib.SECOND_INSTANCE`).
 

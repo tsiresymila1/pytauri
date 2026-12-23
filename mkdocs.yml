@@ -246,6 +246,7 @@ nav:
       - Concurrency & Background: develop/background.md
       - Tray & Menus: develop/tray-menu.md
       - Multiple Windows: develop/multi-window.md
+      - Files & Assets: develop/files-assets.md
       - Configuration: develop/configuration.md
       - Plugins:
           - develop/plugins.md

@@ -32,6 +32,7 @@ the CLI reads these keys:
 | `build.frontendDist` | app | Built frontend, relative to `app.toml` |
 | `app.windows` | app | Windows created at startup (`title`, `width`, `height`, `label`...) |
 | `app.windows[].devtools` | app | the web inspector (right click → Inspect): on in `pytauri-next dev`, off in built apps unless `true` |
+| `app.security.assetProtocol` | app | `enable = true` and a `scope` of directories: `convertFileSrc()` serves those files to the page; see [Files & Assets](../develop/files-assets.md) |
 | `app.security.capabilities` | app | Capabilities to use (default: all files of `capabilities/`) |
 | `plugins.<name>` | app, `add`, `remove` | Enables a [built-in plugin](../develop/plugins.md); its keys configure it |
 | `bundle.icon` | `build`, `bundle` | Icon files: `.png` (macOS, Linux), `.icns` (macOS), `.ico` (Windows) |

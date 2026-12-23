@@ -24,6 +24,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: "State", link: "/guide/state" },
       { text: "Tray & Menus", link: "/guide/tray-menu" },
       { text: "Multiple Windows", link: "/guide/multi-window" },
+      { text: "Files & Assets", link: "/guide/files-assets" },
       { text: "Configuration", link: "/guide/configuration" },
       { text: "TypeScript Client", link: "/guide/typescript" },
       { text: "Debugging", link: "/guide/debugging" },

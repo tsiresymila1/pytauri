@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.13]
+
+### Added
+
+- The `asset:` protocol (`convertFileSrc()` in the frontend): an app that enables `[app.security.assetProtocol]` with a `scope` in `app.toml` can show files of those directories in its page. It stays off otherwise.
+
 ## [0.9.12]
 
 ### Fixed

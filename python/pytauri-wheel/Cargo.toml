@@ -30,6 +30,9 @@ tauri = { version = "2.8", features = [
     "devtools",
     "image-ico",
     "image-png",
+    # `convertFileSrc()`: files from disk in the page, once an app enables
+    # `[app.security.assetProtocol]` with a scope
+    "protocol-asset",
 ] }
 # NOTE: pin the minor version of `tauri-utils` because it's unstable,
 # see: <https://github.com/tauri-apps/tauri/pull/12890#discussion_r2008992986>
