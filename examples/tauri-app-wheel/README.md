@@ -1,4 +1,8 @@
+<p align="center"><img src="https://pytauri-next.vercel.app/assets/logo.svg" width="96" alt="PyTauri Next logo"></p>
+
 # PyTauri-Wheel+ Vanilla TS
+
+📖 Documentation: <https://pytauri-next.vercel.app/>
 
 `pytauri-wheel` provides precompiled dynamic libraries, so you no longer need a Rust compiler. You can run Tauri applications with just Python.
 

@@ -1,4 +1,8 @@
+<p align="center"><img src="https://pytauri-next.vercel.app/assets/logo.svg" width="96" alt="PyTauri Next logo"></p>
+
 # PyTauri + Vanilla TS
+
+📖 Documentation: <https://pytauri-next.vercel.app/>
 
 ```bash
 cd examples/tauri-app

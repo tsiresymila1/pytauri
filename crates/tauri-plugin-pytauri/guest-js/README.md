@@ -1,4 +1,8 @@
+<p align="center"><img src="https://pytauri-next.vercel.app/assets/logo.svg" width="96" alt="PyTauri Next logo"></p>
+
 # tauri-plugin-pytauri-next-api
+
+📖 Documentation: <https://pytauri-next.vercel.app/>
 
 JS API for the `tauri-plugin-pytauri-next` crate.
 

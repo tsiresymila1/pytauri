@@ -306,6 +306,14 @@ command: str
 
 The name of the current command.
 
+### webview_label <Badge type="info" text="attribute" /> <Badge type="info" text="property" /> {#pytauri-ipc-invoke-webview_label}
+
+```python
+webview_label: str
+```
+
+The label of the webview that sent this call (pytauri-next-core >= 0.9.5).
+
 ### bind_to <Badge type="info" text="method" /> {#pytauri-ipc-invoke-bind_to}
 
 ```python
