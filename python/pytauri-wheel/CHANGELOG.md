@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.12]
+
+### Fixed
+
+- A restart requested from inside a command (`app_handle.request_restart()`) now runs the cleanup (tasks cancelled, `lifespan` closed) before the app relaunches, instead of skipping it after a 6 s deadline (`pytauri-next-core` 0.9.4).
+
 ## [0.9.11]
 
 ### Added
