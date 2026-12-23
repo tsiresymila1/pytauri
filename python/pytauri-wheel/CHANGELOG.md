@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.9.11]
+
+### Added
+
+- `run(lifespan=...)`: an async context manager entered before the app starts (before any command and background task) and exited when it closes, after the background tasks; its cleanup can `await`. An error on entering it is raised by `run()`.
+- In `pytauri-next dev`, a warning names the line that blocks the event loop for more than 0.25 s (blocking code in an `async def`).
+
+### Fixed
+
+- The app never hangs on exit: a background task that ignores its cancellation, or a `def` command still running, is abandoned after `shutdown_timeout` with a warning.
+- The app did not exit when a command was running at shutdown.
+- SIGINT (Ctrl+C), SIGTERM and SIGHUP exit cleanly (tasks cancelled, `lifespan` closed) with `128 +` the signal; Ctrl+C did nothing and SIGTERM killed the app without cleanup.
+- A restart (`relaunch()` after an update, `request_restart()`) stops the tasks and closes `lifespan` before the app is relaunched.
+
 ## [0.9.10]
 
 ### Added
