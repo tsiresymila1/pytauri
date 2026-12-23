@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { addDays, api, fmt, parseCents, today, type Contact, type Quote } from "../api";
+import { addDays, api, fmt, parseCents, today, type Contact, type Product, type Quote } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Dialog, Empty, Field, Notice, useLoad } from "../ui";
+import { Button, Card, Dialog, Empty, Field, Notice, ProductPick, useLoad, usePaging } from "../ui";
 
 const STATUS: Record<Quote["status"], string> = {
   draft: "Brouillon", sent: "Envoyé", accepted: "Accepté", refused: "Refusé", invoiced: "Facturé",
@@ -9,6 +9,7 @@ const STATUS: Record<Quote["status"], string> = {
 
 export function Quotes() {
   const quotes = useLoad(() => api.quotes(), []);
+  const pg = usePaging(quotes.data);
   const [creating, setCreating] = useState(false);
   const [invoicing, setInvoicing] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function Quotes() {
           <table className="table">
             <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Valable jusqu'au</th><th className="num">TTC</th><th>Statut</th><th /></tr></thead>
             <tbody>
-              {quotes.data.map((q) => (
+              {pg.rows.map((q) => (
                 <tr key={q.id}>
                   <td className="code">{q.number}</td><td>{q.date}</td><td>{q.contact}</td><td>{q.valid_until}</td>
                   <td className="num">{fmt(q.total_ttc)}</td>
@@ -57,6 +58,7 @@ export function Quotes() {
             </tbody>
           </table>
         )}
+        {pg.pager}
       </Card>
     </>
   );
@@ -82,6 +84,7 @@ function Invoicing({ quote, onDone, onError }: { quote: Quote; onDone: () => voi
 
 function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const contacts = useLoad(() => api.contacts(), []);
+  const products = useLoad(() => api.products(), []);
   const customers = (contacts.data ?? []).filter((c: Contact) => c.is_customer);
   const [contactId, setContactId] = useState<number | "">("");
   const [date, setDate] = useState(today());
@@ -129,7 +132,12 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
           </tbody>
         </table>
         <footer className="form-actions">
-          <Button variant="subtle" onClick={() => setRows([...rows, { description: "", quantity: "1", price: "", vat: 20 }])}><Icon name="plus" size={15} />Ligne</Button>
+          <div className="card-actions">
+            <Button variant="subtle" onClick={() => setRows([...rows, { description: "", quantity: "1", price: "", vat: 20 }])}><Icon name="plus" size={15} />Ligne</Button>
+            <ProductPick products={products.data ?? []} onPick={(p: Product) => setRows([...rows, {
+              description: p.label, quantity: "1", price: (p.unit_price / 100).toFixed(2), vat: p.vat_rate,
+            }])} />
+          </div>
           <Button onClick={onCancel}>Annuler</Button>
           <Button variant="primary" type="submit" disabled={!contactId}>Enregistrer le devis</Button>
         </footer>

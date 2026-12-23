@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Contact } from "../api";
-import { Button, Card, Empty, Field, Notice, useLoad } from "../ui";
+import { Button, Card, Empty, Field, Notice, useLoad, usePaging } from "../ui";
 
 const blank = (): Partial<Contact> & { name: string } => ({ name: "", is_customer: true, is_supplier: false, email: "", tax_id: "" });
 
 export function Contacts() {
   const contacts = useLoad(() => api.contacts(), []);
+  const pg = usePaging(contacts.data);
   const [form, setForm] = useState<Partial<Contact> & { name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +58,7 @@ export function Contacts() {
           <table className="table">
             <thead><tr><th>Nom</th><th>Type</th><th>E-mail</th><th>N° TVA / SIRET</th></tr></thead>
             <tbody>
-              {contacts.data.map((c) => (
+              {pg.rows.map((c) => (
                 <tr key={c.id} className="clickable" onClick={() => setForm(c)}>
                   <td>{c.name}</td>
                   <td>{[c.is_customer && "Client", c.is_supplier && "Fournisseur"].filter(Boolean).join(" · ")}</td>
@@ -68,6 +69,7 @@ export function Contacts() {
             </tbody>
           </table>
         )}
+        {pg.pager}
       </Card>
     </>
   );

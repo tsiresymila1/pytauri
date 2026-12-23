@@ -68,6 +68,11 @@ class Invoice(SQLModel, table=True):
     refers_to: Optional[int] = Field(default=None, foreign_key="invoice.id")
     credited: bool = False
     """The invoice is cancelled by a credit note (nothing left to collect)."""
+    currency: str = Field(default="EUR", max_length=3)
+    """ISO code of the invoice currency. Booked in EUR at `rate` (EUR per unit of currency)."""
+    rate: float = 1.0
+    total_ttc_fx: int = 0
+    """TTC in the invoice currency (cents): what the customer sees."""
 
 
 class Quote(SQLModel, table=True):
@@ -159,3 +164,83 @@ class User(SQLModel, table=True):
     role: str = "reader"
     password_hash: str = ""
     active: bool = True
+
+
+class Product(SQLModel, table=True):
+    """A catalogue item: a default description, price and VAT for invoice and quote lines."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(index=True, unique=True, max_length=20)
+    label: str
+    unit_price: int  # cents, VAT excluded
+    vat_rate: int = 20
+    unit: str = "unité"
+
+
+class PurchaseInvoice(SQLModel, table=True):
+    """A supplier invoice (achat), booked on the AC journal: expense / deductible VAT / supplier."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    number: str = Field(index=True)
+    """The supplier's own invoice number."""
+    contact_id: int = Field(foreign_key="contact.id", index=True)
+    date: str = Field(index=True)
+    due: str = Field(index=True)
+    label: str
+    account_code: str = Field(max_length=10)
+    total_ht: int
+    total_vat: int
+    total_ttc: int
+    paid: bool = Field(default=False, index=True)
+    entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+    payment_entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+
+
+class Payment(SQLModel, table=True):
+    """A settlement: money in (customer) or out (supplier, or a refund of a credit note)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    date: str = Field(index=True)
+    amount: int  # cents, EUR
+    direction: str = Field(index=True)
+    """"in" or "out"."""
+    mode: str = "virement"
+    """"virement", "cb", "cheque", "especes", "prelevement"."""
+    contact_id: int = Field(foreign_key="contact.id", index=True)
+    invoice_id: Optional[int] = Field(default=None, foreign_key="invoice.id")
+    purchase_id: Optional[int] = Field(default=None, foreign_key="purchaseinvoice.id")
+    label: str = ""
+    entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+
+
+class Employee(SQLModel, table=True):
+    """A salaried person. The contribution rates are entered by the user, per employee."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True)
+    role: str = ""
+    employee_rate: float = 0.0
+    """Employee contributions, percent of the gross pay (to set from the payroll rules)."""
+    employer_rate: float = 0.0
+    """Employer contributions, percent of the gross pay."""
+    withholding_rate: float = 0.0
+    """Income tax withheld at source, percent of the gross pay."""
+
+
+class Payslip(SQLModel, table=True):
+    """A pay slip, booked on the OD journal: salary (641) and employer contributions (645) against net pay,
+    contributions to pay (431) and withholding (4421). Settled in one payment with the bank."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    employee_id: int = Field(foreign_key="employee.id", index=True)
+    period: str = Field(index=True, max_length=7)
+    """The month paid, "YYYY-MM"."""
+    date: str = Field(index=True)
+    gross: int
+    employee_charges: int
+    employer_charges: int
+    withholding: int
+    net: int
+    paid: bool = Field(default=False, index=True)
+    entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+    payment_entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")

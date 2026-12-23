@@ -4,9 +4,9 @@
    Colours and sizes are tokens; each OS overrides a few of them. */
 
 :root {
-  /* Inter (bundled, SIL OFL): tall x-height for reading, tabular figures for the money columns */
-  --font: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif;
-  --font-display: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif;
+  /* Poppins (bundled, SIL OFL): geometric, friendly headings; falls back to the OS UI font */
+  --font: Poppins, "Segoe UI", system-ui, sans-serif;
+  --font-display: Poppins, "Segoe UI", system-ui, sans-serif;
   --bg: #f3f3f3;
   --sidebar: #eaeaea;
   --surface: #ffffff;
@@ -31,13 +31,12 @@
   --control: 32px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.02);
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.03);
-  --title: 28px;
+  --content-top: 28px; /* one top gap for every view */
+  --title: 20px;
   color-scheme: light;
 }
 
 [data-platform="macos"] {
-  --font: "Inter Variable", Inter, -apple-system, system-ui, sans-serif;
-  --font-display: "Inter Variable", Inter, -apple-system, system-ui, sans-serif;
   --bg: #f5f5f7;
   --sidebar: rgba(236, 236, 240, 0.78);
   --surface: #ffffff;
@@ -57,7 +56,6 @@
   --control: 28px;
   --shadow: 0 0.5px 1px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 0.5px 1px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05);
-  --title: 26px;
 }
 
 /* dark: chosen in Settings (or the sidebar), light by default */
@@ -80,8 +78,7 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  font: 14px/1.45 var(--font);
-  font-feature-settings: "cv11", "ss01";
+  font: 13px/1.45 var(--font);
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -95,7 +92,7 @@ button { cursor: default; }
 .icon { flex: none; }
 
 /* window: sidebar + content */
-.window { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
+.window { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr); height: 100vh; }
 .sidebar {
   background: var(--sidebar);
   backdrop-filter: blur(30px) saturate(1.5);
@@ -104,10 +101,9 @@ button { cursor: default; }
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-[data-platform="macos"] .sidebar { padding-top: 46px; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 6px 10px 18px; }
 .brand img { border-radius: 7px; }
-.brand strong { display: block; font-size: 14px; font-weight: 600; }
+.brand strong { display: block; font-size: 13px; font-weight: 600; }
 .brand span { display: block; font-size: 12px; color: var(--muted); }
 
 .nav-group h3 {
@@ -130,13 +126,11 @@ button { cursor: default; }
 [data-platform="macos"] .nav-item:hover:not(.on) { background: var(--hover); }
 [data-platform="macos"] .nav-item.on .icon { color: #fff; }
 
-.content { overflow: auto; padding: 0 32px 36px; height: 100vh; }
+
 .toolbar {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 26px 0 18px; background: var(--bg);
 }
-[data-platform="macos"] .content { padding-top: 0; }
-[data-platform="macos"] .toolbar { padding-top: 44px; }
 .toolbar h1 { font: 600 var(--title)/1.2 var(--font-display); margin: 0; letter-spacing: -0.02em; }
 .toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .year { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 0 8px; height: var(--control); }
@@ -177,10 +171,10 @@ textarea { width: 100%; padding: 8px 10px; border-radius: var(--radius); border:
 /* cards */
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 18px;
+  box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 18px; overflow-x: auto;
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.card-head h2 { font-size: 15px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 9px; }
+.card-head h2 { font-size: 14px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 9px; }
 .card-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); }
 .card-actions { display: flex; gap: 8px; align-items: center; }
 .subhead { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin: 16px 0 8px; color: var(--muted); }
@@ -194,7 +188,7 @@ textarea { width: 100%; padding: 8px 10px; border-radius: var(--radius); border:
 }
 .stat-icon { position: absolute; right: 14px; top: 14px; color: var(--accent); opacity: 0.9; }
 .stat-label { color: var(--muted); font-size: 12px; }
-.stat-value { font: 600 22px/1.2 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin-top: 4px; }
+.stat-value { font: 600 20px/1.2 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin-top: 4px; }
 .stat.good .stat-icon, .stat.good .stat-value { color: var(--good); }
 .stat.bad .stat-icon, .stat.bad .stat-value { color: var(--bad); }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
@@ -301,7 +295,7 @@ textarea { width: 100%; padding: 8px 10px; border-radius: var(--radius); border:
   width: min(380px, 100%); background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 28px 26px; display: flex; flex-direction: column; gap: 14px;
 }
-.login-card h1 { font: 600 22px/1.2 var(--font-display); margin: 6px 0 0; }
+.login-card h1 { font: 600 20px/1.2 var(--font-display); margin: 6px 0 0; }
 .login-card p { margin: 0; }
 .login-card .btn-primary { height: 36px; justify-content: center; margin-top: 6px; }
 
@@ -315,3 +309,59 @@ textarea { width: 100%; padding: 8px 10px; border-radius: var(--radius); border:
 
 /* money and counts: every digit the same width, so the columns line up */
 .num, .stat-value, .table td, .table th, .list li, .pill, time, .code { font-variant-numeric: tabular-nums; }
+
+/* ---- app bar (top) ---- */
+.appbar {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 12px 0 14px;
+  background: var(--sidebar); backdrop-filter: blur(30px) saturate(1.5); border-bottom: 1px solid var(--border);
+  position: relative; z-index: 5; min-width: 0;
+}
+[data-platform="macos"] .appbar { padding-left: 84px; }
+.appbar-brand { display: flex; align-items: center; gap: 9px; width: 232px; min-width: 0; }
+[data-platform="macos"] .appbar-brand { width: 148px; }
+.appbar-brand img { border-radius: 6px; }
+.appbar-brand strong { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.appbar-title { font: 600 15px/1 var(--font-display); margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-actions { display: flex; align-items: center; gap: 10px; }
+.appbar .year { height: 30px; }
+.account-menu { position: relative; }
+.avatar-button { border: 0; background: none; padding: 0; border-radius: 50%; }
+.avatar-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; }
+.avatar.big { width: 38px; height: 38px; font-size: 15px; }
+.popup {
+  position: absolute; right: 0; top: calc(100% + 8px); width: 248px; z-index: 30; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 10px 30px rgba(0,0,0,0.18); padding: 6px;
+}
+.popup-head { display: flex; align-items: center; gap: 10px; padding: 10px; }
+.popup-head > div { display: flex; flex-direction: column; min-width: 0; }
+.popup-head strong { font-size: 13px; }
+.popup-head span { font-size: 12px; color: var(--muted); }
+.popup-item {
+  width: 100%; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border: 0; background: none;
+  border-radius: var(--radius); text-align: left;
+}
+.popup-item:hover { background: var(--hover); }
+.popup-item.danger { color: var(--bad); }
+.popup-sep { height: 1px; background: var(--border); margin: 6px 4px; }
+
+/* ---- sidebar: navigation only ---- */
+.sidebar { background: var(--sidebar); backdrop-filter: blur(30px) saturate(1.5); border-right: 1px solid var(--border); padding: 12px 12px 14px; overflow-y: auto; min-height: 0; }
+.content { grid-column: 2; overflow: auto; padding: var(--content-top) 32px 40px; min-height: 0; }
+.content > .toolbar { display: none; }
+.toolbar h1 { display: none; }
+
+/* narrow window: icons only in the sidebar, the app bar keeps the title */
+@media (max-width: 980px) {
+  .window { grid-template-columns: 64px minmax(0, 1fr); }
+  .appbar-brand { width: auto; } .appbar-brand strong { display: none; }
+  .sidebar { padding: 10px 8px; }
+  .nav-group h3 { display: none; }
+  .nav-item { justify-content: center; padding: 0; }
+  .nav-item span { display: none; }
+  .appbar-actions .btn span { display: none; }
+  .appbar-actions .btn { padding: 0 9px; }
+}
+
+/* pager under long lists */
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; font-size: 12px; }

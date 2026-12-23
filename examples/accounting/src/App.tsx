@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import appIcon from "./assets/app-icon.png";
 import { api, currentYear, type AuthState, type User } from "./api";
 import { Icon, type IconName } from "./Icon";
@@ -6,6 +6,13 @@ import { Bank } from "./views/Bank";
 import { Accounts } from "./views/Accounts";
 import { Assets } from "./views/Assets";
 import { Lettering } from "./views/Lettering";
+import { Avoirs } from "./views/Avoirs";
+import { Achats } from "./views/Achats";
+import { Reglements } from "./views/Reglements";
+import { Produits } from "./views/Produits";
+import { Releves } from "./views/Releves";
+import { Tresorerie } from "./views/Tresorerie";
+import { Paie } from "./views/Paie";
 import { Quotes } from "./views/Quotes";
 import { Contacts } from "./views/Contacts";
 import { Dashboard } from "./views/Dashboard";
@@ -26,9 +33,21 @@ const GROUPS: { title: string; items: Section[] }[] = [
     items: [
       { id: "dashboard", label: "Tableau de bord", icon: "dashboard", view: Dashboard },
       { id: "invoices", label: "Factures", icon: "invoice", view: Invoices, create: "Nouvelle facture" },
+      { id: "credits", label: "Avoirs", icon: "refund", view: Avoirs },
       { id: "quotes", label: "Devis", icon: "invoice", view: Quotes, create: "Nouveau devis" },
+      { id: "statements", label: "Relevés", icon: "statement", view: Releves },
+      { id: "products", label: "Articles", icon: "catalog", view: Produits, create: "Nouvel article" },
       { id: "journal", label: "Journal", icon: "journal", view: Journal, create: "Nouvelle écriture" },
       { id: "contacts", label: "Tiers", icon: "contacts", view: Contacts, create: "Nouveau tiers" },
+    ],
+  },
+  {
+    title: "Achats et trésorerie",
+    items: [
+      { id: "purchases", label: "Achats", icon: "purchases", view: Achats, create: "Nouvel achat" },
+      { id: "payments", label: "Règlements", icon: "cash", view: Reglements },
+      { id: "treasury", label: "Trésorerie", icon: "money", view: Tresorerie },
+      { id: "payroll", label: "Paie", icon: "user", view: Paie, create: "Nouveau bulletin" },
     ],
   },
   {
@@ -93,22 +112,34 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => void }) {
 
   return (
     <div className="window">
-      {/* macOS overlay title bar: the web view covers it, so this strip keeps dragging and
-          the double-click zoom (maximize) working, like a native title bar */}
-      <div className="titlebar" data-tauri-drag-region />
-      <nav className="sidebar" aria-label="Sections">
-        <div className="brand">
-          <img src={appIcon} alt="" width={28} height={28} />
-          <div>
-            <strong>Comptabilité</strong>
-            <span>Exercice {year}</span>
-          </div>
+      <header className="appbar" data-tauri-drag-region>
+        <div className="appbar-brand" data-tauri-drag-region>
+          <img src={appIcon} alt="" width={22} height={22} />
+          <strong>Comptabilité</strong>
         </div>
+        <h1 className="appbar-title" data-tauri-drag-region>{current.label}</h1>
+        <div className="appbar-actions">
+          <label className="year">
+            <Icon name="calendar" size={15} />
+            <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Exercice">
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </label>
+          {current.create && canWrite && (
+            <button type="button" className="btn btn-primary" onClick={create}>
+              <Icon name="plus" size={16} />
+              <span>{current.create}</span>
+            </button>
+          )}
+          <AccountMenu user={user} theme={theme} onTheme={toggleTheme} onSettings={() => setSection("settings")} onSignOut={onSignOut} />
+        </div>
+      </header>
+      <nav className="sidebar" aria-label="Sections">
         {GROUPS.map((g) => (
           <div className="nav-group" key={g.title}>
             <h3>{g.title}</h3>
             {g.items.map((s) => (
-              <button key={s.id} className={`nav-item ${section === s.id ? "on" : ""}`}
+              <button key={s.id} className={`nav-item ${section === s.id ? "on" : ""}`} title={s.label}
                 aria-current={section === s.id ? "page" : undefined} onClick={() => setSection(s.id)}>
                 <Icon name={s.icon} />
                 <span>{s.label}</span>
@@ -116,39 +147,50 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => void }) {
             ))}
           </div>
         ))}
-        <div className="account">
-          <span className="avatar">{(user.full_name || user.username).slice(0, 1).toUpperCase()}</span>
-          <div><strong>{user.full_name || user.username}</strong><span>{user.role_label}</span></div>
-          <button className="btn btn-icon btn-subtle" onClick={onSignOut} aria-label="Se déconnecter" title="Se déconnecter">
-            <Icon name="logout" size={16} />
-          </button>
-        </div>
-        <button className="nav-item theme-toggle" onClick={toggleTheme}
-          aria-label={theme === "light" ? "Passer en mode sombre" : "Passer en mode clair"}>
-          <Icon name={theme === "light" ? "moon" : "sun"} />
-          <span>{theme === "light" ? "Mode sombre" : "Mode clair"}</span>
-        </button>
       </nav>
       <main className="content">
-        <header className="toolbar">
-          <h1>{current.label}</h1>
-          <div className="toolbar-actions">
-            <label className="year">
-              <Icon name="calendar" size={16} />
-              <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Exercice">
-                {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-            </label>
-            {current.create && canWrite && (
-              <button type="button" className="btn btn-primary" onClick={create}>
-                <Icon name="plus" size={16} />
-                {current.create}
-              </button>
-            )}
-          </div>
-        </header>
         <View year={year} isAdmin={isAdmin} canWrite={canWrite} />
       </main>
+    </div>
+  );
+}
+
+/** The signed-in user: avatar in the app bar, a popup with the account and its actions. */
+function AccountMenu({ user, theme, onTheme, onSettings, onSignOut }: {
+  user: User; theme: Theme; onTheme: () => void; onSettings: () => void; onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
+  }, [open]);
+  const name = user.full_name || user.username;
+  const pick = (fn: () => void) => () => { setOpen(false); fn(); };
+  return (
+    <div className="account-menu" ref={ref}>
+      <button type="button" className="avatar-button" onClick={() => setOpen(!open)} aria-haspopup="menu"
+        aria-expanded={open} aria-label={`Compte : ${name}`}>
+        <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>
+      </button>
+      {open && (
+        <div className="popup" role="menu">
+          <div className="popup-head">
+            <span className="avatar big">{name.slice(0, 1).toUpperCase()}</span>
+            <div><strong>{name}</strong><span>{user.username} · {user.role_label}</span></div>
+          </div>
+          <button role="menuitem" className="popup-item" onClick={pick(onSettings)}><Icon name="sliders" size={16} />Paramètres</button>
+          <button role="menuitem" className="popup-item" onClick={pick(onTheme)}>
+            <Icon name={theme === "light" ? "moon" : "sun"} size={16} />{theme === "light" ? "Mode sombre" : "Mode clair"}
+          </button>
+          <div className="popup-sep" />
+          <button role="menuitem" className="popup-item danger" onClick={pick(onSignOut)}><Icon name="logout" size={16} />Se déconnecter</button>
+        </div>
+      )}
     </div>
   );
 }

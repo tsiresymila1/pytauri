@@ -31,6 +31,8 @@ class InvoiceIn(BaseModel):
     date: str
     due: str
     lines: list[InvoiceLineModel]
+    currency: str = "EUR"
+    rate: float = 1.0
 
 
 class InvoiceRef(BaseModel):
@@ -42,12 +44,13 @@ class InvoiceRef(BaseModel):
 class PayIn(BaseModel):
     id: int
     date: str
+    mode: str = "virement"
 
 
 @command(perm="read")
 def invoices(body: YearOpt) -> list[dict[str, Any]]:
     with db.session() as s:
-        q = select(Invoice).order_by(Invoice.date.desc(), Invoice.id.desc()).limit(500)
+        q = select(Invoice).order_by(Invoice.date.desc(), Invoice.id.desc())
         if body.year:
             q = q.where(
                 Invoice.date >= f"{body.year}-01-01",
@@ -88,6 +91,8 @@ def invoice_issue(body: InvoiceIn) -> dict[str, Any]:
                     )
                     for ln in body.lines
                 ],
+                body.currency,
+                body.rate,
             )
             return {"id": inv.id, "number": inv.number}
     except LedgerError as e:
@@ -98,7 +103,7 @@ def invoice_issue(body: InvoiceIn) -> dict[str, Any]:
 def invoice_pay(body: PayIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as s:
-            inv = service.pay_invoice(s, body.id, body.date)
+            inv = service.pay_invoice(s, body.id, body.date, body.mode)
             return {"id": inv.id, "number": inv.number}
     except LedgerError as e:
         raise fail(e) from e

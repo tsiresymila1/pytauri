@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { addDays, api, fmt, parseCents, today, type Contact, type Invoice } from "../api";
+import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, PAYMENT_MODES, today, type Contact, type Invoice, type Product } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Dialog, Empty, Field, Notice, useLoad } from "../ui";
+import { Button, Card, Dialog, Empty, Field, Notice, ProductPick, useLoad, usePaging } from "../ui";
 
 const VAT_RATES = [0, 5.5, 10, 20];
 type Row = { description: string; quantity: string; price: string; vat: number };
@@ -9,10 +9,12 @@ type Row = { description: string; quantity: string; price: string; vat: number }
 export function Invoices({ year }: { year: string }) {
   const invoices = useLoad(() => api.invoices(year), [year]);
   const contacts = useLoad(() => api.contacts(), []);
+  const pg = usePaging(invoices.data);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Invoice | null>(null);
   const [crediting, setCrediting] = useState<Invoice | null>(null);
+  const [paying, setPaying] = useState<Invoice | null>(null);
 
   useEffect(() => {
     const open = () => setCreating(true);
@@ -20,18 +22,12 @@ export function Invoices({ year }: { year: string }) {
     return () => window.removeEventListener("app:new", open);
   }, []);
 
-  async function pay(inv: Invoice) {
-    setError(null);
-    try {
-      await api.invoicePay(inv.id, today());
-      invoices.reload();
-    } catch (e) {
-      setError(String(e));
-    }
-  }
-
   return (
     <>
+      {paying && (
+        <PayDialog invoice={paying} onClose={() => setPaying(null)} onError={setError}
+          onDone={() => { setPaying(null); invoices.reload(); }} />
+      )}
       {crediting && (
         <CreditDialog invoice={crediting} onClose={() => setCrediting(null)} onError={setError}
           onDone={() => { setCrediting(null); invoices.reload(); }} />
@@ -53,21 +49,21 @@ export function Invoices({ year }: { year: string }) {
               <tr><th>Numéro</th><th>Date</th><th>Client</th><th>Échéance</th><th className="num">HT</th><th className="num">TTC</th><th>Statut</th><th /></tr>
             </thead>
             <tbody>
-              {invoices.data.map((inv) => (
+              {pg.rows.map((inv) => (
                 <tr key={inv.id}>
                   <td className="code">{inv.number}</td>
                   <td>{inv.date}</td>
                   <td>{inv.contact}</td>
                   <td>{inv.due}</td>
                   <td className="num">{fmt(inv.total_ht)}</td>
-                  <td className="num">{fmt(inv.total_ttc)}</td>
+                  <td className="num">{fmt(inv.total_ttc)}{inv.currency !== "EUR" && <span className="muted"><br />{fmtIn(inv.total_ttc_fx, inv.currency)}</span>}</td>
                   <td>{inv.kind === "credit"
                     ? <span className="pill open">Avoir</span>
                     : <span className={`pill ${inv.credited ? "open" : inv.paid ? "paid" : inv.due < today() ? "late" : "open"}`}>
                         {inv.credited ? "Annulée" : inv.paid ? "Payée" : inv.due < today() ? "En retard" : "À encaisser"}</span>}</td>
                   <td className="row-actions">
                     <Button variant="subtle" onClick={() => setPreview(inv)} aria-label="Aperçu"><Icon name="eye" size={16} />Aperçu</Button>
-                    {!inv.paid && inv.kind === "invoice" && <Button variant="subtle" onClick={() => pay(inv)}><Icon name="check" size={16} />Encaisser</Button>}
+                    {!inv.paid && inv.kind === "invoice" && <Button variant="subtle" onClick={() => setPaying(inv)}><Icon name="check" size={16} />Encaisser</Button>}
                     {!inv.paid && inv.kind === "invoice" && !inv.credited && <Button variant="subtle" onClick={() => setCrediting(inv)}>Avoir</Button>}
                   </td>
                 </tr>
@@ -75,6 +71,7 @@ export function Invoices({ year }: { year: string }) {
             </tbody>
           </table>
         )}
+        {pg.pager}
       </Card>
     </>
   );
@@ -87,9 +84,14 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
   const [date, setDate] = useState(year === new Date().getFullYear().toString() ? today() : `${year}-01-01`);
   const [due, setDue] = useState(addDays(date, 30));
   const [rows, setRows] = useState<Row[]>([{ description: "", quantity: "1", price: "", vat: 20 }]);
+  const [currency, setCurrency] = useState("EUR");
+  const [rateText, setRateText] = useState("1");
+  const rate = currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0;
+  const products = useLoad(() => api.products(), []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // totals in the invoice currency; the EUR booking follows at the rate
   const totals = useMemo(() => {
     let ht = 0, vat = 0;
     for (const r of rows) {
@@ -109,7 +111,7 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
     setBusy(true);
     try {
       await api.invoiceIssue({
-        contact_id: Number(contactId), date, due,
+        contact_id: Number(contactId), date, due, currency, rate,
         lines: rows.map((r) => ({
           description: r.description, quantity: Number(r.quantity) || 0,
           unit_price: parseCents(r.price) || 0, vat_rate: Math.round(r.vat),
@@ -137,6 +139,18 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
           <Field label="Date"><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setDue(addDays(e.target.value, 30)); }} required /></Field>
           <Field label="Échéance"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
         </div>
+        <div className="grid-3">
+          <Field label="Devise">
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+          {currency !== "EUR" && (
+            <Field label={`Taux (1 ${currency} en €)`}>
+              <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
+            </Field>
+          )}
+        </div>
         <table className="table">
           <thead><tr><th>Description</th><th className="num">Qté</th><th className="num">Prix HT</th><th>TVA</th><th className="num">Total HT</th><th /></tr></thead>
           <tbody>
@@ -150,18 +164,24 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
                     {VAT_RATES.map((v) => <option key={v} value={v}>{v} %</option>)}
                   </select>
                 </td>
-                <td className="num">{fmt(Math.round((Number(r.quantity) || 0) * (parseCents(r.price) || 0)))}</td>
+                <td className="num">{fmtIn(Math.round((Number(r.quantity) || 0) * (parseCents(r.price) || 0)), currency)}</td>
                 <td>{rows.length > 1 && <Button variant="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Supprimer la ligne">×</Button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <div className="totals">
-          <Button variant="subtle" onClick={() => setRows([...rows, { description: "", quantity: "1", price: "", vat: 20 }])}>+ Ligne</Button>
+          <div className="card-actions">
+            <Button variant="subtle" onClick={() => setRows([...rows, { description: "", quantity: "1", price: "", vat: 20 }])}>+ Ligne</Button>
+            <ProductPick products={products.data ?? []} onPick={(p: Product) => setRows([...rows, {
+              description: p.label, quantity: "1", price: (p.unit_price / 100).toFixed(2), vat: p.vat_rate,
+            }])} />
+          </div>
           <dl>
-            <dt>Total HT</dt><dd>{fmt(totals.ht)}</dd>
-            <dt>TVA</dt><dd>{fmt(totals.vat)}</dd>
-            <dt><strong>Total TTC</strong></dt><dd><strong>{fmt(totals.ttc)}</strong></dd>
+            <dt>Total HT</dt><dd>{fmtIn(totals.ht, currency)}</dd>
+            <dt>TVA</dt><dd>{fmtIn(totals.vat, currency)}</dd>
+            <dt><strong>Total TTC</strong></dt><dd><strong>{fmtIn(totals.ttc, currency)}</strong></dd>
+            {currency !== "EUR" && <><dt className="muted">Contre-valeur</dt><dd className="muted">{fmt(Math.round(totals.ttc * rate))}</dd></>}
           </dl>
         </div>
         <footer className="form-actions">
@@ -225,6 +245,46 @@ function CreditDialog({ invoice, onClose, onDone, onError }: {
         <footer className="form-actions">
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit">Émettre l'avoir</Button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Settle an invoice: the date and the payment mode (virement, carte, chèque…). */
+function PayDialog({ invoice, onClose, onDone, onError }: {
+  invoice: Invoice; onClose: () => void; onDone: () => void; onError: (m: string) => void;
+}) {
+  const [date, setDate] = useState(today());
+  const [mode, setMode] = useState("virement");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.invoicePay(invoice.id, date, mode);
+      onDone();
+    } catch (err) {
+      onError(String(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={`Encaisser ${invoice.number}`} onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <div className="grid-2">
+          <Field label="Date d'encaissement"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Mode de paiement">
+            <select value={mode} onChange={(e) => setMode(e.target.value)}>
+              {Object.entries(PAYMENT_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+        </div>
+        <footer className="form-actions">
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" disabled={busy}>Encaisser {fmt(invoice.total_ttc)}</Button>
         </footer>
       </form>
     </Dialog>

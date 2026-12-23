@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, fmt, JOURNALS, parseCents, today, type Account, type Entry } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Empty, Field, Notice, useLoad } from "../ui";
+import { Button, Card, Empty, Field, Notice, useLoad, usePaging } from "../ui";
 
 type Row = { code: string; debit: string; credit: string };
 const blank = (): Row => ({ code: "", debit: "", credit: "" });
@@ -9,6 +9,7 @@ const blank = (): Row => ({ code: "", debit: "", credit: "" });
 export function Journal({ year }: { year: string }) {
   const entries = useLoad(() => api.entries(year), [year]);
   const accounts = useLoad(() => api.accounts(), []);
+  const pg = usePaging(entries.data);
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function Journal({ year }: { year: string }) {
         {entries.error && <Notice>{entries.error}</Notice>}
         {entries.data?.length === 0 && <Empty icon="journal">Aucune écriture pour {year}.</Empty>}
         <div className="entries">
-          {entries.data?.map((e: Entry) => (
+          {pg.rows.map((e: Entry) => (
             <article key={e.id} className="entry">
               <header>
                 <time>{e.date}</time>
@@ -54,6 +55,7 @@ export function Journal({ year }: { year: string }) {
             </article>
           ))}
         </div>
+        {pg.pager}
       </Card>
     </>
   );

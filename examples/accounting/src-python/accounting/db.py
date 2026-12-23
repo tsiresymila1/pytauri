@@ -59,6 +59,9 @@ def _migrate(engine: Engine) -> None:
             "kind": "VARCHAR NOT NULL DEFAULT 'invoice'",
             "refers_to": "INTEGER",
             "credited": "BOOLEAN NOT NULL DEFAULT 0",
+            "currency": "VARCHAR(3) NOT NULL DEFAULT 'EUR'",
+            "rate": "FLOAT NOT NULL DEFAULT 1.0",
+            "total_ttc_fx": "INTEGER NOT NULL DEFAULT 0",
         },
     }
     with engine.begin() as conn:

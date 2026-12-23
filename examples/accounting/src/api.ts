@@ -29,6 +29,35 @@ export type Invoice = {
   id: number; number: string; contact: string; contact_id: number; date: string; due: string;
   total_ht: number; total_vat: number; total_ttc: number; paid: boolean; lines: InvoiceLine[];
   kind: "invoice" | "credit"; credited: boolean; refers_to: number | null;
+  currency: string; rate: number; total_ttc_fx: number;
+};
+export const PAYMENT_MODES: Record<string, string> = {
+  virement: "Virement", cb: "Carte bancaire", cheque: "Chèque", especes: "Espèces", prelevement: "Prélèvement",
+};
+export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "CAD", "MAD", "XOF"];
+export type Payment = {
+  id: number; date: string; amount: number; direction: "in" | "out"; mode: string; third: string;
+  label: string; invoice_id: number | null; purchase_id: number | null;
+};
+export type Product = { id: number; code: string; label: string; unit_price: number; vat_rate: number; unit: string };
+export type PurchaseInvoice = {
+  id: number; number: string; contact_id: number; supplier: string; date: string; due: string; label: string;
+  account_code: string; total_ht: number; total_vat: number; total_ttc: number; paid: boolean;
+};
+export type StatementRow = { date: string; label: string; debit: number; credit: number; balance: number };
+export type Statement = { contact: string; rows: StatementRow[]; balance: number };
+export type OpenItem = { id: number; number: string; third: string; due: string; amount: number; late: boolean };
+export type DueItems = { receivable: OpenItem[]; payable: OpenItem[] };
+export type Employee = {
+  id: number; name: string; role: string; employee_rate: number; employer_rate: number; withholding_rate: number;
+};
+export type Payslip = {
+  id: number; employee_id: number; employee: string; period: string; date: string; gross: number;
+  employee_charges: number; employer_charges: number; withholding: number; net: number; paid: boolean;
+};
+export type Forecast = {
+  balance: number; months: { month: string; in: number; out: number; end: number }[];
+  later_in: number; later_out: number; today: string;
 };
 export type TrialRow = { code: string; name: string; kind: Kind; debit: number; credit: number };
 export type Amount = { code: string; name: string; amount: number };
@@ -70,10 +99,27 @@ export const api = {
   entryPost: (body: { date: string; label: string; reference?: string; journal?: string; lines: { code: string; debit: number; credit: number }[] }) =>
     pyInvoke<{ id: number }>("entry_post", body),
   invoices: (year?: string) => pyInvoke<Invoice[]>("invoices", { year: year ?? null }),
-  invoiceIssue: (body: { contact_id: number; date: string; due: string;
+  invoiceIssue: (body: { contact_id: number; date: string; due: string; currency: string; rate: number;
     lines: { description: string; quantity: number; unit_price: number; vat_rate: number }[] }) =>
     pyInvoke<{ id: number; number: string }>("invoice_issue", body),
-  invoicePay: (id: number, date: string) => pyInvoke<{ id: number; number: string }>("invoice_pay", { id, date }),
+  invoicePay: (id: number, date: string, mode: string) => pyInvoke<{ id: number; number: string }>("invoice_pay", { id, date, mode }),
+  purchases: (year?: string) => pyInvoke<PurchaseInvoice[]>("purchases", { year: year ?? null }),
+  purchaseCreate: (body: { contact_id: number; date: string; due: string; number: string; label: string; account_code: string; ht: number; vat_rate: number }) =>
+    pyInvoke<{ id: number; number: string }>("purchase_create", body),
+  purchasePay: (id: number, date: string, mode: string) => pyInvoke<{ id: number; number: string }>("purchase_pay", { id, date, mode }),
+  payments: (year?: string) => pyInvoke<Payment[]>("payments", { year: year ?? null }),
+  products: () => pyInvoke<Product[]>("products"),
+  productSave: (p: Partial<Product> & { code: string; label: string; unit_price: number; vat_rate: number }) => pyInvoke<Product>("product_save", p),
+  productDelete: (id: number) => pyInvoke<void>("product_delete", { id }),
+  statement: (contactId: number, year: string) => pyInvoke<Statement>("statement", { contact_id: contactId, year }),
+  treasury: () => pyInvoke<Forecast>("treasury"),
+  dueItems: () => pyInvoke<DueItems>("due_items"),
+  employees: () => pyInvoke<Employee[]>("employees"),
+  employeeSave: (e: Partial<Employee> & { name: string }) => pyInvoke<Employee>("employee_save", e),
+  payslips: (year?: string) => pyInvoke<Payslip[]>("payslips", { year: year ?? null }),
+  payslipCreate: (body: { employee_id: number; period: string; date: string; gross: number }) =>
+    pyInvoke<{ id: number }>("payslip_create", body),
+  payslipPay: (id: number, date: string) => pyInvoke<{ id: number }>("payslip_pay", { id, date }),
   dashboard: (year: string) => pyInvoke<Dashboard>("dashboard", { year }),
   company: () => pyInvoke<Company>("company_get"),
   companySave: (c: Company) => pyInvoke<Company>("company_save", c),
@@ -116,6 +162,12 @@ export const api = {
 const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 /** Cents to "1 234,50 €". */
 export const fmt = (cents: number) => money.format(cents / 100);
+const moneyBy = new Map<string, Intl.NumberFormat>();
+/** Cents in any currency, e.g. "1 234,50 $US". */
+export const fmtIn = (cents: number, code: string) => {
+  if (!moneyBy.has(code)) moneyBy.set(code, new Intl.NumberFormat("fr-FR", { style: "currency", currency: code }));
+  return moneyBy.get(code)!.format(cents / 100);
+};
 
 /** "1 234,5" or "1234.50" to cents; NaN when not a number. */
 export function parseCents(text: string): number {

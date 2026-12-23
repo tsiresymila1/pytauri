@@ -1,12 +1,14 @@
-"""Customer invoices: numbering, VAT totals, the entries booked by issuing and paying."""
+"""Customer invoices: numbering, VAT totals, currency, and the entries booked by issuing, paying and crediting."""
 
 from dataclasses import dataclass
 
 from sqlmodel import Session, func, select
 
 from accounting.errors import LedgerError, check_date
-from accounting.models import Contact, Invoice, InvoiceLine
+from accounting.models import Contact, Invoice, InvoiceLine, Payment
 from accounting.services.journal import LineIn, post
+
+MODES = ("virement", "cb", "cheque", "especes", "prelevement")
 
 
 def next_invoice_number(s: Session, year: str) -> str:
@@ -22,7 +24,7 @@ def next_invoice_number(s: Session, year: str) -> str:
 class InvoiceLineIn:
     description: str
     quantity: int
-    unit_price: int  # cents, VAT excluded
+    unit_price: int  # cents, VAT excluded, in the invoice currency
     vat_rate: int = 20
 
 
@@ -37,10 +39,28 @@ def invoice_totals(lines: list[InvoiceLineIn]) -> tuple[int, int]:
     return ht, vat
 
 
+def check_currency(currency: str, rate: float) -> tuple[str, float]:
+    """EUR is the book currency; another currency needs its EUR rate (EUR per unit)."""
+    code = (currency or "EUR").strip().upper()
+    if len(code) != 3 or not code.isalpha():
+        raise LedgerError(f"currency must be an ISO code (EUR, USD…), got {currency!r}")
+    if code == "EUR":
+        return code, 1.0
+    if rate <= 0:
+        raise LedgerError(f"enter the EUR rate of {code} (EUR per unit)")
+    return code, rate
+
+
 def issue_invoice(
-    s: Session, contact_id: int, date: str, due: str, lines: list[InvoiceLineIn]
+    s: Session,
+    contact_id: int,
+    date: str,
+    due: str,
+    lines: list[InvoiceLineIn],
+    currency: str = "EUR",
+    rate: float = 1.0,
 ) -> Invoice:
-    """Issue an invoice: stores it and books customer receivable / revenue / VAT."""
+    """Issue an invoice: stores it and books customer receivable / revenue / VAT in EUR."""
     check_date(date)
     check_date(due)
     if due < date:
@@ -50,7 +70,10 @@ def issue_invoice(
     contact = s.get(Contact, contact_id)
     if contact is None or not contact.is_customer:
         raise LedgerError("choose a customer")
-    ht, vat = invoice_totals(lines)
+    currency, rate = check_currency(currency, rate)
+    ht_fx, vat_fx = invoice_totals(lines)
+    ht = round(ht_fx * rate)
+    vat = round(vat_fx * rate)
     ttc = ht + vat
     number = next_invoice_number(s, date[:4])
     entry = post(
@@ -74,6 +97,9 @@ def issue_invoice(
         total_vat=vat,
         total_ttc=ttc,
         entry_id=entry.id,
+        currency=currency,
+        rate=rate,
+        total_ttc_fx=ht_fx + vat_fx,
     )
     s.add(invoice)
     s.flush()
@@ -92,10 +118,12 @@ def issue_invoice(
 
 
 def pay_invoice(
-    s: Session, invoice_id: int, date: str, bank_code: str = "512"
+    s: Session, invoice_id: int, date: str, mode: str = "virement", bank_code: str = "512"
 ) -> Invoice:
-    """Record the payment of an invoice: bank / customer receivable."""
+    """Record the payment of an invoice: bank / customer receivable, and the Payment (mode kept)."""
     check_date(date)
+    if mode not in MODES:
+        raise LedgerError(f"unknown payment mode {mode!r}")
     invoice = s.get(Invoice, invoice_id)
     if invoice is None:
         raise LedgerError("unknown invoice")
@@ -119,14 +147,29 @@ def pay_invoice(
     invoice.paid = True
     invoice.payment_entry_id = entry.id
     s.add(invoice)
+    s.add(
+        Payment(
+            date=date,
+            amount=invoice.total_ttc,
+            direction="in",
+            mode=mode,
+            contact_id=invoice.contact_id,
+            invoice_id=invoice.id,
+            label=f"Encaissement {invoice.number}",
+            entry_id=entry.id,
+        )
+    )
     s.commit()
     return invoice
 
 
-def issue_credit_note(s: Session, invoice_id: int, date: str, reason: str) -> Invoice:
-    """An avoir: cancels an unpaid invoice in full (VT journal: revenue and VAT reversed).
+def issue_credit_note(
+    s: Session, invoice_id: int, date: str, reason: str, bank_code: str = "512"
+) -> Invoice:
+    """An avoir: cancels an invoice in full (VT journal: revenue and VAT reversed).
 
-    A paid invoice needs a refund first, which is not modelled yet: refused.
+    If the invoice was paid, the money goes back to the customer: a refund (BQ journal)
+    and a Payment "out" are booked too, so the customer's account nets to zero.
     """
     check_date(date)
     original = s.get(Invoice, invoice_id)
@@ -136,10 +179,6 @@ def issue_credit_note(s: Session, invoice_id: int, date: str, reason: str) -> In
         raise LedgerError("a credit note cannot be credited")
     if original.credited:
         raise LedgerError(f"{original.number} is already credited")
-    if original.paid:
-        raise LedgerError(
-            f"{original.number} is paid: refund it before crediting (not supported yet)"
-        )
     if date < original.date:
         raise LedgerError("the credit note is dated before the invoice")
     year = date[:4]
@@ -166,6 +205,29 @@ def issue_credit_note(s: Session, invoice_id: int, date: str, reason: str) -> In
         reference=number,
         journal="VT",
     )
+    refund_entry_id = None
+    if original.paid:
+        refund = post(
+            s,
+            date,
+            f"Remboursement avoir {number} ({original.number})",
+            [LineIn("411", debit=original.total_ttc), LineIn(bank_code, credit=original.total_ttc)],
+            reference=number,
+            journal="BQ",
+        )
+        refund_entry_id = refund.id
+        s.add(
+            Payment(
+                date=date,
+                amount=original.total_ttc,
+                direction="out",
+                mode="virement",
+                contact_id=original.contact_id,
+                invoice_id=original.id,
+                label=f"Remboursement {number}",
+                entry_id=refund.id,
+            )
+        )
     credit = Invoice(
         number=number,
         contact_id=original.contact_id,
@@ -176,8 +238,12 @@ def issue_credit_note(s: Session, invoice_id: int, date: str, reason: str) -> In
         total_ttc=original.total_ttc,
         paid=True,  # nothing left to collect
         entry_id=entry.id,
+        payment_entry_id=refund_entry_id,
         kind="credit",
         refers_to=original.id,
+        currency=original.currency,
+        rate=original.rate,
+        total_ttc_fx=original.total_ttc_fx,
     )
     original.credited = True
     s.add(credit)

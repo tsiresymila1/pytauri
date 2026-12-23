@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
+/** Pages a list: `rows` is the current page, `pager` the controls (none when one page). */
+export function usePaging<T>(items: T[] | null | undefined, size = 25) {
+  const [page, setPage] = useState(0);
+  const all = items ?? [];
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  const current = Math.min(page, pages - 1);
+  const rows = all.slice(current * size, current * size + size);
+  const pager = all.length > size ? (
+    <nav className="pager" aria-label="Pages">
+      <span className="muted">{all.length} lignes · page {current + 1} / {pages}</span>
+      <Button variant="subtle" disabled={current === 0} onClick={() => setPage(current - 1)}>Précédent</Button>
+      <Button variant="subtle" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Suivant</Button>
+    </nav>
+  ) : null;
+  return { rows, pager };
+}
+
 /** Loads data with `load`; `reload()` after a write. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
@@ -100,6 +117,22 @@ export function Dialog({ title, onClose, children, wide }: {
         {children}
       </div>
     </div>
+  );
+}
+
+/** Adds a catalogue item to a lines table: the item's label, price and VAT fill a new line. */
+export function ProductPick<T extends { id: number; code: string; label: string }>({ products, onPick }: {
+  products: T[]; onPick: (product: T) => void;
+}) {
+  if (products.length === 0) return null;
+  return (
+    <select aria-label="Ajouter un article du catalogue" value="" onChange={(e) => {
+      const p = products.find((x) => String(x.id) === e.target.value);
+      if (p) onPick(p);
+    }}>
+      <option value="">+ Article du catalogue</option>
+      {products.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}
+    </select>
   );
 }
 

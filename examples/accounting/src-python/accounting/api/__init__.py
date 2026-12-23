@@ -8,10 +8,16 @@ from accounting.api import (
     invoices,
     journal,
     lettering,
+    payments,
+    payroll,
+    products,
+    purchases,
     quotes,
     reference,
     reminders,
     reports,
+    statements,
+    treasury,
 )
 from accounting.api.common import commands
 
@@ -24,8 +30,14 @@ __all__ = [
     "invoices",
     "journal",
     "lettering",
+    "payments",
+    "payroll",
+    "products",
+    "purchases",
     "quotes",
     "reference",
     "reminders",
     "reports",
+    "statements",
+    "treasury",
 ]
