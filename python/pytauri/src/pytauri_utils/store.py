@@ -37,6 +37,7 @@ from pydantic import BaseModel, JsonValue
 from pytauri import AppHandle, Manager
 from pytauri.ipc import InvokeException
 
+from pytauri_utils._paths import leaves_directory
 from pytauri_utils.plugin import Plugin
 
 __all__ = ["Store", "StoreEntry", "StoreFile", "StoreKey"]
@@ -84,11 +85,7 @@ class Store(Plugin):
     def path(self, app_handle: Optional[AppHandle], path: str) -> Path:
         """The file of the store `path` (relative, `.json`)."""
         relative = Path(path)
-        if (
-            relative.suffix != ".json"
-            or relative.is_absolute()
-            or ".." in relative.parts
-        ):
+        if relative.suffix != ".json" or leaves_directory(path):
             raise InvokeException(
                 f"store path must be a relative `.json` file, got {path!r}"
             )

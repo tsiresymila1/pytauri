@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.9]
+
+### Security
+
+- The `store` and `sql` plugins refused `..` and absolute paths, but on Windows a path such as `/x.json` or `C:x.json` is not absolute and still left the app's directory once joined to it: the frontend could write a `.json` file (or open a database) elsewhere on the drive. Paths with a root or a drive are now refused, on every OS.
+
 ## [0.9.8]
 
 ### Added

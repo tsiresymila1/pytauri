@@ -84,7 +84,14 @@ def test_store(tmp_path: Path) -> None:
         f"store:{c}"
         for c in sorted(("get", "set", "has", "delete", "keys", "entries", "clear"))
     ]
-    for bad in ("../x.json", "/tmp/x.json", "x.txt"):
+    for bad in (
+        "../x.json",
+        "/tmp/x.json",
+        "x.txt",
+        "C:/x.json",
+        "\\\\server\\x.json",
+        "a/../../x.json",
+    ):
         with pytest.raises(InvokeException):
             store.path(None, bad)
 
@@ -180,3 +187,22 @@ def test_single_instance_first(tmp_path: Path) -> None:
     assert config["app"]["security"]["capabilities"][-1]["permissions"] == [
         "dialog:default"  # single-instance has no permissions
     ]
+
+
+@pytest.mark.parametrize(
+    ("path", "leaves"),
+    [
+        ("sub/x.json", False),
+        ("x.json", False),
+        ("/x.json", True),
+        ("C:/x.json", True),
+        ("C:x.json", True),
+        ("\\\\server\\share\\x.json", True),
+        ("a/../../x.json", True),
+        ("a\\..\\..\\x.json", True),
+    ],
+)
+def test_frontend_paths_stay_inside(path: str, leaves: bool) -> None:
+    from pytauri_utils._paths import leaves_directory  # noqa: PLC0415
+
+    assert leaves_directory(path) is leaves

@@ -43,6 +43,7 @@ from pytauri import AppHandle, Manager
 from pytauri.ipc import InvokeException
 from typing_extensions import TypedDict
 
+from pytauri_utils._paths import leaves_directory
 from pytauri_utils.plugin import Plugin
 
 __all__ = ["Database", "Query", "QueryResult", "Sql"]
@@ -98,7 +99,7 @@ class Sql(Plugin):
         if not db.startswith(_PREFIX):
             raise InvokeException(f"database must start with {_PREFIX!r}, got {db!r}")
         relative = Path(db[len(_PREFIX) :])
-        if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+        if not relative.parts or leaves_directory(db[len(_PREFIX) :]):
             raise InvokeException(
                 f"database path must be relative to the app data directory, got {db!r}"
             )

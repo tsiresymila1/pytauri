@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["python/pytauri-wheel/python/**", "python/pytauri-wheel/tests/**", ".github/workflows/desktop-test.yml"]
+    paths: ["python/pytauri-wheel/python/**", "python/pytauri-wheel/tests/**", "python/pytauri/src/**", ".github/workflows/desktop-test.yml"]
   pull_request:
-    paths: ["python/pytauri-wheel/python/**", "python/pytauri-wheel/tests/**", ".github/workflows/desktop-test.yml"]
+    paths: ["python/pytauri-wheel/python/**", "python/pytauri-wheel/tests/**", "python/pytauri/src/**", ".github/workflows/desktop-test.yml"]
 
 defaults:
   run:
@@ -45,6 +45,10 @@ jobs:
           uv pip install --python "$py" pytauri-next-wheel pytest
           site="$("$py" -c 'import pytauri_wheel, pathlib; print(pathlib.Path(pytauri_wheel.__file__).parent)')"
           cp python/pytauri-wheel/python/pytauri_wheel/*.py "$site/"
+          # the pytauri-next package too (pure Python): pytauri, pytauri_utils, pytauri_plugins
+          for pkg in pytauri pytauri_utils pytauri_plugins; do
+            cp -R python/pytauri/src/$pkg/. "$site/../$pkg/"
+          done
           echo "PY=$py" >> "$GITHUB_ENV"
       - name: Test
         run: |
