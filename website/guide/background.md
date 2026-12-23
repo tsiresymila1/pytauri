@@ -169,21 +169,51 @@ does not need the server to talk to Python: it uses [commands](commands.md).
 
 ## When the app closes
 
-The app closes when its last window closes, or on `app_handle.exit(code)`. Then, while
-the app still runs:
+The app closes when its last window closes, on `app_handle.exit(code)`, on a signal
+(Ctrl+C in the terminal, `kill`, the session ending) or on a restart (`relaunch()` after
+an update, `app_handle.request_restart()`). In every case, while the app still runs:
 
-1. the background tasks and the commands still running are **cancelled**
-   (`CancelledError` is raised at their `await`; a `def` command finishes its call);
-2. `lifespan` exits;
-3. `run()` returns the exit code: `code`, or `0` when the last window closed.
+1. the background tasks and the commands still running are **cancelled**:
+   `CancelledError` is raised at their next `await`;
+2. `lifespan` exits (its cleanup can `await`: it is not cancelled);
+3. `run()` returns the exit code.
 
-Steps 1 and 2 have `shutdown_timeout` seconds (5 by default) in total. Clean up in
-`try` / `finally` (or `except get_cancelled_exc_class()`, as the server above).
+| Closed by | `run()` returns |
+|---|---|
+| the last window | `0` |
+| `app_handle.exit(code)` | `code` |
+| SIGINT (Ctrl+C), SIGTERM, SIGHUP | `128 +` the signal: `130`, `143`, `129` (a second signal exits at once) |
+| a restart | the app is relaunched once the cleanup is done |
 
-When the process is killed (`kill -9`, the task manager), every thread stops with it.
-Only processes you start yourself (`subprocess`, `multiprocessing`) can outlive it:
-stop them in a `finally`. Hot reload (`pytauri-next dev`) does not restart background
-tasks or `lifespan`: use `dev --cold` while you work on them.
+Steps 1 and 2 have `shutdown_timeout` seconds (5 by default). Whatever does not stop by
+then is **abandoned**, with a warning in the log, and the process exits anyway:
+
+- a task that catches `CancelledError` and keeps going;
+- a `def` command still in its call (a thread cannot be interrupted): split long work
+  into steps, or check `anyio.from_thread.check_cancelled()` between them.
+
+Clean up in `try` / `finally` (or `except get_cancelled_exc_class()`, as the server
+below), and keep cleanup short.
+
+```python
+async def watcher(app: AppHandle) -> None:
+    proc = await anyio.open_process(["my-tool", "--watch"])
+    try:
+        async for chunk in proc.stdout:  # bytes as they come
+            Emitter.emit(app, "output", Output(text=chunk.decode()))
+    finally:
+        proc.terminate()  # a child process does not stop with the app by itself
+```
+
+To restart from Python, call `app_handle.request_restart()` from a background task or
+`setup`, not from inside a command: the command's own answer would hold the cleanup
+back. `relaunch()` from the frontend has no such limit.
+
+When the process is killed (`kill -9`, the task manager), every thread stops with it and
+nothing runs. Child processes (`subprocess`, `multiprocessing`) and threads you start
+yourself are yours to stop: in a `finally`, or in `lifespan`. Hot reload
+(`pytauri-next dev`) does not restart background tasks or `lifespan`: use `dev --cold`
+while you work on them.
 
 ## When something fails
 

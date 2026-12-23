@@ -206,9 +206,16 @@ def main() -> int:
   generates `server.py`: 127.0.0.1, free port, per-run token). On cancellation call
   `await server.shutdown()` inside `CancelScope(shield=True)`. Routes follow the same
   rules (`async def` must not block).
-- On exit (last window closed, or `app_handle.exit(code)`): running commands and
-  background tasks are cancelled (`CancelledError` at their `await`), then `lifespan`
-  exits, all within `shutdown_timeout`; `run()` returns the code. Clean up in `finally`.
+- On exit (last window closed, `app_handle.exit(code)`, Ctrl+C/SIGTERM/SIGHUP, or a
+  restart) running commands and background tasks are cancelled (`CancelledError` at
+  their `await`), then `lifespan` exits; `run()` returns `0`, `code`, or `128 + signal`.
+  After `shutdown_timeout` (5 s) whatever has not stopped is abandoned with a warning and
+  the process exits: do not swallow `CancelledError`; in long `def` commands call
+  `anyio.from_thread.check_cancelled()` between steps. Clean up in `finally`; stop child
+  processes and your own threads there (they do not stop with the app).
+- Restart from Python with `app_handle.request_restart()` in a task or `setup`, not
+  inside a command (its answer would hold the cleanup back); the frontend's
+  `relaunch()` is fine.
 
 ## State
 
