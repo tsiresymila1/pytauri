@@ -3654,7 +3654,7 @@ dependencies = [
 
 [[package]]
 name = "pytauri-next"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "dunce",
  "libc",
@@ -3667,7 +3667,7 @@ dependencies = [
 
 [[package]]
 name = "pytauri-next-core"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "pyo3",
  "pytauri-next-pyo3-utils",
@@ -5279,7 +5279,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-pytauri-next"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "pyo3",
  "pyo3-build-config",

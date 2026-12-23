@@ -17,6 +17,9 @@ tauri-build = "=2.4.0"
 
 [dependencies]
 tauri = "=2.8.3"
+# the runtime crates must match tauri (cargo would pick the newest otherwise)
+tauri-runtime = "=2.8.0"
+tauri-runtime-wry = "=2.8.0"
 pyo3 = "=0.29.3"
 pytauri = { package = "pytauri-next", version = "0.9", features = ["standalone"] }
 # direct dep: tauri-build reads the plugin permissions via its `links` key
