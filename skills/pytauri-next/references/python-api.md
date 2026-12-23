@@ -11,7 +11,7 @@ Full API: <https://pytauri-next.vercel.app/reference/python/pytauri>.
 - Commands: arguments, return values, errors, sync code
 - Channels (stream to one call)
 - Events (broadcast, both directions)
-- Background tasks and setup
+- Concurrency: long commands, background tasks, lifespan, servers
 - State
 - Paths and windows
 - Exit and errors
@@ -151,29 +151,64 @@ def setup(app_handle: AppHandle) -> None:
 Channel or event? A reply that belongs to one call → channel. Something many parts of
 the UI care about, or that happens without a call → event.
 
-## Background tasks and setup
+## Concurrency: long commands, background tasks, lifespan, servers
+
+One process. Main thread: windows and webviews. One asyncio event loop thread: every
+`async def` command, background task, `lifespan` and in-app server. A thread pool:
+`def` commands and `anyio.to_thread.run_sync`. Never block the event loop: one blocking
+call freezes every command, task and server (measured: a short command waited 1.8 s
+behind an `async def` doing `time.sleep(2)`, versus 1 ms when the long command awaited,
+was a `def`, or used `to_thread`).
+
+| Long work | Write it as |
+|---|---|
+| I/O with an async library (httpx, aiosqlite, asyncpg) | `async def` + `await` |
+| blocking code (requests, sqlite3, file processing, subprocess.run) | a `def` command, or `await anyio.to_thread.run_sync(fn, arg)` |
+| heavy pure-Python CPU work | `to_thread` keeps the app responsive but holds the GIL; NumPy/Pillow release it; free-threaded wheel (3.14t) runs threads in parallel |
+| progress to the UI | a `Channel` body: `channel.send_model(Progress(...))` |
 
 ```python
-from pytauri_wheel import run
+from contextlib import asynccontextmanager
+
+import anyio
+from pytauri_wheel import AppHandle, Emitter, Manager, run
 
 
-async def ticker(app_handle: AppHandle) -> None:
+async def ticker(app_handle: AppHandle) -> None:      # background task: runs on its own
     while True:
         Emitter.emit(app_handle, "tick", Tick(time=now()))
         await anyio.sleep(1)
 
 
-async def setup(app_handle: AppHandle) -> None:    # sync or async, runs once the app is built, before its loop starts
-    Manager.manage(app_handle, Settings.load())
+@asynccontextmanager
+async def lifespan(app_handle: AppHandle):            # resources for the whole run
+    db = await open_db()
+    Manager.manage(app_handle, Services(db=db))       # commands get it with State()
+    try:
+        yield
+    finally:
+        await db.close()                              # runs after the tasks stopped
+
+
+def setup(app_handle: AppHandle) -> None:             # windows exist: tray, menus, listeners
+    ...
 
 
 def main() -> int:
-    return run(commands, background=[ticker], setup=setup, shutdown_timeout=5)
+    return run(commands, background=[ticker], lifespan=lifespan, setup=setup, shutdown_timeout=5)
 ```
 
-Background tasks share the commands' event loop, are cancelled when the last window
-closes, and one crashing is logged without stopping the others. A web server
-(uvicorn/FastAPI) can run as a background task too.
+- `lifespan` is entered before any command or task runs; an error there makes `run()`
+  raise. `setup` (sync or async, not awaited) runs when the windows exist: put window,
+  tray and menu code there, resources in `lifespan`.
+- A task that fails is logged; the others keep running.
+- FastAPI/uvicorn is a background task on the same loop (`pytauri-next new --fastapi`
+  generates `server.py`: 127.0.0.1, free port, per-run token). On cancellation call
+  `await server.shutdown()` inside `CancelScope(shield=True)`. Routes follow the same
+  rules (`async def` must not block).
+- On exit (last window closed, or `app_handle.exit(code)`): running commands and
+  background tasks are cancelled (`CancelledError` at their `await`), then `lifespan`
+  exits, all within `shutdown_timeout`; `run()` returns the code. Clean up in `finally`.
 
 ## State
 
@@ -220,13 +255,54 @@ prefer managed state for anything mutable.
   find one with `Manager.get_webview_window(app_handle, label)`. Add its label to the
   capability's `windows` (or `["*"]`), else its calls to Python are refused silently.
   One window only: `Emitter.emit_to(app_handle, EventTarget.WebviewWindow(label), ...)`.
-- More (menus, tray): `pytauri.menu`, `pytauri.tray` in the API reference.
+- One running app: `[plugins.single-instance]`; launching again focuses the first window
+  and emits `second-instance` (`{args, cwd}`, Python: `pytauri_wheel.lib.SECOND_INSTANCE`).
+
+## Tray and menus (in `setup`)
+
+```python
+from pytauri import Manager, WindowEvent, WindowEventType
+from pytauri.menu import Menu, MenuEvent, MenuItem, PredefinedMenuItem
+from pytauri.tray import MouseButton, TrayIcon, TrayIconEvent, TrayIconEventType
+
+
+def setup(app_handle: AppHandle) -> None:
+    window = Manager.get_webview_window(app_handle, "main")
+    tray = TrayIcon(app_handle)
+    tray.set_icon(app_handle.default_window_icon())
+    tray.set_menu(Menu.with_items(app_handle, (
+        MenuItem.with_id(app_handle, "show", "Show", True),   # (handle, id, text, enabled)
+        PredefinedMenuItem.separator(app_handle),
+        MenuItem.with_id(app_handle, "quit", "Quit", True),
+    )))
+
+    def on_menu(app_handle: AppHandle, event: MenuEvent) -> None:  # event == item id
+        if event == "show":
+            window.show(); window.set_focus()
+        elif event == "quit":
+            app_handle.exit(0)
+
+    def on_tray(tray: TrayIcon, event: TrayIconEventType) -> None:
+        if isinstance(event, TrayIconEvent.Click) and event.button == MouseButton.Left:
+            window.show(); window.set_focus()
+
+    def on_window(event: WindowEventType) -> None:      # close = hide to tray
+        if isinstance(event, WindowEvent.CloseRequested):
+            event.api.prevent_close(); window.hide()
+
+    tray.on_menu_event(on_menu)
+    tray.on_tray_icon_event(on_tray)
+    window.on_window_event(on_window)
+```
+
+App menu bar: `menu = Menu.default(app_handle)`, `menu.append(Submenu.with_items(app_handle, "Tools", True, (MenuItem.with_id(app_handle, "export", "Export…", True, "CmdOrCtrl+E"),)))`, `menu.set_as_app_menu()`, `app_handle.on_menu_event(handler)`.
+Handlers run on the main thread: keep them short (hand long work to a task). On Linux the
+tray sends no click events (its menu opens on any click).
 
 ## Exit and errors
 
-- `run()` returns when the last window closes (`0`) or on `app_handle.exit(code)` (`code`).
-  First it cancels the running commands and background tasks and waits for them up to
-  `shutdown_timeout` (5 s).
+- `run()` returns when the last window closes (`0`) or on `app_handle.exit(code)` (`code`),
+  after the shutdown described in "Concurrency".
 - An exception in a command rejects the frontend's call; in a background task it is
   logged; in an event handler (`Listener`, window/menu/tray event, dialog callback) its
   traceback is printed. The app keeps running in all three. In `setup`, `run()` returns 1.

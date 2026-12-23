@@ -316,6 +316,34 @@ native_plugins: list[Plugin] = plugins(self.app_dir, self)
 
 The native plugins enabled in `app.toml`, passed to the app by `run`.
 
+### events <Badge type="info" text="attribute" /> {#pytauri_wheel-lib-commands-events}
+
+```python
+events: dict[str, type[BaseModel]] = {}
+```
+
+The events declared with [event](/reference/python/pytauri_wheel.lib#pytauri_wheel-lib-commands-event).
+
+### event <Badge type="info" text="method" /> {#pytauri_wheel-lib-commands-event}
+
+```python
+def event(name: str) -> Callable[[_M], _M]
+```
+
+Declare the event `name` and its payload, typed by `pytauri-next gen-ts`.
+
+```python
+@commands.event("tick")
+class Tick(BaseModel):
+    count: int
+
+
+Emitter.emit(app_handle, "tick", Tick(count=1))
+```
+
+The frontend gets `on` from the generated `events.ts`:
+`on("tick", (event) => event.payload.count)`.
+
 ## Emitter <Badge type="info" text="class" /> {#pytauri_wheel-lib-emitter}
 
 ```python
@@ -1339,5 +1367,9 @@ Run the app until its last window closes; returns its exit code.
 |---|---|---|
 | `commands` | `Commands` | the app's commands. |
 | `background` | Sequence[Background] | async functions started with the app (`await task(app_handle)`), on the event loop of the commands: tickers, a FastAPI/uvicorn server... They are cancelled when the app exits, then awaited for up to `shutdown_timeout` seconds. |
-| `setup` | Optional[Callable[[AppHandle], Any]] | called with the app handle once the app is built (sync or async). |
+| `setup` | Optional[Callable[[AppHandle], Any]] | called with the app handle when the app starts, its windows created (`Manager.get_webview_window(app_handle, "main")`): tray icon, menus... An async `setup` is started on the event loop, not awaited. |
 | `shutdown_timeout` | `float` | seconds to wait for the background tasks to finish. |
+
+On exit, the commands still running and the background tasks are cancelled, and
+awaited while the app still runs: a command answering the frontend needs the app's
+event loop (on macOS, WebKit waits for the main thread).

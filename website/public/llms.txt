@@ -2,30 +2,57 @@
 
 > Build desktop apps with Python and a web frontend (React, Vue, Svelte, Solid, Preact or vanilla) on Tauri 2, without Rust. The frontend runs in the system webview and calls Python functions ("commands") in the same process with `pyInvoke`; Python pushes data back with events and channels. Packages: `pytauri-next-wheel` (runtime, PyPI), `pytauri-next-cli` (the `pytauri-next` command), `pytauri-next` (npm, frontend API).
 
-Agent skill (recommended for AI coding agents): https://pytauri-next.vercel.app/skills/pytauri-next/SKILL.md (download: https://pytauri-next.vercel.app/skills/pytauri-next.tar.gz)
+Everything on one page: https://pytauri-next.vercel.app/llms-full.txt
 
-## Quick start
+Agent skill (recommended for AI coding agents): https://pytauri-next.vercel.app/skills/pytauri-next/SKILL.md (download: https://pytauri-next.vercel.app/skills/pytauri-next.tar.gz, Claude.ai: https://pytauri-next.vercel.app/skills/pytauri-next.skill)
 
-- [Quick Start](https://pytauri-next.vercel.app/guide/quick-start): `uvx pytauri-next-cli new my-app -t react-ts -y`, `npm install && uv sync`, `uv run pytauri-next dev`
+Key facts:
+
+- Import from `pytauri_wheel`: `Commands`, `run`, `AppHandle`, `Emitter`, `Manager`, `Channel`. `commands = Commands()` sits next to `app.toml`; `main()` returns `run(commands, background=[...], lifespan=..., setup=...)`.
+- The command payload parameter is named `body` (Pydantic model); `app_handle`, `webview_window` and `Annotated[T, State()]` are injected by name.
+- One asyncio event loop runs every `async def` command, background task and in-app server: never block it. Blocking code goes in a `def` command or `await anyio.to_thread.run_sync(...)`.
+- Frontend imports come from the `pytauri-next` npm package (`pyInvoke`, `Channel`, `listen`, `pytauri-next/<plugin>`), and the generated typed client `src/client/apiClient.ts`.
+- Plugins are enabled with `[plugins.<name>]` in `app.toml` (`pytauri-next add <name>`). A window must be listed in a capability to call Python.
+
+## Getting started
+
+- [Introduction](https://pytauri-next.vercel.app/guide/): what it is, how Python and the webview talk
+- [Installation](https://pytauri-next.vercel.app/guide/installation): Python ≥ 3.10, uv, Node.js; WebKitGTK on Linux, WebView2 on Windows
+- [Quick Start](https://pytauri-next.vercel.app/guide/quick-start): `uvx pytauri-next-cli new my-app -t react-ts -y`, `npm install && uv sync`, `uv run pytauri-next dev`; `--fastapi` adds a FastAPI server
+- [Tutorial: Release](https://pytauri-next.vercel.app/guide/tutorial): from a new app to a signed, self-updating release
 - [Project Structure](https://pytauri-next.vercel.app/guide/project-structure): `src-python/<pkg>/` with `__init__.py`, `app.toml`, `capabilities/`, `icons/`
+- [AI Agents](https://pytauri-next.vercel.app/guide/ai-agents): the agent skill and these files
 
-## Guide
+## Essentials
 
-- [Commands](https://pytauri-next.vercel.app/guide/commands): `from pytauri_wheel import Commands, run`; `@commands.command()`; payload parameter named `body`
-- [Events & Channels](https://pytauri-next.vercel.app/guide/events-channels)
-- [State](https://pytauri-next.vercel.app/guide/state)
+- [Commands](https://pytauri-next.vercel.app/guide/commands): `@commands.command()`, `body`, errors with `InvokeException`, `def` vs `async def`
+- [Events & Channels](https://pytauri-next.vercel.app/guide/events-channels): `Emitter.emit`, `listen`, typed events with `@commands.event(name)`, channels to stream to one call
+- [Concurrency & Background](https://pytauri-next.vercel.app/guide/background): threads, long commands (measured), background tasks, `lifespan`, a FastAPI server, what happens on exit and on errors
+- [State](https://pytauri-next.vercel.app/guide/state): `Manager.manage`, `Annotated[T, State()]`
+- [Tray & Menus](https://pytauri-next.vercel.app/guide/tray-menu): `TrayIcon`, `Menu`, menu bar, close to tray
+- [Multiple Windows](https://pytauri-next.vercel.app/guide/multi-window): `[[app.windows]]`, `WebviewWindowBuilder.build`, capabilities per window, `emit_to`
 - [Configuration](https://pytauri-next.vercel.app/guide/configuration): `app.toml`, capabilities, `[tool.pytauri-next]`
-- [Plugins](https://pytauri-next.vercel.app/guide/plugins): `pytauri-next add <name>`; store, sql, log, keyring, dialog, fs, updater...
-- [TypeScript Client](https://pytauri-next.vercel.app/guide/typescript): generated `src/client/apiClient.ts`
-- [Debugging](https://pytauri-next.vercel.app/guide/debugging)
+- [TypeScript Client](https://pytauri-next.vercel.app/guide/typescript): `pytauri-next gen-ts`, `apiClient.ts`, `events.ts`
+- [Debugging](https://pytauri-next.vercel.app/guide/debugging): `dev --debug` (debugpy), web inspector in dev
+- [Testing](https://pytauri-next.vercel.app/guide/testing): `pytauri_wheel.testing.invoke` with pytest, `pytauri-next test`, `build --smoke`
+
+## Plugins
+
+- [Overview](https://pytauri-next.vercel.app/guide/plugins): dialog, fs, notification, opener, clipboard, http, shell, os, process, updater, autostart, deep-link, global-shortcut, window-state, positioner, upload, websocket, persisted-scope, single-instance
+- [Store](https://pytauri-next.vercel.app/guide/store): key-value settings saved to disk
+- [SQL](https://pytauri-next.vercel.app/guide/sql): SQLite from Python and the frontend
+- [Write a Plugin](https://pytauri-next.vercel.app/guide/write-a-plugin): a Python plugin package, `pytauri-next plugin new`
 
 ## Distribute
 
 - [Overview](https://pytauri-next.vercel.app/distribute/): `pytauri-next build` makes `.dmg`, `.deb`/AppImage/`.rpm`, Windows `setup.exe`/`.msi` with an embedded Python
-- [Updates](https://pytauri-next.vercel.app/distribute/updates)
+- [macOS](https://pytauri-next.vercel.app/distribute/macos): `.app`/`.dmg`, signing and notarization
+- [Linux](https://pytauri-next.vercel.app/distribute/linux): `.deb`, AppImage, `.rpm`
+- [Windows](https://pytauri-next.vercel.app/distribute/windows): NSIS `setup.exe`, `.msi`, WebView2
+- [Updates](https://pytauri-next.vercel.app/distribute/updates): `signer generate`, `[plugins.updater]`, `latest.json`, `checkForUpdate()`
 
 ## Reference
 
-- [CLI](https://pytauri-next.vercel.app/reference/cli)
-- [Configuration](https://pytauri-next.vercel.app/reference/config)
-- [Python API](https://pytauri-next.vercel.app/reference/python/pytauri)
+- [CLI](https://pytauri-next.vercel.app/reference/cli): new, init, dev, build, bundle, add/remove, info, inspect, capability, permission, plugin new, test, gen-ts, signer, icon, android, completions
+- [Configuration](https://pytauri-next.vercel.app/reference/config): every `app.toml` and `[tool.pytauri-next]` key
+- [Python API](https://pytauri-next.vercel.app/reference/python/pytauri): `pytauri`, `pytauri_wheel`, `pytauri_plugins`, `pytauri_utils`

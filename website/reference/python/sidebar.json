@@ -172,6 +172,10 @@
       {
         "text": "pytauri_wheel.lib",
         "link": "/reference/python/pytauri_wheel.lib"
+      },
+      {
+        "text": "pytauri_wheel.testing",
+        "link": "/reference/python/pytauri_wheel.testing"
       }
     ]
   },

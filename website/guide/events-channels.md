@@ -133,4 +133,4 @@ event loop with the portal (see below).
 ## Background tasks
 
 Work that runs on its own (a timer pushing `tick` events, polling, a file watcher) is a
-background task given to `run()`: see [Background Tasks](./background.md).
+background task given to `run()`: see [Concurrency & Background](./background.md).

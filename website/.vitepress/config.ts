@@ -20,7 +20,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Commands", link: "/guide/commands" },
       { text: "Events & Channels", link: "/guide/events-channels" },
-      { text: "Background Tasks", link: "/guide/background" },
+      { text: "Concurrency & Background", link: "/guide/background" },
       { text: "State", link: "/guide/state" },
       { text: "Tray & Menus", link: "/guide/tray-menu" },
       { text: "Multiple Windows", link: "/guide/multi-window" },

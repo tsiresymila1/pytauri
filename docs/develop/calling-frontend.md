@@ -132,4 +132,4 @@ await emit("ping", { hello: "python" });
 ## Background tasks
 
 Events are often sent by work that runs on its own: see
-[Background Tasks](background.md).
+[Concurrency & Background](background.md).

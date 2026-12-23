@@ -5,9 +5,10 @@
   "scripts": {
     "api": "../.venv/bin/python scripts/gen_api.py",
     "dev": "vitepress dev",
-    "build": "npm run skill && vitepress build",
+    "build": "npm run skill && npm run llms && vitepress build",
     "preview": "vitepress preview",
-    "skill": "rm -rf public/skills && mkdir -p public/skills && cp -R ../skills/pytauri-next public/skills/ && (cd ../skills && zip -qr ../website/public/skills/pytauri-next.skill pytauri-next -x '*/evals/*' && tar -czf ../website/public/skills/pytauri-next.tar.gz --exclude evals pytauri-next)"
+    "skill": "rm -rf public/skills && mkdir -p public/skills && cp -R ../skills/pytauri-next public/skills/ && (cd ../skills && zip -qr ../website/public/skills/pytauri-next.skill pytauri-next -x '*/evals/*' && tar -czf ../website/public/skills/pytauri-next.tar.gz --exclude evals pytauri-next)",
+    "llms": "node scripts/llms-full.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.3.1",

@@ -1,6 +1,6 @@
 ---
 name: pytauri-next
-description: Build desktop apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, package or ship a PyTauri / pytauri-next app, a Python desktop app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about `pytauri-next new|init|dev|build|bundle|add|gen-ts|icon|signer`, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events or channels between Python and the frontend, built-in plugins (dialog, fs, notification, updater, store, sql, log, keyring...), `.dmg`/`.deb`/AppImage/Windows installers of a Python app, or auto-updates, even if they only say "Tauri with Python" or "an Electron alternative in Python".
+description: Build desktop apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about `pytauri-next new|init|dev|build|bundle|add|gen-ts|test|inspect|capability|permission|plugin new|icon|signer`, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events or channels between Python and the frontend, long-running commands, background tasks, a FastAPI server inside the app, `lifespan`, multiple windows, tray icons and menus, single instance, built-in plugins (dialog, fs, notification, updater, store, sql, log, keyring...), testing commands with pytest, `.dmg`/`.deb`/AppImage/Windows installers of a Python app, or auto-updates, even if they only say "Tauri with Python" or "an Electron alternative in Python".
 ---
 
 # PyTauri Next
@@ -75,8 +75,13 @@ async def ticker(app_handle: AppHandle) -> None:   # background task
     ...
 
 
+@commands.event("tick")                            # typed event for gen-ts
+class Tick(BaseModel):
+    time: str
+
+
 def main() -> int:
-    return run(commands, background=[ticker])
+    return run(commands, background=[ticker])      # + lifespan=, setup=
 ```
 
 Rules that matter (each one is a common source of bugs):
@@ -90,12 +95,21 @@ Rules that matter (each one is a common source of bugs):
   annotated `Annotated[T, State()]`.
 - Raise `InvokeException("message")` for errors meant for the UI; any other exception
   also rejects the JS promise (with a traceback in dev, `repr()` in built apps).
-- Commands run on an asyncio loop: never block it. Use a plain `def` command (run in a
-  worker thread) or `await anyio.to_thread.run_sync(fn)` for blocking work.
-- One-time setup (state, listeners, migrations): `run(commands, setup=fn)` where
-  `fn(app_handle)` may be async. Long-running loops: `background=[...]`, cancelled on exit.
+- **Never block the event loop.** Every `async def` command, background task and in-app
+  server shares one asyncio loop: a `time.sleep`, `requests.get` or long computation
+  inside `async def` freezes all of them. Blocking work goes in a plain `def` command
+  (worker thread) or `await anyio.to_thread.run_sync(fn)`; async I/O uses `await`.
+- Where code goes: `lifespan=` (async context manager) opens and closes resources (DB,
+  HTTP client) around the whole run; `background=[...]` runs loops and servers
+  (FastAPI/uvicorn), cancelled on exit; `setup=` runs once windows exist (tray, menus,
+  window events). Commands still running at exit are cancelled.
+- A window other than `main` must be listed in a capability's `windows` (or `["*"]`),
+  otherwise its calls to Python are refused silently.
+- Exceptions do not crash the app: commands reject the promise, tasks and event handlers
+  log, `setup` makes `run()` return 1.
 
-Details, channels, events, state: read `references/python-api.md`.
+Details, channels, events, state, concurrency, tray/menus, windows: read
+`references/python-api.md`.
 
 ### 4. Call it from the frontend
 
@@ -108,6 +122,8 @@ import { Channel, listen } from "pytauri-next";
 const msg = await api.greet({ name: "Ada" });            // typed from the Pydantic model
 await api.count(new Channel<number>((n) => setN(n)));    // streaming channel
 const unlisten = await listen<{ time: string }>("tick", (e) => setTime(e.payload.time));
+// typed (events declared with @commands.event): import { on } from "./client/events";
+// await on("tick", (e) => setTime(e.payload.time));
 ```
 
 Untyped equivalent: `pyInvoke<string>("greet", { name: "Ada" })` from `"pytauri-next"`.
@@ -123,7 +139,7 @@ uv run pytauri-next add dialog      # writes [plugins.dialog] in app.toml
 Each `[plugins.<name>]` table enables a plugin, grants its default permissions and
 passes its keys as config. Native: `dialog notification fs opener clipboard-manager
 http shell os process updater autostart deep-link global-shortcut window-state
-positioner upload websocket persisted-scope`. Python: `store sql log keyring`
+positioner upload websocket persisted-scope single-instance`. Python: `store sql log keyring`
 (`keyring` needs `uv add "pytauri-next[keyring]"`). Commands of Python plugins appear in
 the client (`api.storeGet`, `api.sqlSelect`...). Usage of each, and writing your own:
 `references/plugins.md`.
@@ -155,22 +171,50 @@ only). Each OS builds its own bundles: use a CI matrix for all three. Code signi
 auto-updates (`signer generate`, `[plugins.updater]`), CI workflow:
 `references/distribute.md`.
 
+### 8. Test
+
+Test commands without a window with pytest (`references/python-api.md`, "Testing"):
+
+```python
+# tests/conftest.py
+import pytest
+from my_app import commands as app_commands
+
+pytest_plugins = ["pytauri_wheel.testing"]
+
+@pytest.fixture
+def commands():
+    return app_commands
+
+# tests/test_commands.py
+from pytauri_wheel.testing import invoke
+
+def test_greet(commands):
+    assert invoke(commands, "greet", {"name": "Ada"}) == "Hello, Ada!"
+```
+
+`uv run pytauri-next test` runs them. `pytauri-next build --smoke driver.py` checks the
+bundled macOS app with an e2e driver.
+
 ## Verify your work
 
 You usually cannot see the window, so check what can be checked headlessly:
 
 1. `uv run python -c "import my_app"`: the package imports (syntax, imports, plugin
    names in `app.toml`; unknown plugins raise here).
-2. `uv run pytauri-next gen-ts` then `npx tsc --noEmit` (or `npm run build`): the
+2. `uv run pytauri-next test`: the commands behave (write tests for the ones you add).
+3. `uv run pytauri-next gen-ts` then `npx tsc --noEmit` (or `npm run build`): the
    frontend matches the commands' types.
-3. `uv run pytauri-next info`: environment, versions, resolved config.
-4. Tell the user to run `uv run pytauri-next dev` to try the UI, and what to click.
+4. `uv run pytauri-next inspect`: resolved config, windows, plugins, capabilities (a new
+   window must appear in one).
+5. `uv run pytauri-next info`: environment, versions, missing build tools.
+6. Tell the user to run `uv run pytauri-next dev` to try the UI, and what to click.
 
 ## Reference files
 
 | File | Read it when |
 |---|---|
-| `references/python-api.md` | writing commands, channels, events, state, windows, setup, exit and errors, tests |
+| `references/python-api.md` | commands, channels, events, concurrency (long commands, background, lifespan, FastAPI), state, windows, tray/menus, exit and errors, tests |
 | `references/plugins.md` | using a built-in plugin, store/sql/log/keyring, writing a plugin |
 | `references/config.md` | editing `app.toml`, capabilities, `[tool.pytauri-next]` |
 | `references/distribute.md` | building installers, icons, signing, updates, CI |
