@@ -6,7 +6,7 @@ from pathlib import Path
 from anyio import run_process
 from pydantic import BaseModel
 
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 
 
@@ -14,7 +14,7 @@ class PathIn(BaseModel):
     path: str
 
 
-@commands.command()
+@command(perm="read")
 async def reveal(body: PathIn) -> None:
     """Show a file of ~/Documents/Accounting in the file manager."""
 
@@ -30,7 +30,7 @@ async def reveal(body: PathIn) -> None:
         await run_process(["xdg-open", str(target.parent)])
 
 
-@commands.command()
+@command(perm="read")
 def documents_dir() -> str:
     """The folder of the exports and invoices (created when missing)."""
     root = Path.home() / "Documents" / "Accounting"

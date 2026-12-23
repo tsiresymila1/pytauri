@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Account, Company, Contact
 from accounting.services import accounts as accounts_service
@@ -21,19 +21,19 @@ class ContactIn(BaseModel):
     tax_id: str = ""
 
 
-@commands.command()
+@command(perm="read")
 def accounts() -> list[dict[str, Any]]:
     with db.session() as s:
         return [a.model_dump() for a in s.exec(select(Account).order_by(Account.code))]
 
 
-@commands.command()
+@command(perm="read")
 def contacts() -> list[dict[str, Any]]:
     with db.session() as s:
         return [c.model_dump() for c in s.exec(select(Contact).order_by(Contact.name))]
 
 
-@commands.command()
+@command(perm="write")
 def contact_save(body: ContactIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as s:
@@ -64,14 +64,14 @@ class CompanyIn(BaseModel):
     legal_mention: str = ""
 
 
-@commands.command()
+@command(perm="read")
 def company_get() -> dict[str, Any]:
     with db.session() as s:
         c = s.get(Company, 1) or Company()
         return c.model_dump()
 
 
-@commands.command()
+@command(perm="write")
 def company_save(body: CompanyIn) -> dict[str, Any]:
     with db.write_lock, db.session() as s:
         c = s.get(Company, 1) or Company(id=1)
@@ -88,7 +88,7 @@ class AccountIn(BaseModel):
     kind: str
 
 
-@commands.command()
+@command(perm="write")
 def account_save(body: AccountIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as session:

@@ -2,7 +2,7 @@
 import {
   Banknote, BookOpen, Building2, Calendar, Check, ChartColumn, Download, Eye, FileDown, FileText,
   Landmark, LayoutDashboard, Link2, List, Lock, Moon, Pencil, Percent, Plus, Sun, SlidersHorizontal,
-  TrendingUp, TriangleAlert, Upload, Users, Wallet, X, Trash2, type LucideIcon,
+  LogOut, TrendingUp, TriangleAlert, Upload, Users, Wallet, X, Trash2, type LucideIcon,
 } from "lucide-react";
 
 const ICONS = {
@@ -10,7 +10,7 @@ const ICONS = {
   reports: ChartColumn, company: Building2, plus: Plus, pdf: FileDown, check: Check, download: Download,
   upload: Upload, close: X, trash: Trash2, up: TrendingUp, warning: TriangleAlert, calendar: Calendar,
   lock: Lock, percent: Percent, link: Link2, edit: Pencil, money: Wallet, book: BookOpen, sun: Sun,
-  moon: Moon, sliders: SlidersHorizontal, eye: Eye, list: List, cash: Banknote,
+  moon: Moon, logout: LogOut, sliders: SlidersHorizontal, eye: Eye, list: List, cash: Banknote,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

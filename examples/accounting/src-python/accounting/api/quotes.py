@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Contact, Quote, QuoteLine
 from accounting.services import quotes as service
@@ -38,7 +38,7 @@ class QuoteToInvoiceIn(BaseModel):
     due: str
 
 
-@commands.command()
+@command(perm="read")
 def quotes() -> list[dict[str, Any]]:
     with db.session() as session:
         names = {c.id: c.name for c in session.exec(select(Contact))}
@@ -61,7 +61,7 @@ def quotes() -> list[dict[str, Any]]:
         return out
 
 
-@commands.command()
+@command(perm="write")
 def quote_create(body: QuoteIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as session:
@@ -80,7 +80,7 @@ def quote_create(body: QuoteIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def quote_status(body: QuoteStatusIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as session:
@@ -89,7 +89,7 @@ def quote_status(body: QuoteStatusIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def quote_to_invoice(body: QuoteToInvoiceIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as session:

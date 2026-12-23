@@ -5,7 +5,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.services import bank
 
@@ -14,7 +14,7 @@ class StatementIn(BaseModel):
     text: str
 
 
-@commands.command()
+@command(perm="write")
 def bank_import(body: StatementIn) -> dict[str, Any]:
     try:
         rows = bank.parse_statement(body.text)
@@ -24,7 +24,7 @@ def bank_import(body: StatementIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def bank_reconcile() -> dict[str, Any]:
     with db.write_lock, db.session() as s:
         return bank.reconcile(s)

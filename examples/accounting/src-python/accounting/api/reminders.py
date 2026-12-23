@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.services import reminders as service
 
@@ -21,13 +21,13 @@ class ReminderIn(BaseModel):
     as_of: str
 
 
-@commands.command()
+@command(perm="read")
 def reminders(body: AsOfIn) -> list[dict[str, Any]]:
     with db.session() as session:
         return service.overdue(session, body.as_of)
 
 
-@commands.command()
+@command(perm="read")
 def reminder_preview(body: ReminderIn) -> str:
     """The reminder letter as base64 PDF, for the preview."""
     with db.session() as session:
@@ -39,7 +39,7 @@ def reminder_preview(body: ReminderIn) -> str:
             raise fail(e) from e
 
 
-@commands.command()
+@command(perm="read")
 def reminder_save(body: ReminderIn) -> str:
     """Write the reminder letter in ~/Documents/Accounting/relances and return its path."""
     with db.session() as session:

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Asset
 from accounting.services import assets as service
@@ -24,7 +24,7 @@ class YearIn(BaseModel):
     year: str
 
 
-@commands.command()
+@command(perm="read")
 def assets() -> list[dict[str, Any]]:
     with db.session() as session:
         return [
@@ -33,7 +33,7 @@ def assets() -> list[dict[str, Any]]:
         ]
 
 
-@commands.command()
+@command(perm="write")
 def asset_create(body: AssetIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as session:
@@ -49,7 +49,7 @@ def asset_create(body: AssetIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def depreciation_book(body: YearIn) -> dict[str, Any]:
     """Book the depreciation of the year (once per asset)."""
     try:

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Contact, Invoice, InvoiceLine
 from accounting.services import invoices as service
@@ -44,7 +44,7 @@ class PayIn(BaseModel):
     date: str
 
 
-@commands.command()
+@command(perm="read")
 def invoices(body: YearOpt) -> list[dict[str, Any]]:
     with db.session() as s:
         q = select(Invoice).order_by(Invoice.date.desc(), Invoice.id.desc()).limit(500)
@@ -73,7 +73,7 @@ def invoices(body: YearOpt) -> list[dict[str, Any]]:
         return out
 
 
-@commands.command()
+@command(perm="write")
 def invoice_issue(body: InvoiceIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as s:
@@ -94,7 +94,7 @@ def invoice_issue(body: InvoiceIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def invoice_pay(body: PayIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as s:
@@ -104,7 +104,7 @@ def invoice_pay(body: PayIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="read")
 def invoice_pdf(body: InvoiceRef) -> str:
     """Write the invoice as a PDF in ~/Documents/Accounting/invoices and return its path."""
     with db.session() as session:
@@ -123,7 +123,7 @@ def invoice_pdf(body: InvoiceRef) -> str:
     return str(path)
 
 
-@commands.command()
+@command(perm="read")
 def invoice_preview(body: InvoiceRef) -> str:
     """The invoice PDF as base64, for the preview dialog."""
     import base64  # noqa: PLC0415
@@ -143,7 +143,7 @@ class CreditIn(BaseModel):
     reason: str = ""
 
 
-@commands.command()
+@command(perm="write")
 def invoice_credit(body: CreditIn) -> dict[str, Any]:
     """Issue a credit note (avoir) cancelling the invoice in full."""
     try:

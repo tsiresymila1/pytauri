@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Account, Company, Entry, Line
 from accounting.services import closing, reports, tax
@@ -43,31 +43,31 @@ def amount_csv(cents: int) -> str:
     return f"{cents / 100:.2f}".replace(".", ",")
 
 
-@commands.command()
+@command(perm="read")
 def dashboard(body: Year) -> dict[str, Any]:
     with db.session() as s:
         return reports.dashboard(s, body.year)
 
 
-@commands.command()
+@command(perm="read")
 def trial_balance(body: YearOpt) -> list[dict[str, Any]]:
     with db.session() as s:
         return reports.trial_balance(s, body.year)
 
 
-@commands.command()
+@command(perm="read")
 def income_statement(body: YearOpt) -> dict[str, Any]:
     with db.session() as s:
         return reports.income_statement(s, body.year)
 
 
-@commands.command()
+@command(perm="read")
 def balance_sheet(body: YearOpt) -> dict[str, Any]:
     with db.session() as s:
         return reports.balance_sheet(s, body.year)
 
 
-@commands.command()
+@command(perm="read")
 def ledger_of(body: LedgerQuery) -> dict[str, Any]:
     try:
         with db.session() as s:
@@ -76,13 +76,13 @@ def ledger_of(body: LedgerQuery) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="read")
 def vat_summary(body: YearOpt) -> dict[str, Any]:
     with db.session() as s:
         return tax.vat(s, body.year)
 
 
-@commands.command()
+@command(perm="read")
 def ca3(body: PeriodIn) -> dict[str, Any]:
     try:
         with db.session() as s:
@@ -91,7 +91,7 @@ def ca3(body: PeriodIn) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def close_year(body: Year) -> dict[str, Any]:
     """Transfer the result to 120/129 and lock the year."""
     try:
@@ -101,7 +101,7 @@ def close_year(body: Year) -> dict[str, Any]:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="read")
 def export_csv(body: ExportIn) -> str:
     """Write a CSV in ~/Documents/Accounting and return its path."""
     out_dir = Path.home() / "Documents" / "Accounting"
@@ -152,14 +152,14 @@ class AsOfIn(BaseModel):
     as_of: str
 
 
-@commands.command()
+@command(perm="read")
 def aged_receivables(body: AsOfIn) -> list[dict[str, Any]]:
     """Unpaid customer invoices by days past due at `as_of`."""
     with db.session() as session:
         return reports.aged_receivables(session, body.as_of)
 
 
-@commands.command()
+@command(perm="read")
 def export_fec(body: YearOpt) -> str:
     """Write the FEC of the year in ~/Documents/Accounting, named like the law says (SIREN+FEC+date)."""
     from accounting.services import fec  # noqa: PLC0415

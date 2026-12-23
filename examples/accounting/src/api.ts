@@ -20,6 +20,9 @@ export type Reminder = {
   contact_id: number; contact: string; total: number; level: string;
   invoices: { number: string; due: string; amount: number; days_late: number; level: string }[];
 };
+export type Role = "admin" | "accountant" | "reader";
+export type User = { id: number; username: string; full_name: string; role: Role; role_label: string; active: boolean };
+export type AuthState = { has_users: boolean; user: User | null };
 export type Asset = { id: number; label: string; acquired: string; cost: number; years: number; account_code: string; yearly: number };
 export type InvoiceLine = { id: number; description: string; quantity: number; unit_price: number; vat_rate: number };
 export type Invoice = {
@@ -53,6 +56,13 @@ export type Dashboard = {
 export type LedgerRow = { date: string; label: string; reference: string; debit: number; credit: number; balance: number };
 
 export const api = {
+  authState: () => pyInvoke<AuthState>("auth_state"),
+  setup: (body: { username: string; full_name: string; password: string }) => pyInvoke<User>("auth_setup", body),
+  login: (username: string, password: string) => pyInvoke<User>("auth_login", { username, password }),
+  logout: () => pyInvoke<void>("auth_logout"),
+  users: () => pyInvoke<User[]>("users"),
+  userSave: (u: { id?: number; username: string; full_name: string; role: Role; active: boolean; password?: string }) =>
+    pyInvoke<User>("user_save", u),
   accounts: () => pyInvoke<Account[]>("accounts"),
   contacts: () => pyInvoke<Contact[]>("contacts"),
   contactSave: (c: Partial<Contact> & { name: string }) => pyInvoke<Contact>("contact_save", c),

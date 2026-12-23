@@ -5,7 +5,7 @@ from typing import Any, Optional
 from pydantic import BaseModel
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.services import lettering as service
 
@@ -23,7 +23,7 @@ class UnletterIn(BaseModel):
     letter: str
 
 
-@commands.command()
+@command(perm="read")
 def lettering_open(body: OpenLinesIn) -> list[dict[str, Any]]:
     with db.session() as session:
         try:
@@ -32,7 +32,7 @@ def lettering_open(body: OpenLinesIn) -> list[dict[str, Any]]:
             raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def lettering_letter(body: LetterIn) -> str:
     try:
         with db.write_lock, db.session() as session:
@@ -41,7 +41,7 @@ def lettering_letter(body: LetterIn) -> str:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="write")
 def lettering_unletter(body: UnletterIn) -> int:
     try:
         with db.write_lock, db.session() as session:
@@ -50,7 +50,7 @@ def lettering_unletter(body: UnletterIn) -> int:
         raise fail(e) from e
 
 
-@commands.command()
+@command(perm="read")
 def lettering_list(body: OpenLinesIn) -> list[dict[str, Any]]:
     with db.session() as session:
         try:

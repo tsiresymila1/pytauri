@@ -4,10 +4,11 @@ import { Icon } from "../Icon";
 import { getTheme, setTheme, type Theme } from "../theme";
 import { Button, Card, Segmented } from "../ui";
 import { CompanyForm } from "./Company";
+import { Users } from "./Users";
 
-type Tab = "company" | "appearance" | "data";
+type Tab = "company" | "appearance" | "data" | "users";
 
-export function Settings({ year }: { year: string }) {
+export function Settings({ year, isAdmin }: { year: string; isAdmin: boolean }) {
   const [tab, setTab] = useState<Tab>("company");
   return (
     <>
@@ -15,10 +16,12 @@ export function Settings({ year }: { year: string }) {
         { id: "company", label: "Société", icon: "company" },
         { id: "appearance", label: "Apparence", icon: "sun" },
         { id: "data", label: "Données", icon: "download" },
+        ...(isAdmin ? [{ id: "users" as const, label: "Utilisateurs", icon: "contacts" as const }] : []),
       ]} />
       {tab === "company" && <CompanyForm />}
       {tab === "appearance" && <Appearance />}
       {tab === "data" && <Data year={year} />}
+      {tab === "users" && isAdmin && <Users />}
     </>
   );
 }

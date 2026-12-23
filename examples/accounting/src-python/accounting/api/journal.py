@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import commands, fail
+from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Account, Entry, Line
 from accounting.services.journal import LineIn, post
@@ -30,7 +30,7 @@ class EntryIn(BaseModel):
     lines: list[LineModel]
 
 
-@commands.command()
+@command(perm="read")
 def entries(body: YearOpt) -> list[dict[str, Any]]:
     """The latest 300 entries, with their lines."""
     with db.session() as s:
@@ -67,7 +67,7 @@ def entries(body: YearOpt) -> list[dict[str, Any]]:
         return out
 
 
-@commands.command()
+@command(perm="write")
 def entry_post(body: EntryIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as s:

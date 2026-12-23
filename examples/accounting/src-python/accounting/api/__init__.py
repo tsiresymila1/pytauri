@@ -2,6 +2,7 @@
 
 from accounting.api import (
     assets,
+    auth,
     bank,
     files,
     invoices,
@@ -16,6 +17,7 @@ from accounting.api.common import commands
 
 __all__ = [
     "assets",
+    "auth",
     "bank",
     "commands",
     "files",

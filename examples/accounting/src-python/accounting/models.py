@@ -148,3 +148,14 @@ class BankLine(SQLModel, table=True):
     matched_line_id: Optional[int] = Field(
         default=None, foreign_key="line.id", unique=True
     )
+
+
+class User(SQLModel, table=True):
+    """An account of the file. Roles: admin (everything), accountant (writes), reader (reads)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    username: str = Field(index=True, unique=True, max_length=32)
+    full_name: str = ""
+    role: str = "reader"
+    password_hash: str = ""
+    active: bool = True

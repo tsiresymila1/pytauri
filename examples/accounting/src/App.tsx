@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import appIcon from "./assets/app-icon.png";
-import { currentYear } from "./api";
+import { api, currentYear, type AuthState, type User } from "./api";
 import { Icon, type IconName } from "./Icon";
 import { Bank } from "./views/Bank";
 import { Accounts } from "./views/Accounts";
@@ -13,9 +13,11 @@ import { Invoices } from "./views/Invoices";
 import { Journal } from "./views/Journal";
 import { Reports } from "./views/Reports";
 import { Settings } from "./views/Settings";
+import { Login } from "./views/Login";
 import { getTheme, setTheme, type Theme } from "./theme";
 
-type View = React.ComponentType<{ year: string }>;
+type ViewProps = { year: string; isAdmin: boolean; canWrite: boolean };
+type View = React.ComponentType<ViewProps>;
 type Section = { id: string; label: string; icon: IconName; view: View; create?: string };
 
 const GROUPS: { title: string; items: Section[] }[] = [
@@ -47,6 +49,22 @@ const GROUPS: { title: string; items: Section[] }[] = [
 const SECTIONS = GROUPS.flatMap((g) => g.items);
 
 export default function App() {
+  // the sign-in gate: first run creates the administrator, then every start asks for a sign-in
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    api.authState().then((st) => { setAuth(st); setUser(st.user); });
+  }, []);
+  if (!auth) return null;
+  if (!user) {
+    return <Login setup={!auth.has_users} onSignedIn={(u) => { setUser(u); setAuth({ has_users: true, user: u }); }} />;
+  }
+  return <Workspace user={user} onSignOut={async () => { await api.logout(); setUser(null); setAuth({ has_users: true, user: null }); }} />;
+}
+
+function Workspace({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+  const isAdmin = user.role === "admin";
+  const canWrite = user.role !== "reader";
   const [section, setSection] = useState("dashboard");
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const toggleTheme = () => {
@@ -98,6 +116,13 @@ export default function App() {
             ))}
           </div>
         ))}
+        <div className="account">
+          <span className="avatar">{(user.full_name || user.username).slice(0, 1).toUpperCase()}</span>
+          <div><strong>{user.full_name || user.username}</strong><span>{user.role_label}</span></div>
+          <button className="btn btn-icon btn-subtle" onClick={onSignOut} aria-label="Se déconnecter" title="Se déconnecter">
+            <Icon name="logout" size={16} />
+          </button>
+        </div>
         <button className="nav-item theme-toggle" onClick={toggleTheme}
           aria-label={theme === "light" ? "Passer en mode sombre" : "Passer en mode clair"}>
           <Icon name={theme === "light" ? "moon" : "sun"} />
@@ -114,7 +139,7 @@ export default function App() {
                 {years.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
             </label>
-            {current.create && (
+            {current.create && canWrite && (
               <button type="button" className="btn btn-primary" onClick={create}>
                 <Icon name="plus" size={16} />
                 {current.create}
@@ -122,7 +147,7 @@ export default function App() {
             )}
           </div>
         </header>
-        <View year={year} />
+        <View year={year} isAdmin={isAdmin} canWrite={canWrite} />
       </main>
     </div>
   );
