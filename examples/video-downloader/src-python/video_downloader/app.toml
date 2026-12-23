@@ -29,3 +29,6 @@ endpoints = ["https://github.com/tsiresymila1/pytauri/releases/latest/download/l
 
 # restart after an update
 [plugins.process]
+
+# finished downloads and the watch history, kept between runs (library.json)
+[plugins.store]

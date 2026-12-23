@@ -46,7 +46,7 @@ type Download = {
   file?: string;
   error?: string;
 };
-type View = { name: "home" } | { name: "watch"; card: Card } | { name: "downloads" };
+type View = { name: "home" } | { name: "watch"; card: Card } | { name: "downloads" } | { name: "history" };
 
 // --- formatting ----------------------------------------------------------------
 
@@ -74,6 +74,10 @@ const initial = (name: string | null) => (name?.trim()[0] ?? "?").toUpperCase();
 // a stable color per channel, for its avatar
 const hue = (name: string | null) =>
   [...(name ?? "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+// kept between runs by the store plugin (`[plugins.store]` in app.toml)
+const LIBRARY = "library.json";
+const saveLibrary = (key: string, value: unknown) =>
+  pyInvoke("store:set", { path: LIBRARY, key, value }).catch(() => {});
 const TOPICS = ["All", "Music", "Lo-fi", "Podcasts", "Python", "Cooking", "Live concerts", "Documentaries", "Gaming"];
 
 // --- icons (Material-style outlines) -----------------------------------------------
@@ -90,6 +94,7 @@ const I = {
   download: "M17 18v1H6v-1h11zm-.5-6.6-.7-.7-3.8 3.7V4h-1v10.4l-3.8-3.8-.7.7 5 5 5-4.9z",
   back: "M21 11H6.83l5.59-5.59L11 4l-8 8 8 8 1.41-1.41L6.83 13H21z",
   folder: "M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
+  history: "M14 12h-2V7h1.5v4.25l3.5 2.08-.75 1.23zm-1-9a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3z",
   close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
   check: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
 };
@@ -109,13 +114,32 @@ export default function App() {
   const [update, setUpdate] = useState<AppUpdate | null>(null);
   const [updating, setUpdating] = useState<number | null | false>(false);
   const [guide, setGuide] = useState(true);
+  const [history, setHistory] = useState<Card[]>([]);
+  const loaded = useRef(false);
 
   useEffect(() => {
     pyInvoke<Tools>("tools").then(setTools);
     checkForUpdate().then(setUpdate); // null: up to date, offline or no release yet
     search("Music"); // something to watch on the home page
+    Promise.all([
+      pyInvoke<Download[] | null>("store:get", { path: LIBRARY, key: "downloads" }),
+      pyInvoke<Card[] | null>("store:get", { path: LIBRARY, key: "history" }),
+    ])
+      .then(([saved, watched]) => {
+        if (saved) setDownloads((list) => [...list, ...saved.filter((d) => !list.some((x) => x.key === d.key))]);
+        if (watched) setHistory(watched);
+      })
+      .finally(() => (loaded.current = true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // finished downloads and the history survive a restart (not the running ones)
+  useEffect(() => {
+    if (loaded.current) saveLibrary("downloads", downloads.filter((d) => d.state !== "running"));
+  }, [downloads]);
+  useEffect(() => {
+    if (loaded.current) saveLibrary("history", history);
+  }, [history]);
 
   async function search(text: string, e?: FormEvent) {
     e?.preventDefault();
@@ -183,7 +207,10 @@ export default function App() {
     }
   }
 
-  const open = (card: Card) => setView({ name: "watch", card });
+  const open = (card: Card) => {
+    setView({ name: "watch", card });
+    if (card.title) setHistory((list) => [card, ...list.filter((c) => c.id !== card.id)].slice(0, 100));
+  };
 
   return (
     <div className={guide ? "app" : "app mini"}>
@@ -220,11 +247,14 @@ export default function App() {
       </header>
 
       <nav className="guide" aria-label="Sections">
-        <button className={view.name !== "downloads" ? "entry active" : "entry"} onClick={() => setView({ name: "home" })}>
+        <button className={view.name === "home" || view.name === "watch" ? "entry active" : "entry"} onClick={() => setView({ name: "home" })}>
           <Icon d={I.home} /><span>Home</span>
         </button>
         <button className={view.name === "downloads" ? "entry active" : "entry"} onClick={() => setView({ name: "downloads" })}>
           <Icon d={I.download} /><span>Downloads</span>
+        </button>
+        <button className={view.name === "history" ? "entry active" : "entry"} onClick={() => setView({ name: "history" })}>
+          <Icon d={I.history} /><span>History</span>
         </button>
         <div className="guide-extra">
           <hr />
@@ -256,6 +286,10 @@ export default function App() {
           <Watch key={view.card.url} card={view.card} browser={browser} downloads={downloads}
             upNext={results.filter((c) => c.id !== view.card.id)} onOpen={open}
             onDownload={download} onCancel={cancel} progressOf={progressOf} />
+        )}
+        {view.name === "history" && (
+          <History history={history} onOpen={open} onDownload={(card) => download(card, "best")}
+            progressOf={progressOf} onClear={() => setHistory([])} />
         )}
         {view.name === "downloads" && (
           <Downloads downloads={downloads} onCancel={cancel} onOpen={open}
@@ -400,7 +434,16 @@ function Watch(props: {
           {video?.stream && playable ? (
             <video src={video.stream} poster={card.thumbnail || undefined} controls autoPlay
               onError={() => setPlayable(false)}
-              onWaiting={() => setBuffering(true)} onCanPlay={() => setBuffering(false)} />
+              onWaiting={() => setBuffering(true)}
+              onCanPlay={(e) => {
+                setBuffering(false);
+                const v = e.currentTarget;
+                // WebKit blocks autoplay with sound once the click is past: start muted
+                if (v.paused && !v.dataset.tried) {
+                  v.dataset.tried = "1";
+                  v.play().catch(() => { v.muted = true; return v.play(); }).catch(() => {});
+                }
+              }} />
           ) : (
             card.thumbnail && <img src={card.thumbnail} alt="" />
           )}
@@ -496,6 +539,39 @@ function ProgressText({ progress }: { progress?: Progress }) {
       {progress?.status === "processing" && "Merging video and sound…"}
       {progress?.status === "finished" && "Done"}
     </span>
+  );
+}
+
+// --- history ----------------------------------------------------------------------
+
+function History(props: {
+  history: Card[];
+  onOpen: (card: Card) => void;
+  onDownload: (card: Card) => void;
+  progressOf: (id: string) => number | undefined;
+  onClear: () => void;
+}) {
+  return (
+    <section className="downloads">
+      <div className="downloads-head">
+        <h1>History</h1>
+        {props.history.length > 0 && <button className="pill" onClick={props.onClear}>Clear history</button>}
+      </div>
+      {props.history.length === 0 ? (
+        <div className="empty">
+          <span className="empty-icon"><Icon d={I.history} size={56} /></span>
+          <p className="empty-title">Videos you watch appear here</p>
+          <p className="byline">They stay here after you close the app.</p>
+        </div>
+      ) : (
+        <section className="grid">
+          {props.history.map((card) => (
+            <VideoTile key={card.id} card={card} progress={props.progressOf(card.id)}
+              onOpen={() => props.onOpen(card)} onDownload={() => props.onDownload(card)} />
+          ))}
+        </section>
+      )}
+    </section>
   );
 }
 
