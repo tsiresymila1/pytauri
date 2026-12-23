@@ -251,6 +251,22 @@ def dashboard(body: Year) -> dict[str, Any]:
 
 
 @commands.command()
+def vat_summary(body: YearOpt) -> dict[str, Any]:
+    with db.session() as s:
+        return ledger.vat(s, body.year)
+
+
+@commands.command()
+def close_year(body: Year) -> dict[str, Any]:
+    """Transfer the result to 120/129 and lock the year."""
+    try:
+        with db.write_lock, db.session() as s:
+            return {"entry_id": ledger.close_year(s, body.year)}
+    except LedgerError as e:
+        raise _fail(e) from e
+
+
+@commands.command()
 def trial_balance(body: YearOpt) -> list[dict[str, Any]]:
     with db.session() as s:
         return ledger.trial_balance(s, body.year)

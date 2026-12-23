@@ -4,9 +4,18 @@ import re
 from dataclasses import dataclass
 from datetime import date as _date
 
+from sqlalchemy import and_
 from sqlmodel import Session, func, select
 
-from accounting.models import Account, Contact, Entry, Invoice, InvoiceLine, Line
+from accounting.models import (
+    Account,
+    Contact,
+    Entry,
+    FiscalYear,
+    Invoice,
+    InvoiceLine,
+    Line,
+)
 
 
 class LedgerError(Exception):
@@ -33,11 +42,25 @@ class LineIn:
     credit: int = 0
 
 
+def _is_closed(s: Session, year: str) -> bool:
+    fy = s.get(FiscalYear, year)
+    return fy is not None and fy.closed
+
+
 def post(
-    s: Session, date: str, label: str, lines: list[LineIn], reference: str = ""
+    s: Session,
+    date: str,
+    label: str,
+    lines: list[LineIn],
+    reference: str = "",
+    kind: str = "normal",
 ) -> Entry:
-    """Record a journal entry. Refuses unbalanced or one-sided entries."""
+    """Record a journal entry. Refuses unbalanced or one-sided entries, and closed years."""
     _check_date(date)
+    if _is_closed(s, date[:4]):
+        raise LedgerError(
+            f"fiscal year {date[:4]} is closed: no entry can be added to it"
+        )
     if not label.strip():
         raise LedgerError("an entry needs a label")
     if len(lines) < 2:
@@ -65,7 +88,9 @@ def post(
     if missing:
         raise LedgerError(f"unknown account(s): {', '.join(sorted(missing))}")
 
-    entry = Entry(date=date, label=label.strip(), reference=reference.strip())
+    entry = Entry(
+        date=date, label=label.strip(), reference=reference.strip(), kind=kind
+    )
     s.add(entry)
     s.flush()
     s.add_all(
@@ -205,9 +230,12 @@ def _year_filter(year: str | None):
 
 
 def totals_by_account(
-    s: Session, year: str | None = None
+    s: Session, year: str | None = None, *, closing: bool = True
 ) -> dict[str, tuple[Account, Totals]]:
-    """Sum of debits and credits per account (one SQL aggregate)."""
+    """Sum of debits and credits per account (one SQL aggregate).
+
+    `closing=False` leaves out the year-end closing entries (the P&L of the year).
+    """
     q = (
         select(
             Account,
@@ -219,8 +247,13 @@ def totals_by_account(
         .group_by(Account.id)
         .order_by(Account.code)
     )
-    if (cond := _year_filter(year)) is not None:
-        q = q.where(cond | Entry.id.is_(None))
+    conds = [
+        c
+        for c in (_year_filter(year), None if closing else (Entry.kind == "normal"))
+        if c is not None
+    ]
+    if conds:
+        q = q.where(and_(*conds) | Entry.id.is_(None))
     return {a.code: (a, Totals(int(d), int(c))) for a, d, c in s.exec(q)}
 
 
@@ -247,7 +280,7 @@ def trial_balance(s: Session, year: str | None = None) -> list[dict]:
 
 
 def income_statement(s: Session, year: str | None = None) -> dict:
-    data = totals_by_account(s, year)
+    data = totals_by_account(s, year, closing=False)
     revenue = [
         (c, a.name, _balance(a, t))
         for c, (a, t) in data.items()
@@ -271,7 +304,11 @@ def income_statement(s: Session, year: str | None = None) -> dict:
 
 def balance_sheet(s: Session, year: str | None = None) -> dict:
     data = totals_by_account(s, year)
-    result = income_statement(s, year)["result"]
+    # the year's result is in accounts 120/129 once closed, and in the P&L until then
+    closed_result = sum(
+        _balance(a, t) for c, (a, t) in data.items() if c in ("120", "129")
+    )
+    result = income_statement(s, year)["result"] - closed_result
 
     def side(kinds: tuple[str, ...]) -> list[dict]:
         return [
@@ -347,6 +384,7 @@ def dashboard(s: Session, year: str) -> dict:
     overdue = [i for i in open_invoices if i.due < today]
     return {
         "year": year,
+        "closed": _is_closed(s, year),
         "revenue": inc["total_revenue"],
         "expense": inc["total_expense"],
         "result": inc["result"],
@@ -355,4 +393,51 @@ def dashboard(s: Session, year: str) -> dict:
         "open_invoices": len(open_invoices),
         "overdue_invoices": len(overdue),
         "overdue_amount": sum(i.total_ttc for i in overdue),
+    }
+
+
+# --- year end -------------------------------------------------------------------
+
+
+def close_year(s: Session, year: str) -> int | None:
+    """Transfer the year's result to 120 (profit) or 129 (loss), then lock the year.
+
+    Returns the closing entry id, or None when the year had no P&L movement.
+    """
+    if _is_closed(s, year):
+        raise LedgerError(f"fiscal year {year} is already closed")
+    _check_date(f"{year}-12-31")
+    data = totals_by_account(s, year, closing=False)
+    lines: list[LineIn] = []
+    result = 0
+    for code, (account, t) in data.items():
+        if account.kind not in ("revenue", "expense") or not (t.debit or t.credit):
+            continue
+        amount = _balance(account, t)
+        result += amount if account.kind == "revenue" else -amount
+        if account.kind == "revenue":
+            lines.append(LineIn(code, debit=amount))  # close revenue: debit
+        else:
+            lines.append(LineIn(code, credit=amount))  # close expense: credit
+    entry_id = None
+    if lines:
+        if result >= 0:
+            lines.append(LineIn("120", credit=result))
+        else:
+            lines.append(LineIn("129", debit=-result))
+        entry_id = post(s, f"{year}-12-31", f"Clôture {year}", lines, kind="closing").id
+    s.add(FiscalYear(year=year, closed=True))
+    s.commit()
+    return entry_id
+
+
+def vat(s: Session, year: str | None = None) -> dict:
+    """VAT summary of the year: collected minus deductible = VAT to pay (or to recover)."""
+    data = totals_by_account(s, year, closing=False)
+    collected = _balance(*data["44571"]) if "44571" in data else 0
+    deductible = _balance(*data["44566"]) if "44566" in data else 0
+    return {
+        "collected": collected,
+        "deductible": deductible,
+        "due": collected - deductible,
     }

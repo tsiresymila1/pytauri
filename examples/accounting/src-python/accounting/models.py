@@ -30,6 +30,13 @@ class Entry(SQLModel, table=True):
     date: str = Field(index=True)
     label: str
     reference: str = ""
+    kind: str = Field(default="normal", index=True)
+    """"normal", or "closing" (year-end transfer of the result: not part of the P&L)."""
+
+
+class FiscalYear(SQLModel, table=True):
+    year: str = Field(primary_key=True, max_length=4)
+    closed: bool = False
 
 
 class Line(SQLModel, table=True):

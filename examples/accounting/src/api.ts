@@ -18,8 +18,9 @@ export type Balance = {
   assets: Amount[]; liabilities: Amount[]; equity: Amount[]; result: number;
   total_assets: number; total_liabilities_equity: number;
 };
+export type Vat = { collected: number; deductible: number; due: number };
 export type Dashboard = {
-  year: string; revenue: number; expense: number; result: number; receivable: number; cash: number;
+  year: string; closed: boolean; revenue: number; expense: number; result: number; receivable: number; cash: number;
   open_invoices: number; overdue_invoices: number; overdue_amount: number;
 };
 export type LedgerRow = { date: string; label: string; reference: string; debit: number; credit: number; balance: number };
@@ -37,6 +38,8 @@ export const api = {
     pyInvoke<{ id: number; number: string }>("invoice_issue", body),
   invoicePay: (id: number, date: string) => pyInvoke<{ id: number; number: string }>("invoice_pay", { id, date }),
   dashboard: (year: string) => pyInvoke<Dashboard>("dashboard", { year }),
+  vat: (year?: string) => pyInvoke<Vat>("vat_summary", { year: year ?? null }),
+  closeYear: (year: string) => pyInvoke<{ entry_id: number | null }>("close_year", { year }),
   trialBalance: (year?: string) => pyInvoke<TrialRow[]>("trial_balance", { year: year ?? null }),
   income: (year?: string) => pyInvoke<Income>("income_statement", { year: year ?? null }),
   balance: (year?: string) => pyInvoke<Balance>("balance_sheet", { year: year ?? null }),

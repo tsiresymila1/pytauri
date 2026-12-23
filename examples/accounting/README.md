@@ -22,5 +22,8 @@ uv run pytauri-next bundle   # a standalone app (macOS)
 - **Writes**: one commit per entry, about 3 ms each. Reports on 2 000 entries: about 2 ms.
 - **Typing**: `pyright` strict reports ~230 errors, mostly "Unknown" types from SQLModel's `select()`
   (the `video-downloader` example is clean). It runs fine, but strict typing does not work with SQLModel yet.
-- **Not built yet**: closing the fiscal year, VAT returns (CA3), bank reconciliation, PDF invoices,
+- **Year end**: the result moves to 120/129 and the year locks. The closing entry is kept apart
+  (`kind = "closing"`), so the P&L of a closed year stays readable.
+- **VAT**: collected minus deductible, from accounts 44571 and 44566 only (no breakdown by rate yet).
+- **Not built yet**: VAT returns in the official form (CA3), bank reconciliation, PDF invoices,
   multi-currency, user accounts. Each is a feature, not a framework limit.

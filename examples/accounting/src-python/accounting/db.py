@@ -16,6 +16,8 @@ write_lock = threading.Lock()
 # simplified French PCG (plan comptable général)
 CHART = [
     ("101", "Capital", "equity"),
+    ("120", "Résultat de l'exercice (bénéfice)", "equity"),
+    ("129", "Résultat de l'exercice (perte)", "equity"),
     ("164", "Emprunts", "liability"),
     ("401", "Fournisseurs", "liability"),
     ("411", "Clients", "asset"),
@@ -56,9 +58,12 @@ def init(path: Path) -> None:
 
     SQLModel.metadata.create_all(_engine)
     with Session(_engine) as s:
-        if s.exec(select(Account.id)).first() is None:
-            s.add_all(Account(code=c, name=n, kind=k) for c, n, k in CHART)
-            s.commit()
+        # add the chart's accounts missing from an older database (e.g. 120/129)
+        existing = set(s.exec(select(Account.code)).all())
+        s.add_all(
+            Account(code=c, name=n, kind=k) for c, n, k in CHART if c not in existing
+        )
+        s.commit()
 
 
 def session() -> Session:

@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { api, fmt, type Amount, type Kind } from "../api";
-import { Button, Card, Empty, Notice, useLoad } from "../ui";
+import { Button, Card, Empty, Field, Notice, Stat, useLoad } from "../ui";
 
 const TABS = [
   ["trial", "Balance"],
   ["income", "Compte de résultat"],
   ["balance", "Bilan"],
   ["ledger", "Grand livre"],
+  ["vat", "TVA"],
+  ["close", "Clôture"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const KIND: Record<Kind, string> = { asset: "Actif", liability: "Passif", equity: "Capitaux", revenue: "Produit", expense: "Charge" };
@@ -24,6 +26,8 @@ export function Reports({ year }: { year: string }) {
       {tab === "income" && <Income year={year} />}
       {tab === "balance" && <BalanceSheet year={year} />}
       {tab === "ledger" && <GeneralLedger year={year} />}
+      {tab === "vat" && <Vat year={year} />}
+      {tab === "close" && <YearEnd year={year} />}
     </>
   );
 }
@@ -127,6 +131,65 @@ function GeneralLedger({ year }: { year: string }) {
             ))}
           </tbody>
         </table>
+      )}
+    </Card>
+  );
+}
+
+function Vat({ year }: { year: string }) {
+  const v = useLoad(() => api.vat(year), [year]);
+  if (!v.data) return v.error ? <Notice>{v.error}</Notice> : null;
+  const d = v.data;
+  return (
+    <Card title={`TVA ${year}`} actions={<span className="muted">Montants hors taxes en centimes affichés en euros</span>}>
+      <div className="stats">
+        <Stat label="TVA collectée" value={fmt(d.collected)} />
+        <Stat label="TVA déductible" value={fmt(d.deductible)} />
+        <Stat label={d.due >= 0 ? "TVA à payer" : "Crédit de TVA"} value={fmt(Math.abs(d.due))}
+          tone={d.due > 0 ? "bad" : "good"} />
+      </div>
+      <p className="muted">Calcul sur les comptes 44571 et 44566 (écritures de l'exercice). Pas encore de détail par taux.</p>
+    </Card>
+  );
+}
+
+function YearEnd({ year }: { year: string }) {
+  const d = useLoad(() => api.dashboard(year), [year]);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  async function close() {
+    setError(null);
+    setDone(null);
+    try {
+      const r = await api.closeYear(year);
+      setDone(r.entry_id ? `Résultat transféré (écriture n° ${r.entry_id}). Exercice ${year} verrouillé.` : `Exercice ${year} verrouillé.`);
+      setConfirming(false);
+      d.reload();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  if (!d.data) return d.error ? <Notice>{d.error}</Notice> : null;
+  return (
+    <Card title={`Clôture ${year}`}>
+      {error && <Notice>{error}</Notice>}
+      {done && <p className="good">{done}</p>}
+      {d.data.closed ? (
+        <p>L'exercice {year} est clôturé : aucune écriture ne peut plus y être ajoutée.</p>
+      ) : (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); if (confirming) close(); else setConfirming(true); }}>
+          <Field label="Ce qui se passe">
+            <span>Le résultat de {year} passe dans les comptes 120 (bénéfice) ou 129 (perte), puis l'exercice est verrouillé.
+              Cette action n'est pas réversible dans l'application.</span>
+          </Field>
+          <div className="form-actions">
+            {confirming && <Button onClick={() => setConfirming(false)}>Annuler</Button>}
+            <Button variant="primary" type="submit">{confirming ? `Confirmer la clôture ${year}` : `Clôturer l'exercice ${year}`}</Button>
+          </div>
+        </form>
       )}
     </Card>
   );
