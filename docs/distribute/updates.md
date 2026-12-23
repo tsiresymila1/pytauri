@@ -51,8 +51,19 @@ if (update && confirm(`Install version ${update.version}?\n\n${update.notes ?? "
 }
 ```
 
-For full control (download now, install later...), `check()` from the same module
-gives the underlying update object.
+Or download in the background while the user works, and offer a restart when it is
+ready (the Video Downloader example does this):
+
+```ts
+const update = await checkForUpdate();
+if (update) {
+  await update.download(); // no restart yet
+  showBanner(`Version ${update.version} is ready`, update.notes, () => update.restart());
+}
+```
+
+`update.restart()` installs what `download()` fetched and restarts the app. For full
+control, `check()` from the same module gives the underlying update object.
 
 ## 4. Build and publish
 
@@ -62,6 +73,10 @@ export PYTAURI_NEXT_SIGNING_PRIVATE_KEY_PASSWORD=...
 export PYTAURI_NEXT_UPDATER_NOTES="What's new in this version"        # optional
 uv run pytauri-next build
 ```
+
+The release notes (`update.notes`) are `PYTAURI_NEXT_UPDATER_NOTES` when set, otherwise
+the version's section of the project's `CHANGELOG.md` (`## [1.2.0]`, as in
+[Keep a Changelog](https://keepachangelog.com)).
 
 Besides the bundles, `target/bundle/` then holds the signed update payload and
 `latest.json`:

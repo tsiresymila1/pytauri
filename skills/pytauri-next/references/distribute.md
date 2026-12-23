@@ -94,6 +94,8 @@ variables or CI secrets.
    import { checkForUpdate } from "pytauri-next/updater";
    const update = await checkForUpdate();     // null if up to date / offline
    if (update && confirm(`Install ${update.version}?`)) await update.install((p) => setPct(p));
+   // or in the background: await update.download(); later: await update.restart();
+   // update.notes: PYTAURI_NEXT_UPDATER_NOTES, else the version's section of CHANGELOG.md
    ```
 
 4. Release: bump `version` in `app.toml`, then
