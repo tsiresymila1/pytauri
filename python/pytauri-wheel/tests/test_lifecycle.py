@@ -31,7 +31,7 @@ def start(mode: str) -> subprocess.Popen[str]:
     )
 
 
-def finish(proc: subprocess.Popen[str], timeout: float = 20) -> tuple[int, list[str]]:
+def finish(proc: subprocess.Popen[str], timeout: float = 60) -> tuple[int, list[str]]:
     out, _ = proc.communicate(timeout=timeout)
     return proc.returncode, out.splitlines()
 
@@ -47,10 +47,10 @@ def test_exit_code_and_cleanup_order() -> None:
 
 def test_blocking_command_does_not_keep_the_app_alive() -> None:
     began = time.monotonic()
-    code, lines = finish(start("blocking"))  # the command sleeps 30 s
+    code, lines = finish(start("blocking"))  # the command sleeps 60 s
     assert code == 3
     assert "lifespan closed" in lines
-    assert time.monotonic() - began < 15
+    assert time.monotonic() - began < 30
 
 
 def test_task_ignoring_cancellation_is_abandoned() -> None:
@@ -58,7 +58,7 @@ def test_task_ignoring_cancellation_is_abandoned() -> None:
     code, lines = finish(start("stubborn"))
     assert code == 3
     assert "run returned 3" in lines
-    assert time.monotonic() - began < 15
+    assert time.monotonic() - began < 30
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")

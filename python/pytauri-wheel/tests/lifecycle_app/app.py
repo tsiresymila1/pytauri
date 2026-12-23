@@ -47,7 +47,7 @@ async def stubborn(_: AppHandle) -> None:
 @commands.command()
 def blocking() -> None:
     if MODE == "blocking":
-        time.sleep(30)
+        time.sleep(60)
 
 
 @commands.command()
