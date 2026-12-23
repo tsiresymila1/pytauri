@@ -1,4 +1,8 @@
-use std::{borrow::Cow, str::FromStr as _};
+use std::{
+    borrow::Cow,
+    str::FromStr as _,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use pyo3::{
     exceptions::PyValueError,
@@ -54,6 +58,23 @@ pub struct InvokeResolver {
     arguments: Py<PyDict>,
 }
 
+/// Whether the app is closing: set on `RunEvent::ExitRequested` and `RunEvent::Exit`.
+pub(crate) static EXITING: AtomicBool = AtomicBool::new(false);
+
+/// Send an invoke's answer; from a worker thread while the app is closing.
+///
+/// On macOS, WebKit delivers the answer on the main thread and waits for it. While the
+/// app closes, the main thread may wait for Python (its cleanup, a restart): answering
+/// from Python's event loop thread then froze the loop, a deadlock. The rest of the
+/// time, answering in place is faster (no thread hop).
+fn answer(send: impl FnOnce() + Send + 'static) {
+    if EXITING.load(Ordering::Relaxed) {
+        tauri::async_runtime::spawn_blocking(send);
+    } else {
+        send();
+    }
+}
+
 impl InvokeResolver {
     #[inline]
     fn new(resolver: IpcInvokeResolver, arguments: Py<PyDict>) -> Self {
@@ -71,7 +92,8 @@ impl InvokeResolver {
         // NOTE: This function implementation must not block
         py.detach(|| {
             let resolver = self.inner.try_take_inner()??;
-            resolver.resolve(TauriInvokeResponseBody::from(value));
+            let body = TauriInvokeResponseBody::from(value);
+            answer(move || resolver.resolve(body));
             Ok(())
         })
     }
@@ -84,7 +106,8 @@ impl InvokeResolver {
         // NOTE: This function implementation must not block
         py.detach(|| {
             let resolver = self.inner.try_take_inner()??;
-            resolver.reject(value);
+            let value = value.into_owned();
+            answer(move || resolver.reject(value));
             Ok(())
         })
     }
@@ -279,7 +302,8 @@ impl Invoke {
 
         py.detach(|| {
             let resolver = self.inner.try_take_inner()??.resolver;
-            resolver.resolve(TauriInvokeResponseBody::from(value));
+            let body = TauriInvokeResponseBody::from(value);
+            answer(move || resolver.resolve(body));
             Ok(())
         })
     }
@@ -293,7 +317,8 @@ impl Invoke {
 
         py.detach(|| {
             let resolver = self.inner.try_take_inner()??.resolver;
-            resolver.reject(value);
+            let value = value.into_owned();
+            answer(move || resolver.reject(value));
             Ok(())
         })
     }

@@ -31,6 +31,7 @@ impl App {
         app_handle: Py<AppHandle>,
     ) -> impl FnMut(&TauriAppHandle, tauri::RunEvent) {
         move |_app_handle, run_event| {
+            note_exit(&run_event);
             let py_app_handle: &Py<AppHandle> = &app_handle;
             debug_assert_app_handle_py_is_rs(&app_handle, _app_handle);
 
@@ -47,7 +48,19 @@ impl App {
         }
     }
 
-    fn noop_callback(_: &TauriAppHandle, _: tauri::RunEvent) {}
+    fn noop_callback(_: &TauriAppHandle, run_event: tauri::RunEvent) {
+        note_exit(&run_event);
+    }
+}
+
+/// Invoke answers go through a worker thread from now on: see [`crate::ext_mod_impl::ipc::EXITING`].
+fn note_exit(run_event: &tauri::RunEvent) {
+    if matches!(
+        run_event,
+        tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+    ) {
+        crate::ext_mod_impl::ipc::EXITING.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 #[pymethods]
