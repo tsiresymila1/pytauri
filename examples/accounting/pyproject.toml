@@ -1,0 +1,31 @@
+[project]
+name = "accounting"
+version = "0.1.0"
+description = "A double-entry accounting app with pytauri-next: SQLModel, native look."
+requires-python = ">=3.11"
+dependencies = [
+    "pytauri-next-wheel >= 0.9.9",
+    "sqlmodel >= 0.0.24",
+    "pydantic >= 2",
+    "anyio >= 4",
+]
+
+[project.gui-scripts]
+accounting = "accounting:main"
+
+[dependency-groups]
+dev = ["pytauri-next-cli"]
+
+[tool.pytauri-next]
+app = "accounting:main"
+python = "3.12"  # the bundled Python: a standard (GIL) build, not free-threaded
+
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src-python/accounting"]
+
+[tool.hatch.build]
+artifacts = ["src-python/accounting/frontend/"]

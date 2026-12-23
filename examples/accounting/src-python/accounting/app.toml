@@ -1,0 +1,25 @@
+# App config, shipped inside the Python package.
+productName = "Accounting"
+version = "0.1.0"
+identifier = "com.example.accounting"
+
+[build]
+frontendDist = "./frontend"
+devUrl = "http://localhost:1420"
+beforeDevCommand = "npm run dev -- --port 1420 --strictPort"
+beforeBuildCommand = "npm run build -- --outDir src-python/accounting/frontend --emptyOutDir"
+
+[[app.windows]]
+title = "Accounting"
+width = 1280
+height = 840
+minWidth = 900
+minHeight = 600
+# macOS: the content runs under the title bar, like Finder and Mail
+titleBarStyle = "Overlay"
+hiddenTitle = true
+
+[bundle]
+icon = ["icons/icon.png", "icons/icon.ico"]
+
+[plugins.process]

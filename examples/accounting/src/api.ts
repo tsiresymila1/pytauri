@@ -1,0 +1,65 @@
+// Typed calls to the Python commands (src-python/accounting/__init__.py).
+import { pyInvoke } from "pytauri-next";
+
+export type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
+export type Account = { id: number; code: string; name: string; kind: Kind };
+export type Contact = { id: number; name: string; is_customer: boolean; is_supplier: boolean; email: string; tax_id: string };
+export type EntryLine = { code: string; name: string; debit: number; credit: number };
+export type Entry = { id: number; date: string; label: string; reference: string; lines: EntryLine[] };
+export type InvoiceLine = { id: number; description: string; quantity: number; unit_price: number; vat_rate: number };
+export type Invoice = {
+  id: number; number: string; contact: string; contact_id: number; date: string; due: string;
+  total_ht: number; total_vat: number; total_ttc: number; paid: boolean; lines: InvoiceLine[];
+};
+export type TrialRow = { code: string; name: string; kind: Kind; debit: number; credit: number };
+export type Amount = { code: string; name: string; amount: number };
+export type Income = { revenue: Amount[]; expense: Amount[]; total_revenue: number; total_expense: number; result: number };
+export type Balance = {
+  assets: Amount[]; liabilities: Amount[]; equity: Amount[]; result: number;
+  total_assets: number; total_liabilities_equity: number;
+};
+export type Dashboard = {
+  year: string; revenue: number; expense: number; result: number; receivable: number; cash: number;
+  open_invoices: number; overdue_invoices: number; overdue_amount: number;
+};
+export type LedgerRow = { date: string; label: string; reference: string; debit: number; credit: number; balance: number };
+
+export const api = {
+  accounts: () => pyInvoke<Account[]>("accounts"),
+  contacts: () => pyInvoke<Contact[]>("contacts"),
+  contactSave: (c: Partial<Contact> & { name: string }) => pyInvoke<Contact>("contact_save", c),
+  entries: (year?: string) => pyInvoke<Entry[]>("entries", { year: year ?? null }),
+  entryPost: (body: { date: string; label: string; reference?: string; lines: { code: string; debit: number; credit: number }[] }) =>
+    pyInvoke<{ id: number }>("entry_post", body),
+  invoices: (year?: string) => pyInvoke<Invoice[]>("invoices", { year: year ?? null }),
+  invoiceIssue: (body: { contact_id: number; date: string; due: string;
+    lines: { description: string; quantity: number; unit_price: number; vat_rate: number }[] }) =>
+    pyInvoke<{ id: number; number: string }>("invoice_issue", body),
+  invoicePay: (id: number, date: string) => pyInvoke<{ id: number; number: string }>("invoice_pay", { id, date }),
+  dashboard: (year: string) => pyInvoke<Dashboard>("dashboard", { year }),
+  trialBalance: (year?: string) => pyInvoke<TrialRow[]>("trial_balance", { year: year ?? null }),
+  income: (year?: string) => pyInvoke<Income>("income_statement", { year: year ?? null }),
+  balance: (year?: string) => pyInvoke<Balance>("balance_sheet", { year: year ?? null }),
+  ledger: (code: string, year?: string) => pyInvoke<{ code: string; name: string; rows: LedgerRow[]; balance: number }>("ledger_of", { code, year: year ?? null }),
+  exportCsv: (report: "trial-balance" | "entries", year?: string) => pyInvoke<string>("export_csv", { report, year: year ?? null }),
+};
+
+// --- formats ---------------------------------------------------------------------
+
+const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+/** Cents to "1 234,50 €". */
+export const fmt = (cents: number) => money.format(cents / 100);
+
+/** "1 234,5" or "1234.50" to cents; NaN when not a number. */
+export function parseCents(text: string): number {
+  const n = Number(text.replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
+}
+
+export const today = () => new Date().toISOString().slice(0, 10);
+export const addDays = (iso: string, days: number) => {
+  const d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+export const currentYear = () => String(new Date().getFullYear());

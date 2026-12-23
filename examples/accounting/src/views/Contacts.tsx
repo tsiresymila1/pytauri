@@ -1,0 +1,68 @@
+import { useState, type FormEvent } from "react";
+import { api, type Contact } from "../api";
+import { Button, Card, Empty, Field, Notice, useLoad } from "../ui";
+
+const blank = (): Partial<Contact> & { name: string } => ({ name: "", is_customer: true, is_supplier: false, email: "", tax_id: "" });
+
+export function Contacts() {
+  const contacts = useLoad(() => api.contacts(), []);
+  const [form, setForm] = useState<Partial<Contact> & { name: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    setError(null);
+    try {
+      await api.contactSave(form);
+      setForm(null);
+      contacts.reload();
+    } catch (err) {
+      setError(String(err));
+    }
+  }
+
+  return (
+    <>
+      {form && (
+        <Card title={form.id ? "Modifier le tiers" : "Nouveau tiers"}>
+          <form className="form" onSubmit={save}>
+            {error && <Notice>{error}</Notice>}
+            <div className="grid-3">
+              <Field label="Nom"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus /></Field>
+              <Field label="E-mail"><input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label="N° TVA / SIRET"><input value={form.tax_id ?? ""} onChange={(e) => setForm({ ...form, tax_id: e.target.value })} /></Field>
+            </div>
+            <div className="checks">
+              <label><input type="checkbox" checked={!!form.is_customer} onChange={(e) => setForm({ ...form, is_customer: e.target.checked })} /> Client</label>
+              <label><input type="checkbox" checked={!!form.is_supplier} onChange={(e) => setForm({ ...form, is_supplier: e.target.checked })} /> Fournisseur</label>
+            </div>
+            <footer className="form-actions">
+              <Button onClick={() => setForm(null)}>Annuler</Button>
+              <Button variant="primary" type="submit">Enregistrer</Button>
+            </footer>
+          </form>
+        </Card>
+      )}
+      <Card title="Clients et fournisseurs" actions={!form && <Button variant="primary" onClick={() => setForm(blank())}>Nouveau tiers</Button>}>
+        {contacts.error && <Notice>{contacts.error}</Notice>}
+        {contacts.data?.length === 0 && <Empty>Aucun tiers. Ajoutez un client pour émettre une facture.</Empty>}
+        {contacts.data && contacts.data.length > 0 && (
+          <table className="table">
+            <thead><tr><th>Nom</th><th>Type</th><th>E-mail</th><th>N° TVA / SIRET</th></tr></thead>
+            <tbody>
+              {contacts.data.map((c) => (
+                <tr key={c.id} className="clickable" onClick={() => setForm(c)}>
+                  <td>{c.name}</td>
+                  <td>{[c.is_customer && "Client", c.is_supplier && "Fournisseur"].filter(Boolean).join(" · ")}</td>
+                  <td>{c.email}</td>
+                  <td className="code">{c.tax_id}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </>
+  );
+}
