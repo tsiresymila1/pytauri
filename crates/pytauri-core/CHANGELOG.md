@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Fixed
+
+- An exception in a Python event handler (listener, window/webview/menu/tray event, dialog callback, `run_on_main_thread`, single-instance, `App` run callback) is printed with `sys.unraisablehook` and the app keeps running, instead of a panic that aborts the process.
+
 ## [0.9.0]
 
 ### Changed
