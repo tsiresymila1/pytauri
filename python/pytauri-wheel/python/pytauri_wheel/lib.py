@@ -17,6 +17,8 @@ import signal
 import socket
 import sys
 import threading
+import time
+import traceback
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from concurrent.futures import Future
 from concurrent.futures import wait as futures_wait
@@ -580,9 +582,15 @@ def run(  # noqa: C901, PLR0915
 
         # Ctrl+C, `kill`, logout: exit cleanly with 128 + the signal (a second one: now)
         restore_signals = _on_signals(lambda signum: handle.exit(128 + signum))
+        stop_watchdog = (
+            _watch_event_loop(loop, loop_thread)
+            if os.environ.get("PYTAURI_NEXT_DEV") == "1"
+            else lambda: None
+        )
         try:
             return app.run_return(on_event) or exit_code
         finally:
+            stop_watchdog()
             restore_signals()
     finally:
         # never wait for the event loop without a deadline: a task ignoring its
@@ -598,6 +606,48 @@ def run(  # noqa: C901, PLR0915
                 "the event loop did not stop in time: tasks or commands that ignore "
                 "cancellation were abandoned"
             )
+
+
+def _watch_event_loop(
+    loop: asyncio.AbstractEventLoop, thread: threading.Thread, threshold: float = 0.25
+) -> Callable[[], None]:
+    """In `pytauri-next dev`: warn, with the line running, when the event loop is blocked.
+
+    Blocking code in an `async def` (`time.sleep`, `requests`, a long computation) stops
+    every command, background task and server: it cannot be moved to a thread
+    automatically, but it can be pointed at. Returns the function that stops watching.
+    """
+    beat = [time.monotonic()]
+    stopped = threading.Event()
+
+    def tick() -> None:
+        beat[0] = time.monotonic()
+        if not stopped.is_set():
+            loop.call_later(0.05, tick)
+
+    def watch() -> None:
+        reported = 0.0
+        while not stopped.wait(0.05):
+            since = beat[0]
+            blocked = time.monotonic() - since
+            if blocked < threshold or since == reported:
+                continue
+            reported = since
+            frame = sys._current_frames().get(thread.ident or 0)  # pyright: ignore[reportPrivateUsage]
+            where = "".join(traceback.format_stack(frame)[-2:]) if frame else ""
+            _logger.warning(
+                "the event loop has been blocked for %.2fs: every command, background "
+                "task and server waits. Blocking code in an `async def`? Make it a "
+                "`def` command, or `await anyio.to_thread.run_sync(...)`. Running now:\n%s",
+                blocked,
+                where,
+            )
+
+    loop.call_soon_threadsafe(tick)
+    threading.Thread(
+        target=watch, name="pytauri-next loop watchdog", daemon=True
+    ).start()
+    return stopped.set
 
 
 def _on_signals(callback: Callable[[int], None]) -> Callable[[], None]:

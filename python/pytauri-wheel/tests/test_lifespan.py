@@ -46,3 +46,27 @@ def test_lifespan_error_on_enter_is_raised() -> None:
                 await group.start(lib._supervise, [], MagicMock(), lifespan)  # pyright: ignore[reportPrivateUsage]
 
     anyio.run(main)
+
+
+def test_watchdog_points_at_blocking_code(caplog: pytest.LogCaptureFixture) -> None:
+    import asyncio  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+
+    def blocking_line() -> None:
+        time.sleep(0.6)  # the line the warning must show
+
+    stop = lib._watch_event_loop(loop, thread, threshold=0.2)  # pyright: ignore[reportPrivateUsage]
+    time.sleep(0.1)
+    loop.call_soon_threadsafe(blocking_line)
+    time.sleep(0.8)
+    stop()
+    loop.call_soon_threadsafe(loop.stop)
+    thread.join(1)
+    warnings = [r.getMessage() for r in caplog.records if "blocked" in r.getMessage()]
+    assert len(warnings) == 1  # once per blocking call
+    assert "time.sleep(0.6)" in warnings[0]
