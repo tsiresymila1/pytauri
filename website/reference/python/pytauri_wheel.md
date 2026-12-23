@@ -1276,6 +1276,7 @@ def run(
     *,
     background: Sequence[Background] = (),
     setup: Optional[Callable[[AppHandle], Any]] = None,
+    lifespan: Optional[Callable[[AppHandle], AbstractAsyncContextManager[Any]]] = None,
     shutdown_timeout: float = 5,
 ) -> int
 ```
@@ -1289,7 +1290,8 @@ Run the app until its last window closes; returns its exit code.
 | `commands` | `Commands` | the app's commands. |
 | `background` | Sequence[Background] | async functions started with the app (`await task(app_handle)`), on the event loop of the commands: tickers, a FastAPI/uvicorn server... They are cancelled when the app exits, then awaited for up to `shutdown_timeout` seconds. |
 | `setup` | Optional[Callable[[AppHandle], Any]] | called with the app handle when the app starts, its windows created (`Manager.get_webview_window(app_handle, "main")`): tray icon, menus... An async `setup` is started on the event loop, not awaited. |
-| `shutdown_timeout` | `float` | seconds to wait for the background tasks to finish. |
+| `lifespan` | Optional[Callable[[AppHandle], AbstractAsyncContextManager[Any]]] | an async context manager (`@asynccontextmanager`), entered on the event loop before the app starts (before any command and background task) and exited when it closes, after the background tasks: open and close resources there (a database, an HTTP client). An error on entering it is raised by `run()`; the app does not start. |
+| `shutdown_timeout` | `float` | seconds to wait for the background tasks, the commands still running and the end of `lifespan`. |
 
 On exit, the commands still running and the background tasks are cancelled, and
 awaited while the app still runs: a command answering the frontend needs the app's
