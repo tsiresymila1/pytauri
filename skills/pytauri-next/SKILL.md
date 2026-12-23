@@ -52,6 +52,14 @@ my-app/
     └── frontend/            # built frontend (by `build`, git-ignored, shipped in the wheel)
 ```
 
+**Organize the Python code with the default convention** unless the user asks for
+another layout or the project already has one: small apps keep everything in
+`__init__.py`; past a handful of commands, or with a database, split into `app.py`
+(wiring), `registry.py` (`commands = Commands()`), `api/` (thin commands, one module per
+domain), `services/` (business rules, no `pytauri_wheel` import), `models.py`, `db.py`,
+`errors.py`, and mirror the domains in `tests/`. Layout, dependency rule, naming and
+"where does it go": `references/architecture.md`.
+
 ### 3. Write the backend
 
 ```python
@@ -219,6 +227,7 @@ You usually cannot see the window, so check what can be checked headlessly:
 
 | File | Read it when |
 |---|---|
+| `references/architecture.md` | organizing the Python package: layers, files, naming, where new code goes |
 | `references/python-api.md` | commands, channels, events, concurrency (long commands, background, lifespan, FastAPI), state, windows, tray/menus, exit and errors, tests |
 | `references/plugins.md` | using a built-in plugin, store/sql/log/keyring, writing a plugin |
 | `references/config.md` | editing `app.toml`, capabilities, `[tool.pytauri-next]` |

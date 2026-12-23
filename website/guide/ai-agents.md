@@ -45,6 +45,7 @@ and follow it; the full docs are at https://pytauri-next.vercel.app/llms-full.tx
 | File | Content |
 |---|---|
 | [`SKILL.md`](https://pytauri-next.vercel.app/skills/pytauri-next/SKILL.md) | the workflow: create, write commands, call them, plugins, dev, build, verify |
+| `references/architecture.md` | default layout of the Python package (layers, naming), used when you do not ask for another |
 | `references/python-api.md` | commands, channels, events, concurrency (long commands, background tasks, `lifespan`, FastAPI), state, windows, tray and menus, exit and errors, testing |
 | `references/plugins.md` | native plugins, store / sql / log / keyring, writing plugins |
 | `references/config.md` | `app.toml`, capabilities, `[tool.pytauri-next]` |
