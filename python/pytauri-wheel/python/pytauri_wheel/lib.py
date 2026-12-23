@@ -22,6 +22,7 @@ from typing import Any, Optional, Union, cast
 from anyio import TASK_STATUS_IGNORED, CancelScope, create_task_group
 from anyio.abc import TaskStatus
 from anyio.from_thread import start_blocking_portal
+from pydantic import BaseModel
 from pytauri import AppHandle, Builder, Context, Emitter, Listener, Manager
 from pytauri import Commands as _PyCommands
 from pytauri import (
@@ -75,6 +76,7 @@ _CAPABILITY = "app-plugins"
 
 
 _T = TypeVar("_T", infer_variance=True)
+_M = TypeVar("_M", bound=type[BaseModel])
 
 # TODO: move this to `pytauri.ffi._typing`
 _PySerdeFrom = TypeAliasType("_PySerdeFrom", Union[str, bytes, _T], type_params=(_T,))
@@ -265,7 +267,9 @@ def _enabled(app_config: Mapping[str, Any]) -> tuple[list[str], list[str]]:
             f"Python plugins installed: {sorted(python)}"
         )
     # single-instance must be registered first, to exit before the others start
-    native_names = sorted((n for n in names if n in native), key="single-instance".__ne__)
+    native_names = sorted(
+        (n for n in names if n in native), key="single-instance".__ne__
+    )
     return native_names, [n for n in names if n in python]
 
 
@@ -407,6 +411,8 @@ class Commands(_PyCommands):
     """The directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`."""
     native_plugins: list[Plugin]
     """The native plugins enabled in `app.toml`, passed to the app by `run`."""
+    events: dict[str, type[BaseModel]]
+    """The events declared with [event][pytauri_wheel.lib.Commands.event]."""
 
     def __init__(
         self, app_dir: Optional[Path] = None, *, experimental_gen_ts: bool = True
@@ -417,7 +423,30 @@ class Commands(_PyCommands):
             caller = sys._getframe(1).f_globals.get("__file__")  # pyright: ignore[reportPrivateUsage]
             app_dir = Path(caller).parent if caller else Path.cwd()
         self.app_dir = app_dir.absolute()
+        self.events = {}
         self.native_plugins = plugins(self.app_dir, self)
+
+    def event(self, name: str) -> Callable[[_M], _M]:
+        """Declare the event `name` and its payload, typed by `pytauri-next gen-ts`.
+
+        ```python
+        @commands.event("tick")
+        class Tick(BaseModel):
+            count: int
+
+
+        Emitter.emit(app_handle, "tick", Tick(count=1))
+        ```
+
+        The frontend gets `on` from the generated `events.ts`:
+        `on("tick", (event) => event.payload.count)`.
+        """
+
+        def register(model: _M) -> _M:
+            self.events[name] = model
+            return model
+
+        return register
 
 
 def run(

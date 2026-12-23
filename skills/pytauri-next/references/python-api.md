@@ -128,6 +128,8 @@ The payload must be a Pydantic model (`RootModel` for a bare value).
 ```ts
 import { listen, emit } from "pytauri-next";
 const unlisten = await listen<{ time: string }>("tick", (e) => console.log(e.payload.time));
+// typed: `@commands.event("tick")` on the model, then `gen-ts` writes `events.ts`:
+// import { on } from "./client/events"; await on("tick", (e) => e.payload.time);
 await emit("ping", { hello: "python" });     // frontend -> Python
 ```
 
