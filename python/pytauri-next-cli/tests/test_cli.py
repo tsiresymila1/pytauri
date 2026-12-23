@@ -385,3 +385,19 @@ def test_test_command_passes_options_to_pytest(
     monkeypatch.setattr(cli, "load_project", lambda *_a, **_k: MagicMock(root=tmp_path))
     assert cli.main(["test", "-k", "greet", "-x"]) == 0
     assert seen[0][-3:] == ["-k", "greet", "-x"]
+
+
+def test_free_threaded_detection(tmp_path: Path) -> None:
+    """A stand-in interpreter that reports `Py_GIL_DISABLED=1` is refused by the bundler."""
+    import sysconfig  # noqa: PLC0415
+
+    from pytauri_next_cli import bundle  # noqa: PLC0415
+
+    if sys.platform == "win32":
+        pytest.skip("POSIX stand-in script")
+    fake = tmp_path / "python3.14t"
+    fake.write_text("#!/bin/sh\necho 1\n", "utf-8")
+    fake.chmod(0o755)
+    assert bundle._free_threaded(fake) is True
+    gil_disabled = int(sysconfig.get_config_var("Py_GIL_DISABLED") or 0)
+    assert bundle._free_threaded(Path(sys.executable)) is (gil_disabled == 1)
