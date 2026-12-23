@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.9.10]
+
+### Added
+
+- `[plugins.single-instance]` in `app.toml`: launching the app again focuses it and emits `second-instance` with `{args, cwd}`.
+- `Commands.event(name)`: declare an event's payload model, typed by `pytauri-next gen-ts` (`events.ts`).
+
+### Fixed
+
+- The app no longer hangs when it exits while a command is running (e.g. `app_handle.exit()` from a command): running commands and background tasks are cancelled first.
+- `run()` returns the code given to `exit()` (Tauri's `run_return` returned 0 on macOS).
+- An exception in `run()`'s `setup` exits with code 1 and a traceback, instead of aborting.
+- An exception in a Python event handler (listener, window/menu/tray event, dialog callback) is printed and the app keeps running, instead of aborting.
+
 ## [0.9.8]
 
 ### Added
