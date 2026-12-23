@@ -1,6 +1,6 @@
 # App config, shipped inside the Python package.
 productName = "Video Downloader"
-version = "0.2.0"
+version = "0.3.0"
 identifier = "com.example.video-downloader"
 
 [build]
