@@ -1,0 +1,42 @@
+// Keyboard and gamepad to the input of the car.
+import type { Input } from "../sim/car";
+
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
+
+export class Controls {
+  private readonly down = new Set<string>();
+
+  /** `onKey` gets each key pressed while `active()`, by its position on the keyboard. */
+  constructor(active: () => boolean, onKey: (code: string) => void) {
+    addEventListener("keydown", (e) => {
+      if (!active()) return;
+      if (SCROLL_KEYS.has(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      this.down.add(e.code);
+      onKey(e.code);
+    });
+    addEventListener("keyup", (e) => this.down.delete(e.code));
+    addEventListener("blur", () => this.down.clear());
+  }
+
+  read(input: Input) {
+    input.throttle = this.held("KeyW", "ArrowUp");
+    input.brake = this.held("KeyS", "ArrowDown");
+    input.steer = this.held("KeyA", "ArrowLeft") - this.held("KeyD", "ArrowRight");
+    input.handbrake = this.held("Space") > 0;
+    const pad = navigator.getGamepads?.().find((p) => p?.connected);
+    if (pad) this.readPad(pad, input);
+  }
+
+  private held(...codes: string[]) {
+    return codes.some((code) => this.down.has(code)) ? 1 : 0;
+  }
+
+  private readPad({ axes, buttons }: Gamepad, input: Input) {
+    const stick = axes[0] ?? 0;
+    if (Math.abs(stick) > 0.12) input.steer = -stick;
+    input.throttle = Math.max(input.throttle, buttons[7]?.value ?? 0); // right trigger
+    input.brake = Math.max(input.brake, buttons[6]?.value ?? 0); // left trigger
+    input.handbrake ||= buttons[0]?.pressed ?? false;
+  }
+}
