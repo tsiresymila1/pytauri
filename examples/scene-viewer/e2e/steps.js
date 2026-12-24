@@ -1,24 +1,15 @@
 // What e2e/drive.py does in the page: "OUT", "PHOTO", "FILM" and "PROJECT" become file names.
-(async () => {
+window.awake(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const report = (payload) =>
     window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload });
+  // frames come even when the window is covered or the screen locked
   const seen = {};
   const shots = [];
   try {
     const app = window.sceneViewer;
     const { viewer, picker, selection, section, editing, walk, record } = app;
     const { canvas, camera, controls } = viewer;
-    // macOS stops the frames of a window that another one covers: a timer takes over
-    const frame = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (call) => {
-      let done = false;
-      const once = (time) => done || ((done = true), call(time));
-      frame(once);
-      return setTimeout(() => once(performance.now()), 50);
-    };
-    viewer.pause();
-    viewer.play();
     const byId = (id) => document.getElementById(id);
     const at = (x, y, z) => camera.position.clone().set(x, y, z);
     const shot = () => {
@@ -199,4 +190,4 @@
   const { api } = document.getElementById("view").dataset;
   const status = document.getElementById("status").textContent;
   await report(JSON.stringify({ backend: api, ...seen, status, shots }));
-})();
+});

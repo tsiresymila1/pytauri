@@ -11,6 +11,7 @@ import * as api from "./client/apiClient";
 import { loadAssets } from "./scene/assets";
 import { canMove } from "./scene/life";
 import { Viewer } from "./scene/viewer";
+import { awake, watchFrames } from "./ui/awake";
 import { type Command, IS_MAC, keysOf } from "./ui/commands";
 import { byId, status } from "./ui/dom";
 import { ContextBar } from "./ui/contextBar";
@@ -39,6 +40,7 @@ const FORMATS = [
 ];
 
 async function start() {
+  watchFrames();
   behaveAsAnApp();
   drawIcons();
   fillSliders();
@@ -115,7 +117,7 @@ async function start() {
   splash.leave();
 
   const keepFilm = (path: string) => api.filmKeep({ path });
-  Object.assign(window, { sceneViewer: app, keepFilm, openFile }); // for e2e/steps.js
+  Object.assign(window, { sceneViewer: app, keepFilm, openFile, awake }); // for e2e/steps.js
 }
 
 /** People and cars go where one draws. */
