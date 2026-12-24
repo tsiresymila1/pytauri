@@ -1,6 +1,6 @@
 {
   "name": "tauri-plugin-pytauri-next-api",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "js api for crate tauri-plugin-pytauri-next",
   "license": "Apache-2.0",
   "repository": "github:tsiresymila1/pytauri",
