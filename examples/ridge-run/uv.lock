@@ -676,7 +676,7 @@ wheels = [
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.9.8"
+version = "0.9.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -684,9 +684,9 @@ dependencies = [
     { name = "questionary" },
     { name = "watchfiles" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/87/f514664d5e4717000e3375141936ee71dd5d705a75f4a225c87ac0990f5c/pytauri_next_cli-0.9.8.tar.gz", hash = "sha256:82aa511ba9402e0e6a4f9765ccc0ef14790ee6331768c8ac1f7dd0353c8861bd", size = 186340, upload-time = "2026-12-24T11:24:45.982Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3b/5d/d6204b4c8ef0b9b814f01ca9c4ee3ccd260192bc40f48592ba1882c9dce7/pytauri_next_cli-0.9.9.tar.gz", hash = "sha256:07dc4afac8bca2eb1117f5ef6786d3278822d6f373b2bcee4424d784908d88e3", size = 188119, upload-time = "2026-12-24T13:22:37.599Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/17/6baf42eee65878ddfb8f755696055b81a842f69a7470f27ab29cf3198211/pytauri_next_cli-0.9.8-py3-none-any.whl", hash = "sha256:7c10192b834de399b3b7e3948993cdf5360e5a3c9b40eba31ebcd2d3ad55a806", size = 196124, upload-time = "2026-12-24T11:24:45.058Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/fc/92ae0bbf98cdff1564c95c4e6c7a93ace7180db063c54650ee1e3d09744a/pytauri_next_cli-0.9.9-py3-none-any.whl", hash = "sha256:c7f046f839d7f589fd954208383fae09ac1e444cf7e9bf7edf5b28fd76503b74", size = 197866, upload-time = "2026-12-24T13:22:36.657Z" },
 ]
 
 [[package]]
