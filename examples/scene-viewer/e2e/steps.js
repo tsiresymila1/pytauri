@@ -128,7 +128,7 @@
       box.top + picker.toPage(at(10.2, 1.2, 0)).y,
     );
     const part = app.painter.partAt(wall.mesh, wall.element);
-    editing.paint(app.painter.everywhere(part.material), { id: "brick" });
+    app.painting.paint(app.painter.everywhere(part.material), { id: "brick" });
     selection.set([wall.element]);
     const pose = editing.pose;
     pose.size.y = 1.5;

@@ -1,6 +1,8 @@
 // The parts of the application, and how they answer each other.
 import { type Building, type OpenScene, Selection } from "./building";
+import { describe, fileName, groundLevel } from "./describe";
 import { Editing } from "./editing";
+import { Painting } from "./painting";
 import { DetailsPanel } from "./panels/detailsPanel";
 import { LookPanel } from "./panels/lookPanel";
 import { MaterialsPanel } from "./panels/materialsPanel";
@@ -37,8 +39,6 @@ import { Tabs } from "./ui/tabs";
 import { WalkButton } from "./ui/walkButton";
 import { Visibility } from "./visibility";
 
-const STEP = 0.2; // metres from the ground up to the floor
-
 export type ToolName = "select" | "slide" | "turn" | "zoom" | "measure" | "paint" | "place";
 
 export class App {
@@ -50,6 +50,7 @@ export class App {
   readonly painter: Painter;
   readonly shaper: Shaper;
   readonly editing: Editing;
+  readonly painting: Painting;
   readonly gizmo: Gizmo;
   readonly toolbox: Toolbox<ToolName>;
   readonly tabs = new Tabs(byId("rail"), byId("panel"));
@@ -78,7 +79,8 @@ export class App {
     this.objects = new Objects(viewer, (guid) => this.shaper.copy(guid));
     this.picker = new Picker(viewer, this.objects);
     this.painter = new Painter(viewer);
-    this.editing = new Editing(this.objects, this.painter, this.shaper, this.visibility);
+    this.editing = new Editing(this.objects, this.shaper, this.visibility);
+    this.painting = new Painting(this.editing.history, this.painter, this.objects);
     this.gizmo = new Gizmo(viewer, this.editing);
     this.details = new DetailsPanel(this.selection);
     this.tree = new TreePanel(this.visibility, this.selection);
@@ -99,7 +101,7 @@ export class App {
 
     const select = new SelectTool(this.picker, this.selection, this.editing, this.gizmo);
     const measures = new Measures(this.picker, byId<SVGSVGElement>("measures"));
-    const paint = new PaintTool(this.picker, this.painter, this.editing);
+    const paint = new PaintTool(this.picker, this.painter, this.painting);
     this.place = new PlaceTool(this.picker, this.objects, this.editing);
     this.toolbox = new Toolbox<ToolName>(
       viewer,
@@ -179,7 +181,7 @@ export class App {
     this.visibility.reset(elements.length);
     this.section.show(building);
     this.walk.show(building);
-    byId("title").textContent = building?.name || nameOf(scene.source);
+    byId("title").textContent = building?.name || fileName(scene.source);
     byId("stats").textContent = describe(scene);
     await Promise.all([this.schedule.show(building), this.sun.show(building)]);
     status("");
@@ -223,28 +225,8 @@ export class App {
     const hit = this.picker.at(e.clientX, e.clientY);
     if (!hit) return;
     if (this.walk.on) this.walk.goTo(hit.point);
-    else if (hit.object) this.viewer.frame(this.objects.boxOf(hit.object));
+    else if (hit.object) this.viewer.framing.frame(this.objects.boxOf(hit.object));
     else if (hit.element !== null)
-      this.viewer.frame(boxOf(this.viewer.model, new Set([hit.element])));
+      this.viewer.framing.frame(boxOf(this.viewer.model, new Set([hit.element])));
   }
-}
-
-/** Under the storey that is closest to zero: others are cellars. `null`: under the whole model. */
-function groundLevel({ storeys, elements }: Building): number | null {
-  if (!storeys.length || elements.some((e) => e.kind === "Site")) return null; // it has its own ground
-  const levels = storeys.map((s) => s.elevation);
-  return levels.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) - STEP;
-}
-
-const nameOf = (path: string) => path.split(/[\\/]/).at(-1)!;
-
-function describe({ building, faces, faces_before }: OpenScene) {
-  const triangles = `${faces.toLocaleString()} triangles`;
-  if (building) {
-    const rooms = building.rooms.length ? `, ${building.rooms.length} rooms` : "";
-    return `${building.elements.length} elements${rooms}`;
-  }
-  return faces < faces_before
-    ? `${triangles}, simplified from ${faces_before.toLocaleString()}`
-    : triangles;
 }

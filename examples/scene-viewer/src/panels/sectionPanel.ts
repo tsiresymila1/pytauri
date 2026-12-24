@@ -41,14 +41,14 @@ export class SectionPanel {
   reset() {
     this.viewer.section.clear();
     for (const slider of this.sliders.values()) slider.value = slider.max;
-    this.viewer.lookAtModel();
+    this.viewer.framing.lookAtModel();
     this.viewer.redrawAll();
   }
 
   /** Cut above a floor, seen from above. */
   plan(elevation: number) {
     this.set("height", elevation + PLAN);
-    this.viewer.lookFromAbove();
+    this.viewer.framing.lookFromAbove();
   }
 
   set(axis: Axis, limit: number) {

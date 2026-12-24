@@ -1,5 +1,5 @@
 // The roller: puts the chosen material on what is clicked.
-import type { Editing } from "../editing";
+import type { Painting } from "../painting";
 import type { Finish } from "../scene/finishes";
 import type { Painter } from "../scene/painter";
 import type { Picker } from "../scene/picker";
@@ -16,12 +16,12 @@ export class PaintTool implements Tool {
   everywhere = false;
   private readonly picker: Picker;
   private readonly painter: Painter;
-  private readonly editing: Editing;
+  private readonly painting: Painting;
 
-  constructor(picker: Picker, painter: Painter, editing: Editing) {
+  constructor(picker: Picker, painter: Painter, painting: Painting) {
     this.picker = picker;
     this.painter = painter;
-    this.editing = editing;
+    this.painting = painting;
   }
 
   enter() {
@@ -35,11 +35,11 @@ export class PaintTool implements Tool {
   click(e: PointerEvent) {
     const hit = this.picker.at(e.clientX, e.clientY);
     if (hit?.object && isShape(hit.object.kind))
-      return void this.editing.paintObject(hit.object, this.finish);
+      return void this.painting.paintObject(hit.object, this.finish);
     if (hit?.element == null) return status("Only the elements of a building take a material.");
     const part = this.painter.partAt(hit.mesh, hit.element);
     const parts = this.everywhere ? this.painter.everywhere(part.material) : [part];
-    this.editing.paint(parts, this.finish);
+    this.painting.paint(parts, this.finish);
     const covered = parts.length > 1 ? ` on ${parts.length} elements` : "";
     status(`${this.finish?.name ?? "The material of the file"}${covered}`);
   }

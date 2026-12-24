@@ -32,7 +32,7 @@ export class Layout {
     const left = this.tree.inert || alone ? 0 : this.tree.offsetWidth;
     const panel = this.tabs.current ? byId("panel").offsetWidth : 0;
     const right = alone ? 0 : panel + rail.offsetWidth;
-    this.viewer.cover(left, right);
+    this.viewer.framing.cover(left, right);
     const { style } = document.body;
     style.setProperty("--middle", `${(left - right) / 2}px`);
     style.setProperty("--free", `${innerWidth - left - right}px`);

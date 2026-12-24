@@ -129,7 +129,8 @@ src-python/scene_viewer/
 └── app.py, registry.py, errors.py
 src/
 ├── main.ts, app.ts         # the window; the parts of the application
-├── actions.ts, editing.ts  # menus and keys; objects and materials, with undo
+├── actions.ts              # menus and keys
+├── editing.ts, painting.ts # what changes the building, with undo
 ├── tools/                  # what the left button does: select, measure, paint, place
 ├── scene/                  # the 3D: viewer, materials, section, walk, recorder...
 ├── panels/                 # elements, materials, objects, sun, media...
