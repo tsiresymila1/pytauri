@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.1]
+
+### Added
+
+- `pyInvokeBinary`: a `bytes` answer as a `Uint8Array`, a `TypeError` for any other answer.
+
 ## [0.8.0]
 
 ## [0.7.0]

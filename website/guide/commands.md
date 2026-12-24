@@ -69,7 +69,29 @@ async def double(body: Number) -> int:
 ## Return values
 
 Return anything Pydantic can serialize: `str`, `int`, `list`, `dict`, a `BaseModel`...
-Return `bytes` to send binary data, received as an `ArrayBuffer` in JS.
+Return `bytes` to send binary data, received as an `ArrayBuffer` in JS. `bytearray` and
+`memoryview` are not accepted as return types: convert them with `bytes(data)`.
+
+For a binary answer, `pyInvokeBinary()` gives a `Uint8Array` directly, and throws a
+`TypeError` if the command did not answer with bytes:
+
+```python
+from array import array
+
+
+@commands.command()
+def waveform() -> bytes:
+    return array("f", [0.0, 0.5, 1.0]).tobytes()  # 32-bit floats
+```
+
+```ts
+import { pyInvokeBinary } from "pytauri-next";
+
+const bytes = await pyInvokeBinary("waveform"); // Uint8Array
+const samples = new Float32Array(bytes.buffer);
+```
+
+It takes the same arguments as `pyInvoke()`.
 
 A call costs about half a millisecond, most of it in the web view's IPC: prefer one call
 doing more work to many small ones. For large data, `bytes` in and out is about twice as

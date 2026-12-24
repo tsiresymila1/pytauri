@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Added
+
+- `window.__TAURI__.pytauri.pyInvokeBinary` (with `withGlobalTauri`): a `bytes` answer as a `Uint8Array`.
+
 ## [0.9.0]
 
 ### Changed

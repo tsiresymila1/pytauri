@@ -14,7 +14,7 @@ await listen<{ time: string }>("tick", (e) => console.log(e.payload.time));
 
 | Import | Contains |
 |---|---|
-| `pytauri-next` | `pyInvoke`, `Channel`, `invoke`, `listen`, `once`, `emit`, `emitTo` |
+| `pytauri-next` | `pyInvoke`, `pyInvokeBinary` (a `bytes` answer as a `Uint8Array`), `Channel`, `invoke`, `listen`, `once`, `emit`, `emitTo` |
 | `pytauri-next/<module>` | `core`, `event`, `app`, `window`, `webview`, `webviewWindow`, `path`, `menu`, `tray`, `image`, `dpi` |
 | `pytauri-next/<plugin>` | the built-in plugins: `dialog`, `notification`, `fs`, `opener`, `clipboard-manager`, `http`, `shell`, `os`, `process`, `updater`, `autostart`, `deep-link`, `global-shortcut`, `window-state`, `positioner`, `upload`, `websocket` |
 

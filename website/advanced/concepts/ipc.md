@@ -250,6 +250,15 @@ import { pyInvoke } from "tauri-plugin-pytauri-next-api";
 const output = await pyInvoke<string>("command", { foo: "foo", bar: 42 });
 ```
 
+When the command returns `bytes`, `pyInvokeBinary` (same package, same arguments) resolves
+to a `Uint8Array` and rejects with a `TypeError` for any other answer:
+
+```typescript
+import { pyInvokeBinary } from "tauri-plugin-pytauri-next-api";
+
+const data = await pyInvokeBinary("binary_command");
+```
+
 `pyInvoke` takes the same arguments as `invoke` from `@tauri-apps/api/core`:
 
 - <https://tauri.app/develop/calling-rust/#basic-example>

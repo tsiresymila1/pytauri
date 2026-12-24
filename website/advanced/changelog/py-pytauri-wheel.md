@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [0.9.16]
+
+### Added
+
+- Sidecars (`bundle.externalBin`), like Tauri: programs shipped with the app, found at run time.
+
+## [0.9.14]
+
+### Added
+
+- A warning names the windows of `app.toml` that no capability lets call Python (their calls would be refused without a message).
+- `[commands.windows]` in `app.toml`: the Python commands each window may call (fnmatch patterns, `"*"` for the other windows); a refused call is rejected before the command runs. Windows not listed call every command.
+
+### Fixed
+
+- Setting a Content Security Policy (`app.security.csp`) aborted the app at start: the file server of the wheel did not implement `csp_hashes`.
+
+## [0.9.13]
+
+### Added
+
+- The `asset:` protocol (`convertFileSrc()` in the frontend): an app that enables `[app.security.assetProtocol]` with a `scope` in `app.toml` can show files of those directories in its page. It stays off otherwise.
+
+## [0.9.12]
+
+### Fixed
+
+- A restart requested from inside a command (`app_handle.request_restart()`) now runs the cleanup (tasks cancelled, `lifespan` closed) before the app relaunches, instead of skipping it after a 6 s deadline (`pytauri-next-core` 0.9.4).
+
+## [0.9.11]
+
+### Added
+
+- `run(lifespan=...)`: an async context manager entered before the app starts (before any command and background task) and exited when it closes, after the background tasks; its cleanup can `await`. An error on entering it is raised by `run()`.
+- In `pytauri-next dev`, a warning names the line that blocks the event loop for more than 0.25 s (blocking code in an `async def`).
+
+### Fixed
+
+- The app never hangs on exit: a background task that ignores its cancellation, or a `def` command still running, is abandoned after `shutdown_timeout` with a warning.
+- The app did not exit when a command was running at shutdown.
+- SIGINT (Ctrl+C), SIGTERM and SIGHUP exit cleanly (tasks cancelled, `lifespan` closed) with `128 +` the signal; Ctrl+C did nothing and SIGTERM killed the app without cleanup.
+- A restart (`relaunch()` after an update, `request_restart()`) stops the tasks and closes `lifespan` before the app is relaunched.
+
 ## [0.9.10]
 
 ### Added

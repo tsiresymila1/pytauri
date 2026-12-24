@@ -101,6 +101,13 @@ pytauri-next dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--
 
 `Ctrl+C` stops the app and the dev server. Closing the app window stops `dev` too.
 
+If an earlier `dev` was killed and left its dev server on the `devUrl` port, the next run
+stops it first (macOS and Linux). Only an orphaned Vite or npm process is stopped.
+
+On macOS the app runs from a generated development `.app`, so the Dock shows the app's name
+and icon, also with a free-threaded Python. This needs an up-to-date `pytauri-next-cli` in
+the project's environment (`uv sync --upgrade-package pytauri-next-cli`).
+
 ## `build`
 
 ```text

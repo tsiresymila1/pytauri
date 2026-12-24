@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.9.5]
+
+### Added
+
+- `Invoke.webview_label`: the label of the webview that sent a call, so that an app can allow a command to some windows only.
+
+## [0.9.4]
+
+### Fixed
+
+- While the app closes (after `RunEvent::ExitRequested` or `RunEvent::Exit`), invoke answers are sent from a worker thread. On macOS WebKit waits for the main thread to deliver them: answering from Python's event loop froze it whenever the main thread waited for Python, e.g. a restart requested from inside a command. Outside of that, answers are sent in place as before (no thread hop).
+
 ## [0.9.3]
 
 ### Fixed

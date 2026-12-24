@@ -64,6 +64,8 @@ def checksum(body: bytes) -> str:        # `def`: runs in a worker thread, may b
 - Body types: Pydantic `BaseModel`, `RootModel[...]`, plain types the plugin layer wraps
   (`int`, `str`, `dict[str, str]`...), or `bytes` for raw data. Invalid payloads are
   rejected before your function runs.
+- Binary answer: return `bytes` (`bytearray` and `memoryview` are refused: `bytes(data)`);
+  in JS, `pyInvokeBinary()` reads it as a `Uint8Array`.
 - Return: anything Pydantic serialises (`str`, numbers, lists, dicts, models) or `bytes`
   (an `ArrayBuffer` in JS). `None` → `null`.
 - Errors: `InvokeException(msg)` → promise rejected with `msg`, not logged. Other

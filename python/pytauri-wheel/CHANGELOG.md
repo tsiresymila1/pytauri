@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.16]
+
+### Added
+
+- Sidecars (`bundle.externalBin`), like Tauri: programs shipped with the app, found at run time.
+
 ## [0.9.14]
 
 ### Added

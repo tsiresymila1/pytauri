@@ -90,6 +90,22 @@ const jpeg = await new Promise<Blob>((ok) => copy.toBlob((b) => ok(b!), "image/j
 await api.exportFrame(await jpeg.arrayBuffer());
 ```
 
+The other way, a command returning `bytes` is read with `pyInvokeBinary()`, ready for a
+typed view or a GPU buffer:
+
+```python
+@commands.command()
+def vertices() -> bytes:
+    return mesh.vertices.astype("float32").tobytes()  # a NumPy array
+```
+
+```ts
+import { pyInvokeBinary } from "pytauri-next";
+
+const data = await pyInvokeBinary("vertices");
+device.queue.writeBuffer(vertexBuffer, 0, data);
+```
+
 ## Exporting a video
 
 The page renders each frame at a fixed size, copies the canvas **in the same task as the

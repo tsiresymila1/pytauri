@@ -14,7 +14,7 @@ PyTauri Next runs a web frontend in the system webview (Tauri 2) and your app lo
 |---|---|
 | `pytauri-next-wheel` (PyPI) | precompiled runtime; brings `pytauri-next` (the Python API) |
 | `pytauri-next-cli` (PyPI) | the `pytauri-next` command: new, dev, build, add... |
-| `pytauri-next` (npm) | frontend API: `pyInvoke`, `Channel`, `listen`, `pytauri-next/<plugin>` |
+| `pytauri-next` (npm) | frontend API: `pyInvoke`, `pyInvokeBinary`, `Channel`, `listen`, `pytauri-next/<plugin>` |
 
 Requirements: Python ≥ 3.10, [uv](https://docs.astral.sh/uv/), Node.js. On Linux:
 `libwebkit2gtk-4.1-0 libgtk-3-0`. Windows needs WebView2 (preinstalled on 10/11).
