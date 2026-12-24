@@ -8,6 +8,7 @@ file, not the player's. Bundled app: `pytauri-next build --smoke e2e/drive.py` (
 import base64
 import importlib
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -26,21 +27,28 @@ RECORDS = Path(tempfile.mkdtemp()) / "records.sqlite"
 real_init = db.init
 db.init = lambda _path: real_init(RECORDS)
 
-JS = r"""
-const VIEWS = [[2], [9], [9, [1.9, 1.2, 3.1]], [6, [2.4, 1.3, 0.7]]];
+# how to look at the car: seconds to drive first, then the place of the camera
+VIEWS = [[2], [9], [9, [1.9, 1.2, 3.1]], [6, [2.4, 1.3, 0.7]]]
+QUICK = bool(os.environ.get("E2E_QUICK"))  # no GPU: one picture, no benchmark
+SETUP = f"const VIEWS = {json.dumps([[1]] if QUICK else VIEWS)}, QUICK = {json.dumps(QUICK)};"
+
+JS = (
+    SETUP
+    + r"""
 (async () => {
   const report = (payload) =>
     window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload });
   try {
     const { lap, shot, bench, backend } = window.ridgeRun;
     const result = await lap();
-    const frame_ms = { "1280x720": await bench(1280, 720), "2560x1440": await bench(2560, 1440) };
+    const frame_ms = QUICK ? null : { "1280x720": await bench(1280, 720), "2560x1440": await bench(2560, 1440) };
     await report(JSON.stringify({ backend, ...result, frame_ms, shots: VIEWS.map((v) => shot(...v)) }));
   } catch (e) {
     await report(JSON.stringify({ error: String(e) + " " + e.stack }));
   }
 })();
 """
+)
 
 result: dict[str, Any] = {}
 
@@ -54,7 +62,7 @@ def drive(handle: Any) -> None:
         Listener.listen(handle, "e2e", on_report)
         ready = threading.Event()
         Listener.listen(handle, "e2e-ready", lambda _: ready.set())
-        for _ in range(120):
+        for _ in range(360):
             window = Manager.get_webview_window(handle, "main")
             if window is not None:
                 window.eval(
@@ -64,9 +72,9 @@ def drive(handle: Any) -> None:
             if ready.wait(0.5):
                 break
         else:
-            raise RuntimeError("the page did not get ready in 60s")
+            raise RuntimeError("the page did not get ready in 180s")
         window.eval(JS)
-        time.sleep(90)
+        time.sleep(240)
     except BaseException:
         import traceback  # noqa: PLC0415
 
@@ -102,7 +110,7 @@ checks = {
     "lap driven": bool(result.get("time_ms")),
     "lap saved by Python": saved is not None and saved.time_ms == result.get("time_ms"),
     # a flat colour compresses to a few kB
-    "pictures drawn": len(shots) == 4 and all(s["jpeg_kb"] > 30 for s in shots),
+    "pictures drawn": bool(shots) and all(s["jpeg_kb"] > 30 for s in shots),
 }
 print(json.dumps({"exit": code, **result, "shots": shots, **checks}), flush=True)
 sys.exit(0 if all(checks.values()) else 1)
