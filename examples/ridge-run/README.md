@@ -50,13 +50,17 @@ What costs in a webview is the number of objects drawn, more than triangles or p
 - the parts of the car are merged: colour, metal, roughness and varnish are in the vertices
   (`scene/finish.ts`)
 - far firs are pictures, taken once at the start and drawn in a single call
+- the shadows of the trees and the houses are only drawn again every 11 metres; the
+  vehicles have their own, computed by a small shader
+- rock, grass and leaves have no reflections, only the road, the glass and the cars do
+- a fixed number of pixels: full screen draws no more than a window
 - grass, firs and terrain are cut in tiles: what is far or out of view is not drawn
 - the halo of the lamps takes one small pass instead of the dozen of a usual bloom
 - physics at a fixed 120 Hz with interpolated rendering: same car on every screen
 - the resolution drops when the GPU is late and comes back when it can (top right corner)
 
-In a 1280x732 window on an M1 Pro (dense screen, other applications running), it runs at 45 to
-60 frames a second with the automatic quality.
+Measured on an M1 Pro **while a Blender render was using the same GPU**: 44 to 55 frames a
+second in a window, 35 to 45 in full screen.
 
 ## Layout
 

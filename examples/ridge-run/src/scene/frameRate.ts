@@ -2,8 +2,9 @@
 // back up when there is margin.
 import type { View } from "./view";
 
-const MIN_SCALE = 0.5;
-const FIXED = { high: 1, low: 0.6 }; // shares of the full resolution
+const MIN_SCALE = 0.65;
+const [SLOW, FAST] = [54, 58]; // frames per second
+const FIXED = { high: 1.5, low: 0.7 }; // of the usual resolution
 
 export type Quality = "auto" | keyof typeof FIXED;
 
@@ -39,12 +40,13 @@ export class FrameRate {
   }
 
   private adapt(fps: number) {
-    if (fps < 52) this.trend = Math.max(0, this.trend) + 1;
-    else if (fps > 57) this.trend = Math.min(0, this.trend) - 1;
-    else this.trend = 0;
-    // two slow seconds, not one: a single hitch is not a slow GPU
-    if (this.trend >= 2) this.setScale(Math.max(MIN_SCALE, this.view.scale - 0.15));
-    else if (this.trend <= -10) this.setScale(Math.min(1, this.view.scale + 0.1));
+    this.trend =
+      fps < SLOW ? Math.max(0, this.trend) + 1 : fps > FAST ? Math.min(0, this.trend) - 1 : 0;
+    const { scale } = this.view;
+    // straight to what the GPU can do, but not for a single hitch
+    if (this.trend >= 2)
+      this.setScale(Math.max(MIN_SCALE, scale * Math.max(0.7, Math.sqrt(fps / 60))));
+    else if (this.trend <= -8) this.setScale(Math.min(1, scale + 0.1));
   }
 
   private setScale(scale: number) {

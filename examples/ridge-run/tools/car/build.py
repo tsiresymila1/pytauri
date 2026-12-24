@@ -93,7 +93,6 @@ def main() -> None:
         group(joint, [], looks, car)
     group("upper_arm", driver.arm(driver.UPPER_ARM, 0.115, 0.095), looks, car)
     group("forearm", driver.arm(driver.FOREARM, 0.09, 0.07), looks, car)
-    group("shadow", [("plastic", shape.skin(subdivisions=1).moved(-0.09))], looks)
     wheels = [
         group("wheel", wheel.parts(), looks),
         group("caliper", [("caliper", wheel.caliper())], looks),

@@ -1,6 +1,8 @@
 // The time of day: one set of numbers per moment, read by the sky, the lamps and the houses.
 import * as THREE from "three/webgpu";
-import { uniform } from "three/tsl";
+import { mix, uniform, vec3 } from "three/tsl";
+import type { Node } from "three/webgpu";
+import { sunlight } from "./vehicleShadows";
 
 export type Moment = "morning" | "dusk" | "night";
 
@@ -41,12 +43,26 @@ export const hazeTint = uniform(new THREE.Vector3(1, 1, 1));
 /** How much the lamps of the town, the windows and the headlights shine. */
 export const lamps = uniform(0);
 
+/** Light from the whole sky. */
+const ambient = uniform(1);
+
+/**
+ * What a matt surface sends back of the light of the sky and the ground, to use as its
+ * emission. Grass, rock and leaves have no reflection worth the price of the real thing.
+ */
+export function skyLight(albedo: Node<"vec3">, up: Node<"float">): Node<"vec3"> {
+  const light = mix(vec3(0.4, 0.38, 0.3), vec3(0.95, 1.1, 1.3), up.mul(0.5).add(0.5));
+  return albedo.mul(light).mul(ambient);
+}
+
 export function setMoment(moment: Moment, scene: THREE.Scene, sun: THREE.DirectionalLight) {
   const look = LOOKS[moment];
   skyTint.value.set(...look.sky);
   hazeTint.value.set(...look.haze);
   lamps.value = look.lamps;
+  sunlight.value = Math.min(1, look.sun[1]);
   scene.environmentIntensity = look.ambient;
+  ambient.value = look.ambient;
   sun.color.setHex(look.sun[0]);
   sun.intensity = look.sun[1];
 }

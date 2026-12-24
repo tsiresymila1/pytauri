@@ -18,12 +18,13 @@ import {
 } from "three/tsl";
 import type { Track } from "../../sim/track";
 import type { Assets } from "../assets";
+import { skyLight } from "../daylight";
 import { firGeometry } from "./firGeometry";
 import { impostorGeometry, photographFir } from "./impostor";
 
 const TILE = 64; // metres
-const DETAILED = 62; // metres from the camera to the middle of the tile
-const PICTURES = 120; // metres from the camera to a tree: further, its picture
+const DETAILED = 50; // metres from the camera to the middle of the tile
+const PICTURES = 100; // metres from the camera to a tree: further, its picture
 const SHADOWS = 85;
 
 /** The camera of the player: in the shadow map, `cameraPosition` is the one of the sun. */
@@ -37,7 +38,7 @@ export class Forest {
 
   constructor(track: Track, assets: Assets, renderer: THREE.WebGPURenderer) {
     const branches = firMaterial(assets.firTwigs, "near");
-    const levels = [firGeometry(22, 8), firGeometry(14, 6)];
+    const levels = [firGeometry(20, 7), firGeometry(14, 6)];
     this.tiles = groupByTile(track).map((ids) => {
       const meshes = levels.map((geometry) => plant(track.trees, ids, geometry, branches));
       this.group.add(...meshes);
@@ -94,19 +95,19 @@ function plant(
   mesh.geometry.setAttribute("place", new THREE.InstancedBufferAttribute(places, 3));
   mesh.computeBoundingSphere();
   mesh.receiveShadow = true;
+  mesh.renderOrder = 1; // after the houses and the ground, which hide many of them
   return mesh;
 }
 
 function firMaterial(picture: THREE.Texture, range: "near" | "far") {
-  const material = new THREE.MeshStandardNodeMaterial({
-    side: THREE.DoubleSide,
-    roughness: 0.8,
-    alphaTest: 0.3,
-  });
+  const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.3 });
   const twig = texture(picture, uv());
   // a flat picture has no shade between its branches: darker, above all at the bottom
-  const depth = range === "near" ? vec3(1) : vec3(0.3, 0.42, 0.26).mul(uv().y.oneMinus().add(0.55));
-  material.colorNode = twig.rgb.mul(mix(0.75, 1.35, hash(instanceIndex))).mul(depth);
+  const depth =
+    range === "near" ? vec3(1) : vec3(0.42, 0.56, 0.36).mul(uv().y.oneMinus().add(0.55));
+  const albedo = twig.rgb.mul(mix(0.75, 1.35, hash(instanceIndex))).mul(depth);
+  material.colorNode = albedo;
+  material.emissiveNode = skyLight(albedo, normalLocal.y);
   // needles thinner than a pixel average out to nothing far away: thicken them
   const thicker = range === "near" ? positionView.z.negate().div(45).add(1).min(4) : float(1.4);
   material.opacityNode = twig.a.mul(thicker);

@@ -17,6 +17,7 @@ import {
   varying,
   vec3,
 } from "three/tsl";
+import { skyLight } from "../daylight";
 import { besideRoad, inTown, type Track } from "../../sim/track";
 
 const STRETCH = 8; // points of the road
@@ -135,8 +136,9 @@ function grassMaterial() {
   ).add(place.xyz);
   const dry = varying(look.y);
   const tip = mix(color(0x6f7a35), color(0xb59c5c), dry.mul(dry));
-  material.colorNode = mix(tip.mul(0.28), tip, uv().y);
+  const albedo = mix(tip.mul(0.28), tip, uv().y);
+  material.colorNode = albedo;
+  material.emissiveNode = skyLight(albedo, float(1));
   material.normalNode = transformNormalToView(vec3(0, 1, 0)); // lit like the ground under it
-  material.opacityNode = float(1);
   return material;
 }

@@ -16,8 +16,9 @@ import type { Assets } from "./assets";
 import { hazeTint, skyTint } from "./daylight";
 
 /** Where the sun is in the picture, raised a little so that it reaches the road. */
-const SUN = new THREE.Vector3(0.81, 0.46, 0.59).normalize();
-const SHADOW_RANGE = 60; // metres around the car
+export const SUN = new THREE.Vector3(0.81, 0.46, 0.59).normalize();
+const SHADOW_RANGE = 78; // metres around the car
+const SHADOW_STEP = 11; // metres: the shadows are drawn again after this distance
 
 export function addSky(scene: THREE.Scene, { sky, light }: Assets): THREE.DirectionalLight {
   sky.mapping = THREE.EquirectangularReflectionMapping;
@@ -34,15 +35,23 @@ export function addSky(scene: THREE.Scene, { sky, light }: Assets): THREE.Direct
   Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 320 });
   sun.shadow.normalBias = 0.06;
   sun.shadow.bias = -0.0004;
+  sun.shadow.autoUpdate = false; // see aimSun
   scene.add(sun, sun.target);
   return sun;
 }
 
-/** Aim the shadow box at a point: the shadows are only drawn around it. */
+/** Draw the shadows around a point, but only when it is far enough from the last one. */
 export function aimSun(sun: THREE.DirectionalLight, x: number, y: number, z: number) {
-  sun.target.position.set(x, y, z);
-  sun.position.copy(sun.target.position).addScaledVector(SUN, 160);
+  const { position } = sun.target;
+  if (Math.hypot(position.x - x, position.z - z) < SHADOW_STEP) return;
+  position.set(x, y, z);
+  sun.position.copy(position).addScaledVector(SUN, 160);
+  sun.shadow.needsUpdate = true;
 }
+
+/** Draw them again soon, whatever the distance: something else changed. */
+export const forgetShadows = (sun: THREE.DirectionalLight) =>
+  void sun.target.position.set(1e6, 0, 0);
 
 /** The haze takes the colour of the sky behind it: warm towards the sun, blue away. */
 function haze() {

@@ -4,14 +4,15 @@ import type { Assets } from "./assets";
 import { postProcessing } from "./postProcessing";
 import { addSky } from "./sky";
 
-const SHARPEST = 1.5; // pixels drawn per pixel of the page, on a dense screen
+/** Pixels drawn at scale 1: full screen costs the same as a window. */
+const PIXELS = 1_600_000;
 
 export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1600);
   readonly sun: THREE.DirectionalLight;
   readonly renderer: THREE.WebGPURenderer;
-  /** Share of the full resolution, lowered when the GPU is late. */
+  /** Of the resolution: lowered when the GPU is late. */
   scale = 1;
 
   private readonly pipeline: THREE.RenderPipeline;
@@ -34,7 +35,8 @@ export class View {
 
   /** Fill the window. */
   fit() {
-    this.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, SHARPEST) * this.scale);
+    const budget = Math.sqrt(PIXELS / (innerWidth * innerHeight));
+    this.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, budget * this.scale));
   }
 
   resize(width: number, height: number, pixelRatio: number) {

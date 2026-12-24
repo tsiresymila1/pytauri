@@ -18,7 +18,6 @@ export class TrafficCars {
   readonly group = new THREE.Group();
   private readonly kinds: Record<Kind, THREE.InstancedMesh[]>;
   private readonly wheels: THREE.InstancedMesh[];
-  private readonly shades: THREE.InstancedMesh;
   private readonly place = new THREE.Object3D();
   private readonly wheel = new THREE.Object3D();
   private readonly color = new THREE.Color();
@@ -28,28 +27,16 @@ export class TrafficCars {
       model.getObjectByName(name)!.children.map((part) => this.instance(part as THREE.Mesh, count));
     this.kinds = { saloon: instanced("saloon", MAX), van: instanced("van", MAX) };
     this.wheels = instanced("wheel", MAX * 8);
-    const shade = new THREE.MeshBasicNodeMaterial({
-      color: 0,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    });
-    this.shades = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1.7, 4).rotateX(-Math.PI / 2),
-      shade,
-      MAX * 2,
-    );
-    this.shades.frustumCulled = false;
-    this.group.add(this.shades);
     this.place.rotation.order = "YXZ";
     this.place.add(this.wheel);
   }
 
-  update(all: Vehicle[], from: { x: number; z: number }) {
+  /** Returns the ones that are near enough to be drawn. */
+  update(all: Vehicle[], from: { x: number; z: number }): Vehicle[] {
     const vehicles = all.filter((v) => Math.hypot(v.x - from.x, v.z - from.z) < VISIBLE);
     const used = { saloon: 0, van: 0 };
     let wheels = 0;
-    vehicles.forEach((v, i) => {
+    vehicles.forEach((v) => {
       this.place.position.set(v.x, v.y, v.z);
       this.place.rotation.set(v.pitch, v.yaw, 0);
       this.place.updateMatrixWorld();
@@ -58,16 +45,11 @@ export class TrafficCars {
       for (const z of WHEELS[v.kind].axles)
         for (const side of [1, -1])
           this.putWheel(wheels++, side * WHEELS[v.kind].track, z, side, v);
-      this.wheel.position.set(0, 0.02, 0);
-      this.wheel.rotation.x = 0;
-      this.wheel.scale.x = 1;
-      this.wheel.updateMatrixWorld();
-      this.shades.setMatrixAt(i, this.wheel.matrixWorld);
     });
     for (const kind of ["saloon", "van"] as const)
       for (const part of this.kinds[kind]) show(part, used[kind]);
     for (const part of this.wheels) show(part, wheels);
-    show(this.shades, vehicles.length);
+    return vehicles;
   }
 
   private put(part: THREE.InstancedMesh, slot: number, v: Vehicle) {
@@ -95,7 +77,6 @@ export class TrafficCars {
     const mesh = new THREE.InstancedMesh(part.geometry, materialOf(part), count);
     mesh.name = part.name;
     mesh.receiveShadow = true;
-    mesh.castShadow = part.name.endsWith("paint"); // enough for the outline
     mesh.frustumCulled = false; // they are all over the road
     this.group.add(mesh);
     return mesh;

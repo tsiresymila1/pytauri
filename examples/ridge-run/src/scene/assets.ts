@@ -33,7 +33,7 @@ function mergeAll(group: THREE.Object3D) {
  * driver (virtual machines), Mesa takes minutes to compile it, and WebKit hides which
  * driver draws.
  */
-const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 8;
+const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 4;
 
 export type Assets = Awaited<ReturnType<typeof loadAssets>>;
 

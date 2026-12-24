@@ -1,4 +1,4 @@
-// The halo around the lamps and the reflections of the sun, in one small extra pass: the
+// The halo around the lamps and the reflections of the sun, in two small extra passes: the
 // bloom of three.js needs a dozen, which took half of the time of a frame.
 import * as THREE from "three/webgpu";
 import { luminance, rtt, screenUV, smoothstep, vec2, vec3 } from "three/tsl";
@@ -21,7 +21,8 @@ export function glow(picture: TextureNode, strength: number): Node<"vec3"> {
       sum = sum.add(bright.sample(screenUV.add(offset)).rgb.div(ring + 1)); // fades outwards
     }
   });
-  return sum.div(TAPS).mul(strength);
+  // blurred in the small picture too: the large one only reads it once
+  return rtt(sum.div(TAPS), SIZE[0], SIZE[1], { type: THREE.HalfFloatType }).rgb.mul(strength);
 }
 
 /** Four readings for each pixel, so that small lamps do not flicker. */

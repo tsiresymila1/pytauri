@@ -2,7 +2,6 @@
 import * as THREE from "three/webgpu";
 import {
   attribute,
-  float,
   luminance,
   mix,
   normalWorldGeometry,
@@ -13,6 +12,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Assets } from "../assets";
+import { skyLight } from "../daylight";
 import { bumps, bumpyNormal } from "./textures";
 
 export function terrainMaterial({ grass, dryGrass, rock, gravel }: Assets) {
@@ -42,12 +42,13 @@ export function terrainMaterial({ grass, dryGrass, rock, gravel }: Assets) {
   );
   const earth = mix(meadow, mix(stones, vec3(luminance(stones)), 0.6), steep);
 
-  const material = new THREE.MeshStandardNodeMaterial();
-  material.colorNode = mix(
+  const material = new THREE.MeshLambertNodeMaterial();
+  const albedo = mix(
     earth,
     texture(gravel.color, flat.div(2.2)).rgb.mul(vec3(0.42, 0.37, 0.29)),
     roadside.mul(0.85),
   );
+  material.colorNode = albedo;
   material.normalNode = bumpyNormal(
     mix(
       bumps(grass.normal, flat.div(3.1)).mul(0.7),
@@ -55,6 +56,6 @@ export function terrainMaterial({ grass, dryGrass, rock, gravel }: Assets) {
       steep,
     ),
   );
-  material.roughnessNode = float(0.95);
+  material.emissiveNode = skyLight(albedo, normalWorldGeometry.y);
   return material;
 }

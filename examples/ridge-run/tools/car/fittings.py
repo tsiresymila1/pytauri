@@ -24,12 +24,15 @@ def parts(skin: Mesh) -> Iterator[Part]:
         "chrome",
         _both_sides(ellipsoid((0.15, 0.076, 0.012), (0.90, 0.965, 0.446)), _exhaust()),
     )
+    # the rear stands on its own under the bumper, between the tyres
+    yield "plastic", box((1.18, 0.13, 0.42), (0, 0.425, -1.82), 0.03, tilt=0.16)
+    yield "plastic", box((1.10, 0.10, 0.95), (0, 0.33, -1.25), 0.02)
     yield "plate", box((0.50, 0.11, 0.008), (0, 0.585, -2.088), 0.003)
     yield (
         "plastic",
         join(
             *(
-                beam((x, 0.24, -1.92), (x, 0.33, -2.06), (0.012, 0.10))
+                beam((x, 0.38, -1.95), (x, 0.42, -2.07), (0.012, 0.05))
                 for x in (-0.3, -0.1, 0.1, 0.3)
             )
         ),
@@ -132,5 +135,5 @@ def _exhaust() -> Mesh:
     backwards = [1, 1, -1]  # from the x axis to the tail of the car
     return placed(
         Mesh(v[:, [2, 1, 0]] * backwards, n[:, [2, 1, 0]] * backwards, pipe.faces),
-        (0.40, 0.335, -1.95),
+        (0.42, 0.425, -1.99),
     )

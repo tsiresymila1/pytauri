@@ -4,10 +4,13 @@ import type { Track } from "../sim/track";
 import type { Assets } from "./assets";
 import { Cameras, type ViewName } from "./cameras";
 import { Cars } from "./cars";
-import { aimSun } from "./sky";
+import { aimSun, forgetShadows } from "./sky";
 import { TrafficCars } from "./traffic/trafficCars";
+import { VehicleShadows } from "./vehicleShadows";
 import type { View } from "./view";
 import { World } from "./world";
+
+const SIZES = { saloon: { tall: 1.25, axle: 1.32 }, van: { tall: 2.05, axle: 1.5 } }; // metres
 
 export class Stage {
   private readonly view: View;
@@ -15,6 +18,7 @@ export class Stage {
   private readonly cars: Cars;
   private readonly traffic: TrafficCars;
   private readonly cameras: Cameras;
+  private readonly shadows = new VehicleShadows();
   private world: World | null = null;
 
   constructor(view: View, assets: Assets) {
@@ -23,7 +27,7 @@ export class Stage {
     this.cars = new Cars(view.scene, assets);
     this.traffic = new TrafficCars(assets.traffic);
     this.cameras = new Cameras(view.camera);
-    view.scene.add(this.traffic.group);
+    view.scene.add(this.traffic.group, this.shadows.mesh);
   }
 
   /** Another road, in place of the current one. */
@@ -35,6 +39,7 @@ export class Stage {
     }
     this.world = world;
     this.view.scene.add(world.group);
+    forgetShadows(this.view.sun);
   }
 
   /** Another race on this road. */
@@ -63,12 +68,16 @@ export class Stage {
     const pose = race.pose(t);
     this.cars.movePlayer(car, pose, input, dt);
     this.cars.moveGhost(race.ghostPose());
-    this.traffic.update(race.traffic.vehicles, pose);
+    const others = this.traffic.update(race.traffic.vehicles, pose);
+    this.shadows.update([
+      { ...pose, pitch: car.pitch, ...SIZES.saloon },
+      ...others.map((v) => ({ ...v, ...SIZES[v.kind] })),
+    ]);
     this.cameras.shock(car.hit);
     this.cameras.follow(car, pose, dt);
-    const [x, z] = [pose.x + Math.sin(pose.yaw) * 25, pose.z + Math.cos(pose.yaw) * 25];
+    this.world!.update(this.view.camera); // first: the shadows are those of what is shown
+    const [x, z] = [pose.x + Math.sin(pose.yaw) * 35, pose.z + Math.cos(pose.yaw) * 35];
     aimSun(this.view.sun, x, pose.y, z);
-    this.world!.update(this.view.camera);
     this.view.render();
   }
 }
