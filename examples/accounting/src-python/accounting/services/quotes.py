@@ -6,7 +6,7 @@ from sqlmodel import Session, func, select
 
 from accounting.errors import LedgerError, check_date
 from accounting.models import Contact, Invoice, Quote, QuoteLine
-from accounting.services.invoices import InvoiceLineIn, invoice_totals, issue_invoice
+from accounting.services.invoices import InvoiceLineIn, check_currency, invoice_totals, issue_invoice
 
 STATUSES = ("draft", "sent", "accepted", "refused", "invoiced")
 
@@ -20,7 +20,13 @@ class QuoteLineIn:
 
 
 def create_quote(
-    s: Session, contact_id: int, date: str, valid_until: str, lines: list[QuoteLineIn]
+    s: Session,
+    contact_id: int,
+    date: str,
+    valid_until: str,
+    lines: list[QuoteLineIn],
+    currency: str = "EUR",
+    rate: float = 1.0,
 ) -> Quote:
     check_date(date)
     check_date(valid_until)
@@ -31,12 +37,14 @@ def create_quote(
         raise LedgerError("choose a customer")
     if not lines:
         raise LedgerError("a quote needs at least one line")
-    ht, vat = invoice_totals(
+    currency, rate = check_currency(currency, rate)
+    ht_fx, vat_fx = invoice_totals(
         [
             InvoiceLineIn(x.description, x.quantity, x.unit_price, x.vat_rate)
             for x in lines
         ]
     )
+    ht, vat = round(ht_fx * rate), round(vat_fx * rate)
     year = date[:4]
     count = s.exec(
         select(func.count())
@@ -51,6 +59,9 @@ def create_quote(
         total_ht=ht,
         total_vat=vat,
         total_ttc=ht + vat,
+        currency=currency,
+        rate=rate,
+        total_ttc_fx=ht_fx + vat_fx,
     )
     s.add(quote)
     s.flush()
@@ -103,6 +114,8 @@ def to_invoice(s: Session, quote_id: int, date: str, due: str) -> Invoice:
             InvoiceLineIn(x.description, x.quantity, x.unit_price, x.vat_rate)
             for x in lines
         ],
+        quote.currency,
+        quote.rate,
     )
     quote.status = "invoiced"
     quote.invoice_id = invoice.id

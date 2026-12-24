@@ -4,6 +4,8 @@ from datetime import date as _date
 
 from sqlmodel import Session, col, select
 
+from accounting.services.invoices import remaining_ttc
+
 from accounting.models import Company, Contact, Invoice
 
 LEVELS = (
@@ -47,7 +49,7 @@ def overdue(s: Session, as_of: str) -> list[dict]:
             {
                 "number": inv.number,
                 "due": inv.due,
-                "amount": inv.total_ttc,
+                "amount": remaining_ttc(s, inv),
                 "days_late": late,
                 "level": level_for(late),
             }

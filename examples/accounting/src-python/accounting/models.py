@@ -2,6 +2,7 @@
 
 from typing import Optional
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 KINDS = ("asset", "liability", "equity", "revenue", "expense")
@@ -49,6 +50,10 @@ class Line(SQLModel, table=True):
     credit: int = 0
     letter: Optional[str] = Field(default=None, index=True, max_length=4)
     """Lettrage: lines of a third that cancel each other share a letter."""
+    currency: str = Field(default="", max_length=3)
+    """Foreign currency of the line ('' = the company's base currency)."""
+    fx_amount: int = 0
+    """Amount in `currency` (cents), on the side given by debit or credit. 0 for base lines."""
 
 
 class Invoice(SQLModel, table=True):
@@ -89,6 +94,9 @@ class Quote(SQLModel, table=True):
     total_vat: int
     total_ttc: int
     invoice_id: Optional[int] = Field(default=None, foreign_key="invoice.id")
+    currency: str = Field(default="EUR", max_length=3)
+    rate: float = 1.0
+    total_ttc_fx: int = 0
 
 
 class QuoteLine(SQLModel, table=True):
@@ -140,6 +148,8 @@ class Company(SQLModel, table=True):
     vat_number: str = ""
     email: str = ""
     iban: str = ""
+    logo: str = ""
+    """The logo as a data URL (PNG or JPEG), printed at the top of the invoices."""
     legal_mention: str = "Indemnité forfaitaire de 40 € pour frais de recouvrement en cas de retard de paiement (art. L441-10 C. com.)."
 
 
@@ -164,6 +174,8 @@ class User(SQLModel, table=True):
     role: str = "reader"
     password_hash: str = ""
     active: bool = True
+    photo: str = ""
+    """The profile photo as a data URL (PNG or JPEG)."""
 
 
 class Product(SQLModel, table=True):
@@ -194,6 +206,9 @@ class PurchaseInvoice(SQLModel, table=True):
     paid: bool = Field(default=False, index=True)
     entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
     payment_entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+    currency: str = Field(default="EUR", max_length=3)
+    rate: float = 1.0
+    total_ttc_fx: int = 0
 
 
 class Payment(SQLModel, table=True):
@@ -244,3 +259,71 @@ class Payslip(SQLModel, table=True):
     paid: bool = Field(default=False, index=True)
     entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
     payment_entry_id: Optional[int] = Field(default=None, foreign_key="entry.id")
+
+
+class Attachment(SQLModel, table=True):
+    """A supporting document (justificatif): a scan or photo of an invoice, receipt or statement,
+    kept as proof. The file lives in ~/Documents/Accounting/justificatifs/<year>/."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    date: str = Field(index=True)
+    reference: str = ""
+    """What it proves: an invoice or supplier number, an entry reference, a bank line…"""
+    label: str = ""
+    filename: str
+    path: str
+
+
+class Setting(SQLModel, table=True):
+    """One parameter of the company file (country, currency, modules). Values are text."""
+
+    key: str = Field(primary_key=True, max_length=60)
+    value: str = ""
+
+
+class BudgetLine(SQLModel, table=True):
+    """Budget of one revenue or expense account for one month of a year (cents)."""
+
+    __table_args__ = (UniqueConstraint("year", "account_id", "month"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    year: int = Field(index=True)
+    account_id: int = Field(foreign_key="account.id", index=True)
+    month: int  # 1..12
+    amount: int = 0
+
+
+class AnalyticAxis(SQLModel, table=True):
+    """An analytical axis (project, department, activity...). Created by the company."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(unique=True, max_length=20)
+    name: str
+
+
+class AnalyticSection(SQLModel, table=True):
+    """A section of an axis (one project, one department...)."""
+
+    __table_args__ = (UniqueConstraint("axis_id", "code"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    axis_id: int = Field(foreign_key="analyticaxis.id", index=True)
+    code: str = Field(max_length=20)
+    name: str
+
+
+class AnalyticAllocation(SQLModel, table=True):
+    """Part of a journal line charged to a section. `amount` is signed like the line (debit − credit)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    line_id: int = Field(foreign_key="line.id", index=True)
+    section_id: int = Field(foreign_key="analyticsection.id", index=True)
+    amount: int
+
+
+class ExchangeRate(SQLModel, table=True):
+    """Foreign units per 1 base unit, from `day` on (micro-units: 1.08 USD → 1_080_000)."""
+
+    __table_args__ = (UniqueConstraint("currency", "day"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    currency: str = Field(index=True, max_length=3)
+    day: str = Field(index=True)  # ISO date
+    rate_micro: int

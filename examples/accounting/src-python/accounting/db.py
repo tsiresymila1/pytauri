@@ -15,9 +15,24 @@ write_lock = threading.Lock()
 """SQLite takes one writer at a time: serialize the commands that write."""
 
 
+_path: Path | None = None
+"""The database file in use (backups copy it)."""
+PENDING_RESTORE = "pending-restore.sqlite"
+"""A restored copy waiting for the next start: it replaces the database before it is opened."""
+
+
 def init(path: Path) -> None:
     """Open (or create) the database at `path`; fast SQLite settings; seed the chart."""
-    global _engine
+    global _engine, _path
+    _path = path
+    pending = path.with_name(PENDING_RESTORE)
+    if pending.is_file():
+        # a restore was asked while the app ran: apply it now, keep the previous file aside
+        if path.exists():
+            path.replace(path.with_name(path.name + ".before-restore"))
+        for suffix in ("-wal", "-shm"):
+            path.with_name(path.name + suffix).unlink(missing_ok=True)
+        pending.replace(path)
     _engine = create_engine(
         f"sqlite:///{path}", connect_args={"check_same_thread": False}
     )
@@ -55,6 +70,18 @@ def _migrate(engine: Engine) -> None:
     wanted = {
         "entry": {"journal": "VARCHAR(3) NOT NULL DEFAULT 'OD'"},
         "line": {"letter": "VARCHAR(4)"},
+        "quote": {
+            "currency": "VARCHAR(3) NOT NULL DEFAULT 'EUR'",
+            "rate": "FLOAT NOT NULL DEFAULT 1.0",
+            "total_ttc_fx": "INTEGER NOT NULL DEFAULT 0",
+        },
+        "purchaseinvoice": {
+            "currency": "VARCHAR(3) NOT NULL DEFAULT 'EUR'",
+            "rate": "FLOAT NOT NULL DEFAULT 1.0",
+            "total_ttc_fx": "INTEGER NOT NULL DEFAULT 0",
+        },
+        "company": {"logo": "TEXT NOT NULL DEFAULT ''"},
+        "user": {"photo": "TEXT NOT NULL DEFAULT ''"},
         "invoice": {
             "kind": "VARCHAR NOT NULL DEFAULT 'invoice'",
             "refers_to": "INTEGER",
@@ -76,3 +103,22 @@ def _migrate(engine: Engine) -> None:
                     "UPDATE entry SET journal = 'VT' WHERE reference LIKE 'F%' AND journal = 'OD'"
                 )
             )
+
+
+def backup_to(target: Path) -> None:
+    """A consistent copy of the database while it is in use (SQLite backup API)."""
+    import sqlite3  # noqa: PLC0415
+
+    assert _path is not None, "database not initialised"
+    src = sqlite3.connect(_path)
+    dst = sqlite3.connect(target)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+
+def pending_restore_path() -> Path:
+    assert _path is not None, "database not initialised"
+    return _path.with_name(PENDING_RESTORE)

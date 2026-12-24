@@ -90,13 +90,13 @@ function ProductDialog({ product, onClose, onDone }: { product: Product | null; 
       <form className="form" onSubmit={submit}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-2">
-          <Field label="Code"><input value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
-          <Field label="Unité"><input value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
+          <Field label="Code" help="Référence unique de l’article, utilisée sur les factures."><input value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
+          <Field label="Unité" help="Unité de vente : pièce, heure, kg…"><input value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
         </div>
-        <Field label="Libellé" wide><input value={label} onChange={(e) => setLabel(e.target.value)} required /></Field>
+        <Field label="Libellé" help="Désignation de l’article, reprise sur les factures." wide><input value={label} onChange={(e) => setLabel(e.target.value)} required /></Field>
         <div className="grid-2">
-          <Field label="Prix HT"><input className="num" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required /></Field>
-          <Field label="TVA">
+          <Field label="Prix HT" help="Prix de vente hors taxes, par unité."><input className="num" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required /></Field>
+          <Field label="TVA" help="Taux de TVA appliqué à l’article sur les factures.">
             <select value={vat} onChange={(e) => setVat(Number(e.target.value))}>
               {VAT_RATES.map((v) => <option key={v} value={v}>{v} %</option>)}
             </select>

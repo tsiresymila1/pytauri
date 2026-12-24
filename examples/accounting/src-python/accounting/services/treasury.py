@@ -5,6 +5,7 @@ from datetime import date as _date
 from sqlmodel import Session, func, select
 
 from accounting.models import Account, Contact, Invoice, Line, PurchaseInvoice
+from accounting.services.invoices import remaining_ttc
 
 
 def bank_balance(s: Session) -> int:
@@ -26,7 +27,7 @@ def open_items(s: Session, today: str) -> dict[str, list[dict]]:
             "number": inv.number,
             "third": names.get(inv.contact_id, "?"),
             "due": inv.due,
-            "amount": inv.total_ttc,
+            "amount": remaining_ttc(s, inv),
             "late": inv.due < today,
         }
         for inv in s.exec(

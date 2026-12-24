@@ -12,7 +12,7 @@ from accounting import db
 from accounting.api.common import command, fail
 from accounting.errors import LedgerError
 from accounting.models import Account, Company, Entry, Line
-from accounting.services import closing, reports, tax
+from accounting.services import closing, reports, statements_pcg, tax
 
 
 class Year(BaseModel):
@@ -65,6 +65,18 @@ def income_statement(body: YearOpt) -> dict[str, Any]:
 def balance_sheet(body: YearOpt) -> dict[str, Any]:
     with db.session() as s:
         return reports.balance_sheet(s, body.year)
+
+
+@command(perm="read")
+def bilan_pcg(body: YearOpt) -> dict[str, Any]:
+    with db.session() as s:
+        return statements_pcg.bilan_pcg(s, body.year)
+
+
+@command(perm="read")
+def compte_resultat_pcg(body: YearOpt) -> dict[str, Any]:
+    with db.session() as s:
+        return statements_pcg.compte_resultat_pcg(s, body.year)
 
 
 @command(perm="read")
@@ -175,3 +187,29 @@ def export_fec(body: YearOpt) -> str:
     path = out_dir / f"{siren}FEC{year}1231.txt"
     path.write_bytes(text.encode("utf-8"))
     return str(path)
+
+
+@command(perm="read")
+def dashboard_monthly(body: Year) -> list[dict[str, Any]]:
+    """Revenue and expenses of each month of the year (the P&L, year-end closing excluded)."""
+    year = int(body.year)
+    months = [{"month": f"{year}-{m:02d}", "revenue": 0, "expense": 0} for m in range(1, 13)]
+    with db.session() as s:
+        q = (
+            select(Entry.date, Account.kind, Line.debit, Line.credit)
+            .join(Line, Line.entry_id == Entry.id)
+            .join(Account, Account.id == Line.account_id)
+            .where(
+                Entry.date >= f"{year}-01-01",
+                Entry.date < f"{year + 1}-01-01",
+                Entry.kind == "normal",
+                Account.kind.in_(["revenue", "expense"]),
+            )
+        )
+        for day, kind, debit, credit in s.exec(q):
+            row = months[int(day[5:7]) - 1]
+            if kind == "revenue":
+                row["revenue"] += credit - debit
+            else:
+                row["expense"] += debit - credit
+    return months

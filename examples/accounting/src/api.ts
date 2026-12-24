@@ -4,13 +4,14 @@ import { pyInvoke } from "pytauri-next";
 export type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
 export type Account = { id: number; code: string; name: string; kind: Kind };
 export type Contact = { id: number; name: string; is_customer: boolean; is_supplier: boolean; email: string; tax_id: string };
-export type EntryLine = { code: string; name: string; debit: number; credit: number };
+export type EntryLine = { id: number; code: string; name: string; debit: number; credit: number; analytic: { axis: string; section: string; amount: number }[] };
 export type Entry = { id: number; date: string; label: string; reference: string; journal: string; lines: EntryLine[] };
 export const JOURNALS: Record<string, string> = { VT: "Ventes", AC: "Achats", BQ: "Banque", OD: "Opérations diverses" };
 export type Aged = { contact: string; buckets: number[]; total: number };
 export type QuoteLine = { description: string; quantity: number; unit_price: number; vat_rate: number };
 export type Quote = {
   id: number; number: string; contact_id: number; contact: string; date: string; valid_until: string;
+  currency: string; rate: number; total_ttc_fx: number;
   status: "draft" | "sent" | "accepted" | "refused" | "invoiced"; total_ht: number; total_vat: number; total_ttc: number;
   invoice_id: number | null; lines: QuoteLine[];
 };
@@ -21,14 +22,14 @@ export type Reminder = {
   invoices: { number: string; due: string; amount: number; days_late: number; level: string }[];
 };
 export type Role = "admin" | "accountant" | "reader";
-export type User = { id: number; username: string; full_name: string; role: Role; role_label: string; active: boolean };
+export type User = { id: number; username: string; full_name: string; role: Role; role_label: string; active: boolean; photo?: string };
 export type AuthState = { has_users: boolean; user: User | null };
 export type Asset = { id: number; label: string; acquired: string; cost: number; years: number; account_code: string; yearly: number };
 export type InvoiceLine = { id: number; description: string; quantity: number; unit_price: number; vat_rate: number };
 export type Invoice = {
   id: number; number: string; contact: string; contact_id: number; date: string; due: string;
   total_ht: number; total_vat: number; total_ttc: number; paid: boolean; lines: InvoiceLine[];
-  kind: "invoice" | "credit"; credited: boolean; refers_to: number | null;
+  kind: "invoice" | "credit"; credited: boolean; refers_to: number | null; refers_number: string | null;
   currency: string; rate: number; total_ttc_fx: number;
 };
 export const PAYMENT_MODES: Record<string, string> = {
@@ -55,6 +56,8 @@ export type Payslip = {
   id: number; employee_id: number; employee: string; period: string; date: string; gross: number;
   employee_charges: number; employer_charges: number; withholding: number; net: number; paid: boolean;
 };
+export type Paged<T> = { rows: T[]; total: number };
+export type PaymentsPage = Paged<Payment> & { in_total: number; out_total: number };
 export type Forecast = {
   balance: number; months: { month: string; in: number; out: number; end: number }[];
   later_in: number; later_out: number; today: string;
@@ -68,7 +71,9 @@ export type Balance = {
 };
 export type Company = {
   name: string; address: string; siret: string; vat_number: string; email: string; iban: string; legal_mention: string;
+  logo?: string;
 };
+export type Attachment = { id: number; date: string; reference: string; label: string; filename: string; path: string };
 export type Ca3 = {
   start: string; end: string; sales: { rate: number; base: number; vat: number }[]; base_total: number;
   collected: number; deductible: number; due: number; journal_collected: number; consistent: boolean;
@@ -84,6 +89,15 @@ export type Dashboard = {
 };
 export type LedgerRow = { date: string; label: string; reference: string; debit: number; credit: number; balance: number };
 
+/** Parameters of the company file (keys in services/settings.py). */
+export type Settings = Record<string, string>;
+export type BudgetRow = { code: string; name: string; kind: string; budget: number; actual: number; gap: number };
+export type BudgetReport = { year: number; rows: BudgetRow[] };
+export type Axis = { code: string; name: string; sections: { code: string; name: string }[] };
+export type SectionReport = { axis: string; sections: { code: string; name: string; amount: number }[] };
+export type ExchangeRate = { currency: string; day: string; rate: number };
+export type Ca3FrResult = { start: string; end: string; lines: Record<string, number>; unconfirmed: string[] };
+
 export const api = {
   authState: () => pyInvoke<AuthState>("auth_state"),
   setup: (body: { username: string; full_name: string; password: string }) => pyInvoke<User>("auth_setup", body),
@@ -95,19 +109,22 @@ export const api = {
   accounts: () => pyInvoke<Account[]>("accounts"),
   contacts: () => pyInvoke<Contact[]>("contacts"),
   contactSave: (c: Partial<Contact> & { name: string }) => pyInvoke<Contact>("contact_save", c),
-  entries: (year?: string) => pyInvoke<Entry[]>("entries", { year: year ?? null }),
+  entries: (year?: string, page = 0, size = 25) => pyInvoke<Paged<Entry>>("entries", { year: year ?? null, page, size }),
   entryPost: (body: { date: string; label: string; reference?: string; journal?: string; lines: { code: string; debit: number; credit: number }[] }) =>
     pyInvoke<{ id: number }>("entry_post", body),
-  invoices: (year?: string) => pyInvoke<Invoice[]>("invoices", { year: year ?? null }),
+  invoices: (year?: string, page = 0, size = 25, kind?: "invoice" | "credit") =>
+    pyInvoke<Paged<Invoice>>("invoices", { year: year ?? null, page, size, kind: kind ?? null }),
   invoiceIssue: (body: { contact_id: number; date: string; due: string; currency: string; rate: number;
     lines: { description: string; quantity: number; unit_price: number; vat_rate: number }[] }) =>
     pyInvoke<{ id: number; number: string }>("invoice_issue", body),
   invoicePay: (id: number, date: string, mode: string) => pyInvoke<{ id: number; number: string }>("invoice_pay", { id, date, mode }),
-  purchases: (year?: string) => pyInvoke<PurchaseInvoice[]>("purchases", { year: year ?? null }),
-  purchaseCreate: (body: { contact_id: number; date: string; due: string; number: string; label: string; account_code: string; ht: number; vat_rate: number }) =>
+  purchases: (year?: string, page = 0, size = 25) =>
+    pyInvoke<Paged<PurchaseInvoice>>("purchases", { year: year ?? null, page, size }),
+  purchaseCreate: (body: { contact_id: number; date: string; due: string; number: string; label: string; account_code: string; ht: number; vat_rate: number; currency: string; rate: number }) =>
     pyInvoke<{ id: number; number: string }>("purchase_create", body),
   purchasePay: (id: number, date: string, mode: string) => pyInvoke<{ id: number; number: string }>("purchase_pay", { id, date, mode }),
-  payments: (year?: string) => pyInvoke<Payment[]>("payments", { year: year ?? null }),
+  payments: (year?: string, page = 0, size = 25) =>
+    pyInvoke<PaymentsPage>("payments", { year: year ?? null, page, size }),
   products: () => pyInvoke<Product[]>("products"),
   productSave: (p: Partial<Product> & { code: string; label: string; unit_price: number; vat_rate: number }) => pyInvoke<Product>("product_save", p),
   productDelete: (id: number) => pyInvoke<void>("product_delete", { id }),
@@ -120,19 +137,34 @@ export const api = {
   payslipCreate: (body: { employee_id: number; period: string; date: string; gross: number }) =>
     pyInvoke<{ id: number }>("payslip_create", body),
   payslipPay: (id: number, date: string) => pyInvoke<{ id: number }>("payslip_pay", { id, date }),
+  payslipPdf: (id: number) => pyInvoke<string>("payslip_pdf", { id }),
+  statementCsv: (contactId: number, year: string) => pyInvoke<string>("statement_csv", { contact_id: contactId, year }),
   dashboard: (year: string) => pyInvoke<Dashboard>("dashboard", { year }),
+  dashboardMonthly: (year: string) => pyInvoke<{ month: string; revenue: number; expense: number }[]>("dashboard_monthly", { year }),
   company: () => pyInvoke<Company>("company_get"),
   companySave: (c: Company) => pyInvoke<Company>("company_save", c),
   invoicePdf: (id: number) => pyInvoke<string>("invoice_pdf", { id }),
   invoicePreview: (id: number) => pyInvoke<string>("invoice_preview", { id }),
   accountSave: (a: { code: string; name: string; kind: Kind }) => pyInvoke<Account>("account_save", a),
   reveal: (path: string) => pyInvoke<void>("reveal", { path }),
+  companyLogoSave: (data: string) => pyInvoke<{ ok: boolean }>("company_logo_save", { data }),
+  backupCreate: () => pyInvoke<string>("backup_create"),
+  backupRestore: (data: string) => pyInvoke<{ ok: boolean; restart: boolean }>("backup_restore", { data }),
+  companyLogoRemove: () => pyInvoke<{ ok: boolean }>("company_logo_remove"),
+  profilePhotoSave: (data: string) => pyInvoke<{ ok: boolean }>("profile_photo_save", { data }),
+  attachments: (year?: string) => pyInvoke<Attachment[]>("attachments", { year: year ?? null }),
+  attachmentAdd: (body: { filename: string; data: string; date: string; reference: string; label: string }) =>
+    pyInvoke<Attachment>("attachment_add", body),
+  attachmentDelete: (id: number) => pyInvoke<void>("attachment_delete", { id }),
+  printers: () => pyInvoke<{ default: string | null; printers: string[] }>("printers"),
+  printFile: (path: string, printer: string | null) => pyInvoke<void>("print_file", { path, printer }),
   documentsDir: () => pyInvoke<string>("documents_dir"),
   exportFec: (year: string) => pyInvoke<string>("export_fec", { year }),
   aged: (asOf: string) => pyInvoke<Aged[]>("aged_receivables", { as_of: asOf }),
-  credit: (id: number, date: string, reason: string) => pyInvoke<{ id: number; number: string }>("invoice_credit", { id, date, reason }),
-  quotes: () => pyInvoke<Quote[]>("quotes"),
-  quoteCreate: (body: { contact_id: number; date: string; valid_until: string; lines: QuoteLine[] }) =>
+  credit: (id: number, date: string, reason: string, lines?: { description: string; quantity: number; unit_price: number; vat_rate: number }[]) =>
+    pyInvoke<{ id: number; number: string }>("invoice_credit", { id, date, reason, lines: lines ?? null }),
+  quotes: (page = 0, size = 25) => pyInvoke<Paged<Quote>>("quotes", { page, size }),
+  quoteCreate: (body: { contact_id: number; date: string; valid_until: string; currency: string; rate: number; lines: QuoteLine[] }) =>
     pyInvoke<{ id: number; number: string }>("quote_create", body),
   quoteStatus: (id: number, status: string) => pyInvoke<Quote>("quote_status", { id, status }),
   quoteToInvoice: (id: number, date: string, due: string) => pyInvoke<{ id: number; number: string }>("quote_to_invoice", { id, date, due }),
@@ -155,6 +187,28 @@ export const api = {
   balance: (year?: string) => pyInvoke<Balance>("balance_sheet", { year: year ?? null }),
   ledger: (code: string, year?: string) => pyInvoke<{ code: string; name: string; rows: LedgerRow[]; balance: number }>("ledger_of", { code, year: year ?? null }),
   exportCsv: (report: "trial-balance" | "entries", year?: string) => pyInvoke<string>("export_csv", { report, year: year ?? null }),
+  // --- parameters, modules --------------------------------------------------------
+  settings: () => pyInvoke<Settings>("get_settings"),
+  settingsSave: (values: Partial<Settings>) => pyInvoke<Settings>("save_settings", values),
+  // --- budget ---------------------------------------------------------------------
+  budgetSave: (year: number, lines: { code: string; month: number; amount: number }[]) =>
+    pyInvoke<number>("save_budget", { year, lines }),
+  budgetVsActual: (year: number) => pyInvoke<BudgetReport>("budget_vs_actual", { year }),
+  budgetGrid: (year: number) => pyInvoke<Record<string, number[]>>("budget_grid", { year }),
+  // --- analytics ------------------------------------------------------------------
+  axes: () => pyInvoke<Axis[]>("list_axes"),
+  axisCreate: (code: string, name: string) => pyInvoke<unknown>("create_axis", { code, name }),
+  sectionCreate: (axis: string, code: string, name: string) => pyInvoke<unknown>("create_section", { axis, code, name }),
+  allocateLine: (line_id: number, axis: string, parts: { section: string; amount: number }[]) =>
+    pyInvoke<number>("allocate_line", { line_id, axis, parts }),
+  sectionReport: (axis: string, year?: string) => pyInvoke<SectionReport>("section_report", { axis, year: year ?? null }),
+  // --- currencies -----------------------------------------------------------------
+  rates: () => pyInvoke<ExchangeRate[]>("exchange_rates"),
+  rateSet: (currency: string, day: string, rate: number) => pyInvoke<ExchangeRate>("set_exchange_rate", { currency, day, rate }),
+  revalue: (currency: string, day: string) => pyInvoke<number | null>("revalue_currency", { currency, day }),
+  // --- VAT return (France) ----------------------------------------------------------
+  ca3Fr: (body: { start: string; end: string; refund_requested: number; carried_credit: number; excise_credit: number; taxes_assimilees: number }) =>
+    pyInvoke<Ca3FrResult>("ca3_fr", body),
 };
 
 // --- formats ---------------------------------------------------------------------

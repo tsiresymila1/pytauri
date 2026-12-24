@@ -40,6 +40,7 @@ def _public(user: User) -> dict[str, Any]:
         "role": user.role,
         "role_label": service.ROLES[user.role],
         "active": user.active,
+        "photo": user.photo,
     }
 
 

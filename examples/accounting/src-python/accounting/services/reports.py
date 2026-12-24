@@ -9,6 +9,7 @@ from sqlmodel import Session, col, func, select
 
 from accounting.errors import LedgerError
 from accounting.models import Account, Entry, Invoice, Line
+from accounting.services.invoices import remaining_ttc
 from accounting.services.journal import is_closed
 
 
@@ -187,7 +188,7 @@ def dashboard(s: Session, year: str) -> dict:
         "cash": cash,
         "open_invoices": len(open_invoices),
         "overdue_invoices": len(overdue),
-        "overdue_amount": sum(i.total_ttc for i in overdue),
+        "overdue_amount": sum(remaining_ttc(s, i) for i in overdue),
     }
 
 
@@ -219,6 +220,7 @@ def aged_receivables(session: Session, as_of: str) -> list[dict]:
                 "total": 0,
             },
         )
-        row["buckets"][bucket] += inv.total_ttc
-        row["total"] += inv.total_ttc
+        owed = remaining_ttc(session, inv)
+        row["buckets"][bucket] += owed
+        row["total"] += owed
     return sorted(by_customer.values(), key=lambda r: -r["total"])

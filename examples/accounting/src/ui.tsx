@@ -1,8 +1,45 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { HelpPopover } from "./help";
+import { useCallback, useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
+import { getPageSize } from "./prefs";
+
+/** A list loaded one page at a time from the backend: `load(page, size)` gives {rows, total, ...}.
+ *  `data` is the current page's rows, `raw` the whole answer (totals of the list), `pager` the controls. */
+export function usePagedLoad<T, X = object>(
+  load: (page: number, size: number) => Promise<{ rows: T[]; total: number } & X>,
+  deps: unknown[] = [],
+) {
+  const [page, setPage] = useState(0);
+  const size = getPageSize();
+  // a new year or filter starts on the first page
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setPage(0), deps);
+  const res = useLoad(() => load(page, size), [...deps, page]);
+  const total = res.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / size));
+  useEffect(() => {
+    if (page >= pages) setPage(pages - 1);
+  }, [page, pages]);
+  const pager = total > size ? (
+    <nav className="pager" aria-label="Pages">
+      <span className="muted">{total} lignes · page {page + 1} / {pages}</span>
+      <Button variant="subtle" disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</Button>
+      <Button variant="subtle" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Suivant</Button>
+    </nav>
+  ) : null;
+  return {
+    data: res.data ? res.data.rows : null,
+    raw: res.data ?? null, // the whole answer: the rows of the page plus any list totals
+    total,
+    error: res.error,
+    reload: res.reload,
+    pager,
+  };
+}
+
 /** Pages a list: `rows` is the current page, `pager` the controls (none when one page). */
-export function usePaging<T>(items: T[] | null | undefined, size = 25) {
+export function usePaging<T>(items: T[] | null | undefined, size = getPageSize()) {
   const [page, setPage] = useState(0);
   const all = items ?? [];
   const pages = Math.max(1, Math.ceil(all.length / size));
@@ -36,10 +73,15 @@ export function Button(
   return <button type="button" {...props} className={`btn btn-${variant} ${props.className ?? ""}`} />;
 }
 
-export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+export function Field({ label, children, wide, help }: {
+  label: string; children: ReactNode; wide?: boolean; help?: string;
+}) {
   return (
     <label className={`field${wide ? " wide" : ""}`}>
-      <span>{label}</span>
+      <span className="field-label">
+        {label}
+        {help && <HelpPopover text={help} label={`Aide : ${label}`} />}
+      </span>
       {children}
     </label>
   );
@@ -120,6 +162,26 @@ export function Dialog({ title, onClose, children, wide }: {
   );
 }
 
+/** Keyboard entry in a form with lines (a grid): Enter goes to the next field of the grid,
+ *  Ctrl/Cmd+Enter saves the form. Enter in the header fields keeps its normal meaning. */
+export function gridKeys(e: ReactKeyboardEvent<HTMLFormElement>) {
+  if (e.key !== "Enter") return;
+  if (e.metaKey || e.ctrlKey) {
+    e.preventDefault();
+    e.currentTarget.requestSubmit();
+    return;
+  }
+  const target = e.target;
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+  if (!target.closest("tbody")) return;
+  const fields = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("tbody input, tbody select"));
+  const next = fields[fields.indexOf(target) + 1];
+  if (next) {
+    e.preventDefault();
+    next.focus();
+  }
+}
+
 /** Adds a catalogue item to a lines table: the item's label, price and VAT fill a new line. */
 export function ProductPick<T extends { id: number; code: string; label: string }>({ products, onPick }: {
   products: T[]; onPick: (product: T) => void;
@@ -152,3 +214,23 @@ export function Segmented<T extends string>({ value, onChange, options }: {
     </div>
   );
 }
+
+/** Revenue and expense bars per month, in plain HTML: fixed height, theme colours. */
+export function MonthlyBars({ data }: { data: { label: string; a: number; b: number }[] }) {
+  const max = Math.max(1, ...data.flatMap((d) => [d.a, d.b]));
+  const pct = (v: number) => (v > 0 ? Math.max(2, (v / max) * 100) : 0);
+  return (
+    <div className="chart" role="img" aria-label="Recettes et charges par mois">
+      {data.map((d) => (
+        <div className="chart-col" key={d.label}>
+          <div className="chart-bars">
+            <span className="chart-bar in" style={{ height: `${pct(d.a)}%` }} title={`${d.label} · recettes ${(d.a / 100).toFixed(2)} €`} />
+            <span className="chart-bar out" style={{ height: `${pct(d.b)}%` }} title={`${d.label} · charges ${(d.b / 100).toFixed(2)} €`} />
+          </div>
+          <span className="chart-label">{d.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+export { Hint, HelpPopover, Tip } from "./help";

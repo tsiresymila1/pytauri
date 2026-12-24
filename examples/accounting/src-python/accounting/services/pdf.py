@@ -4,7 +4,8 @@ from fpdf import FPDF
 from sqlmodel import Session, select
 
 from accounting.errors import LedgerError
-from accounting.models import Company, Contact, Invoice, InvoiceLine
+from accounting.models import Company, Contact, Employee, Invoice, InvoiceLine, Payslip
+from accounting.services.invoices import InvoiceLineIn, invoice_totals
 
 
 def _txt(value: str) -> str:
@@ -28,6 +29,13 @@ def _eur(cents: int) -> str:
     return _txt(f"{cents / 100:,.2f}".replace(",", " ").replace(".", ",") + " EUR")
 
 
+def _money(cents: int, code: str) -> str:
+    """EUR as "1 234,50 EUR"; another currency as "1 234,50 USD" (the same layout)."""
+    if code == "EUR":
+        return _eur(cents)
+    return _txt(f"{cents / 100:,.2f}".replace(",", " ").replace(".", ",") + f" {code}")
+
+
 def invoice_pdf(
     invoice: Invoice, contact: Contact, lines: list[InvoiceLine], company: Company
 ) -> bytes:
@@ -36,6 +44,13 @@ def invoice_pdf(
     pdf.add_page()
     pdf.set_margins(18, 18, 18)
 
+    if company.logo:
+        from io import BytesIO  # noqa: PLC0415
+
+        from accounting.services.documents import image_bytes  # noqa: PLC0415
+
+        pdf.image(BytesIO(image_bytes(company.logo)), x=18, y=14, h=18)
+        pdf.set_y(36)
     pdf.set_font("Helvetica", "B", 16)
     pdf.cell(
         0, 9, _txt(company.name or "Mon entreprise"), new_x="LMARGIN", new_y="NEXT"
@@ -102,17 +117,18 @@ def invoice_pdf(
             w, 7, h, border="B", fill=True, align="L" if h == "Description" else "R"
         )
     pdf.ln()
+    money = (lambda c: _money(c, invoice.currency))  # noqa: E731
     pdf.set_font("Helvetica", "", 9)
     for line in lines:
         total = line.quantity * line.unit_price
         pdf.cell(widths[0], 6.5, _txt(line.description)[:60], border="B")
         pdf.cell(widths[1], 6.5, str(line.quantity), border="B", align="R")
-        pdf.cell(widths[2], 6.5, _eur(line.unit_price), border="B", align="R")
+        pdf.cell(widths[2], 6.5, money(line.unit_price), border="B", align="R")
         pdf.cell(widths[3], 6.5, f"{line.vat_rate} %", border="B", align="R")
         pdf.cell(
             widths[4],
             6.5,
-            _eur(total),
+            money(total),
             border="B",
             align="R",
             new_x="LMARGIN",
@@ -120,15 +136,28 @@ def invoice_pdf(
         )
 
     pdf.ln(4)
+    ht_fx, vat_fx = invoice_totals([InvoiceLineIn(x.description, x.quantity, x.unit_price, x.vat_rate) for x in lines])
+    foreign = invoice.currency != "EUR"
+    totals = (
+        (ht_fx, vat_fx, ht_fx + vat_fx) if foreign else (invoice.total_ht, invoice.total_vat, invoice.total_ttc)
+    )
     for label, value, bold in (
-        ("Total HT", invoice.total_ht, False),
-        ("TVA", invoice.total_vat, False),
-        ("Total TTC", invoice.total_ttc, True),
+        ("Total HT", totals[0], False),
+        ("TVA", totals[1], False),
+        ("Total TTC", totals[2], True),
     ):
         pdf.set_font("Helvetica", "B" if bold else "", 10)
         pdf.set_x(120)
         pdf.cell(44, 6, label)
-        pdf.cell(28, 6, _eur(value), align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(28, 6, money(value), align="R", new_x="LMARGIN", new_y="NEXT")
+    if foreign:
+        pdf.set_font("Helvetica", "", 9)
+        pdf.set_x(120)
+        pdf.cell(
+            72, 5,
+            _txt(f"Contre-valeur : {_eur(invoice.total_ttc)} (taux 1 {invoice.currency} = {invoice.rate:g} EUR)"),
+            align="R", new_x="LMARGIN", new_y="NEXT",
+        )
 
     pdf.ln(10)
     pdf.set_font("Helvetica", "", 9)
@@ -162,3 +191,46 @@ def render_invoice(session: Session, invoice_id: int) -> bytes:
     )
     company = session.get(Company, 1) or Company(id=1)
     return invoice_pdf(inv, contact, lines, company)
+
+
+def payslip_pdf(slip: Payslip, employee: Employee, company: Company) -> bytes:
+    """A pay slip: gross, contributions and withholding, net. The rates are the company's own."""
+    pdf = FPDF(format="A4")
+    pdf.set_margins(18, 18, 18)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.cell(0, 9, _txt(company.name or "Mon entreprise"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    if company.siret:
+        pdf.cell(0, 4.5, _txt(f"SIRET : {company.siret}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(8)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(0, 8, _txt(f"Bulletin de paie : {slip.period}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 6, _txt(f"Salarié : {employee.name}" + (f" - {employee.role}" if employee.role else "")),
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 6, _txt(f"Date de paiement : {slip.date}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(6)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_fill_color(240, 240, 240)
+    pdf.cell(120, 7, "Rubrique", border="B", fill=True)
+    pdf.cell(0, 7, "Montant", border="B", fill=True, align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    rows = (
+        ("Salaire brut", slip.gross),
+        (f"Cotisations salarié ({employee.employee_rate:g} %)", -slip.employee_charges),
+        (f"Impôt à la source ({employee.withholding_rate:g} %)", -slip.withholding),
+    )
+    for label, value in rows:
+        pdf.cell(120, 6.5, _txt(label), border="B")
+        pdf.cell(0, 6.5, _eur(value), border="B", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(120, 8, "Net à payer")
+    pdf.cell(0, 8, _eur(slip.net), align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(6)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(0, 5, _txt(f"Cotisations patronales ({employee.employer_rate:g} %) : {_eur(slip.employer_charges)}"),
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 4.5, _txt("Montants fournis par la société : ce bulletin ne calcule pas les cotisations à sa place."),
+                   new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())

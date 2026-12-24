@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, fmt } from "../api";
-import { Card, Empty, Field, Notice, Stat, useLoad, usePaging } from "../ui";
+import { Button, Card, Empty, Field, Notice, Stat, useLoad, usePaging } from "../ui";
 
 /** The account statement (relevé) of one customer or supplier, with a running balance. */
 export function Releves({ year }: { year: string }) {
@@ -12,6 +12,16 @@ export function Releves({ year }: { year: string }) {
   );
   const pg = usePaging(statement.data?.rows);
   const st = statement.data;
+  const [error, setError] = useState<string | null>(null);
+
+  async function exportCsv() {
+    setError(null);
+    try {
+      await api.reveal(await api.statementCsv(Number(contactId), year));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
   return (
     <>
       <Card title={`Relevé de compte ${year}`} icon="statement">
@@ -22,7 +32,7 @@ export function Releves({ year }: { year: string }) {
           </select>
         </Field>
       </Card>
-      {(statement.error || contacts.error) && <Notice>{statement.error ?? contacts.error}</Notice>}
+      {(error || statement.error || contacts.error) && <Notice>{error ?? statement.error ?? contacts.error}</Notice>}
       {st && (
         <>
           <div className="stats">
@@ -30,7 +40,9 @@ export function Releves({ year }: { year: string }) {
             <Stat label="Débits" value={fmt(st.rows.reduce((t, r) => t + r.debit, 0))} icon="up" />
             <Stat label="Crédits" value={fmt(st.rows.reduce((t, r) => t + r.credit, 0))} icon="cash" />
           </div>
-          <Card title={st.contact} icon="statement">
+          <Card title={st.contact} icon="statement" actions={
+            <Button variant="subtle" onClick={exportCsv}>Exporter CSV</Button>
+          }>
             {st.rows.length === 0 && <Empty icon="statement">Aucun mouvement pour {year}.</Empty>}
             {st.rows.length > 0 && (
               <table className="table">

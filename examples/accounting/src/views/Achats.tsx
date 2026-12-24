@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { addDays, api, fmt, parseCents, PAYMENT_MODES, today, type Account, type Contact, type DueItems, type PurchaseInvoice } from "../api";
-import { Button, Card, Dialog, Empty, Field, Notice, Segmented, useLoad, usePaging } from "../ui";
+import { addDays, api, CURRENCIES, fmt, parseCents, PAYMENT_MODES, today, type Account, type Contact, type DueItems, type PurchaseInvoice } from "../api";
+import { Button, Card, Dialog, Empty, Field, Notice, Segmented, useLoad, usePagedLoad } from "../ui";
 
 const VAT_RATES = [0, 5.5, 10, 20];
 
@@ -19,9 +19,8 @@ export function Achats({ year }: { year: string }) {
 }
 
 function Purchases({ year }: { year: string }) {
-  const purchases = useLoad(() => api.purchases(year), [year]);
+  const purchases = usePagedLoad((page, size) => api.purchases(year, page, size), [year]);
   const suppliers = useLoad(() => api.contacts(), []);
-  const pg = usePaging(purchases.data);
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<PurchaseInvoice | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +50,7 @@ function Purchases({ year }: { year: string }) {
               <tr><th>N° fournisseur</th><th>Date</th><th>Fournisseur</th><th>Échéance</th><th>Libellé</th><th className="num">TTC</th><th>Statut</th><th /></tr>
             </thead>
             <tbody>
-              {pg.rows.map((p) => (
+              {purchases.data.map((p) => (
                 <tr key={p.id}>
                   <td className="code">{p.number}</td>
                   <td>{p.date}</td>
@@ -69,7 +68,7 @@ function Purchases({ year }: { year: string }) {
             </tbody>
           </table>
         )}
-        {pg.pager}
+        {purchases.pager}
       </Card>
     </>
   );
@@ -88,6 +87,8 @@ function NewPurchase({ suppliers, year, onDone, onCancel }: {
   const [account, setAccount] = useState("606");
   const [ht, setHt] = useState("");
   const [vat, setVat] = useState(20);
+  const [currency, setCurrency] = useState("EUR");
+  const [rateText, setRateText] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -98,7 +99,8 @@ function NewPurchase({ suppliers, year, onDone, onCancel }: {
     try {
       await api.purchaseCreate({
         contact_id: Number(contactId), date, due, number, label, account_code: account,
-        ht: parseCents(ht) || 0, vat_rate: Math.round(vat),
+        ht: parseCents(ht) || 0, vat_rate: Math.round(vat), currency,
+        rate: currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0,
       });
       onDone();
     } catch (err) {
@@ -113,31 +115,41 @@ function NewPurchase({ suppliers, year, onDone, onCancel }: {
         {error && <Notice>{error}</Notice>}
         {suppliers.length === 0 && <Notice>Ajoutez d'abord un fournisseur dans Tiers (cochez « fournisseur »).</Notice>}
         <div className="grid-3">
-          <Field label="Fournisseur">
+          <Field label="Fournisseur" help="Le fournisseur qui a émis la facture. Créez-le dans Tiers, avec la case fournisseur cochée.">
             <select value={contactId} onChange={(e) => setContactId(Number(e.target.value))} required>
               {suppliers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="N° de sa facture"><input value={number} onChange={(e) => setNumber(e.target.value)} required /></Field>
-          <Field label="Libellé"><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="ex. Fournitures de bureau" /></Field>
+          <Field label="N° de sa facture" help="Le numéro figurant sur la facture du fournisseur. Il sert au rapprochement."><input value={number} onChange={(e) => setNumber(e.target.value)} required /></Field>
+          <Field label="Libellé" help="Description courte de l’achat, reprise dans le journal."><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="ex. Fournitures de bureau" /></Field>
         </div>
         <div className="grid-3">
-          <Field label="Date"><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setDue(addDays(e.target.value, 30)); }} required /></Field>
-          <Field label="Échéance"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
-          <Field label="Compte de charge">
+          <Field label="Date" help="Date de la facture du fournisseur."><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setDue(addDays(e.target.value, 30)); }} required /></Field>
+          <Field label="Échéance" help="Date limite de paiement au fournisseur."><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
+          <Field label="Compte de charge" help="Compte où l’achat est imputé (ex. 606 fournitures, 615 entretien). Pour un bien durable, préférez une immobilisation.">
             <select value={account} onChange={(e) => setAccount(e.target.value)}>
               {expenseAccounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}
             </select>
           </Field>
         </div>
         <div className="grid-3">
-          <Field label="Montant HT"><input className="num" inputMode="decimal" placeholder="0,00" value={ht} onChange={(e) => setHt(e.target.value)} required /></Field>
-          <Field label="TVA">
+          <Field label={`Montant HT (${currency})`} help="Montant hors taxes, dans la devise de la facture. La TVA est calculée sur ce montant."><input className="num" inputMode="decimal" placeholder="0,00" value={ht} onChange={(e) => setHt(e.target.value)} required /></Field>
+          <Field label="TVA" help="Taux de TVA applicable à cet achat. La TVA déductible va au compte 44566.">
             <select value={vat} onChange={(e) => setVat(Number(e.target.value))}>
               {VAT_RATES.map((v) => <option key={v} value={v}>{v} %</option>)}
             </select>
           </Field>
+          <Field label="Devise" help="Devise de la facture. EUR par défaut. Une devise étrangère (USD, MGA) demande un taux.">
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
         </div>
+        {currency !== "EUR" && (
+          <Field label={`Taux (1 ${currency} en €)`} help="Valeur en euros d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
+            <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
+          </Field>
+        )}
         <footer className="form-actions">
           <Button onClick={onCancel}>Annuler</Button>
           <Button variant="primary" type="submit" disabled={busy || !contactId}>Enregistrer la facture</Button>
@@ -170,8 +182,8 @@ function PayPurchase({ purchase, onClose, onDone, onError }: {
     <Dialog title={`Régler ${purchase.number}`} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <div className="grid-2">
-          <Field label="Date du règlement"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
-          <Field label="Mode de paiement">
+          <Field label="Date du règlement" help="Date du paiement au fournisseur. Elle solde la dette au compte 401."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Mode de paiement" help="Moyen utilisé pour payer le fournisseur.">
             <select value={mode} onChange={(e) => setMode(e.target.value)}>
               {Object.entries(PAYMENT_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>

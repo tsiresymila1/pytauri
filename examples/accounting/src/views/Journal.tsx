@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api, fmt, JOURNALS, parseCents, today, type Account, type Entry } from "../api";
+import { api, fmt, JOURNALS, parseCents, today, type Account, type Axis, type Entry, type EntryLine } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Empty, Field, Notice, useLoad, usePaging } from "../ui";
+import { Button, Card, Dialog, Empty, Field, gridKeys, Hint, Notice, useLoad, usePagedLoad } from "../ui";
 
 type Row = { code: string; debit: string; credit: string };
 const blank = (): Row => ({ code: "", debit: "", credit: "" });
 
-export function Journal({ year }: { year: string }) {
-  const entries = useLoad(() => api.entries(year), [year]);
+export function Journal({ year, canWrite = true }: { year: string; canWrite?: boolean }) {
+  const entries = usePagedLoad((page, size) => api.entries(year, page, size), [year]);
   const accounts = useLoad(() => api.accounts(), []);
-  const pg = usePaging(entries.data);
+  const settings = useLoad(() => api.settings(), []);
+  const analytics = settings.data?.analytics === "true";
+  const axes = useLoad(() => (analytics ? api.axes() : Promise.resolve([] as Axis[])), [analytics]);
   const [creating, setCreating] = useState(false);
+  const [splitting, setSplitting] = useState<{ entry: Entry; line: EntryLine } | null>(null);
 
   useEffect(() => {
     const open = () => setCreating(true);
@@ -24,6 +27,10 @@ export function Journal({ year }: { year: string }) {
         <NewEntry accounts={accounts.data ?? []} year={year}
           onDone={() => { setCreating(false); entries.reload(); }} onCancel={() => setCreating(false)} />
       )}
+      {splitting && (
+        <SplitLine entry={splitting.entry} line={splitting.line} axes={axes.data ?? []}
+          onDone={() => { setSplitting(null); entries.reload(); }} onCancel={() => setSplitting(null)} />
+      )}
       <Card title={`Journal ${year}`} icon="journal" actions={
         <>
           <Button onClick={() => api.exportCsv("entries", year)}><Icon name="download" size={16} />Exporter CSV</Button>
@@ -31,8 +38,13 @@ export function Journal({ year }: { year: string }) {
       }>
         {entries.error && <Notice>{entries.error}</Notice>}
         {entries.data?.length === 0 && <Empty icon="journal">Aucune écriture pour {year}.</Empty>}
+        <Hint>
+          Chaque écriture est équilibrée : le total débit égale le total crédit. Pour un journal, « VT » = ventes,
+          « AC » = achats, « BQ » = banque, « OD » = opérations diverses. Le bouton « Répartir » affecte une ligne à des
+          sections analytiques (disponible si le module analytique est activé).
+        </Hint>
         <div className="entries">
-          {pg.rows.map((e: Entry) => (
+          {(entries.data ?? []).map((e: Entry) => (
             <article key={e.id} className="entry">
               <header>
                 <time>{e.date}</time>
@@ -45,9 +57,23 @@ export function Journal({ year }: { year: string }) {
                   {e.lines.map((l, i) => (
                     <tr key={i}>
                       <td className="code">{l.code}</td>
-                      <td>{l.name}</td>
+                      <td>
+                        {l.name}
+                        {analytics && l.analytic.length > 0 && (
+                          <div className="muted analytic-parts">
+                            {l.analytic.map((a) => `${a.axis} ${a.section} : ${fmt(Math.abs(a.amount))}`).join(" · ")}
+                          </div>
+                        )}
+                      </td>
                       <td className="num">{l.debit ? fmt(l.debit) : ""}</td>
                       <td className="num">{l.credit ? fmt(l.credit) : ""}</td>
+                      <td className="row-actions">
+                        {analytics && canWrite && axes.data && axes.data.length > 0 && (
+                          <Button onClick={() => setSplitting({ entry: e, line: l })} aria-label={`Répartir la ligne ${l.code}`}>
+                            Répartir
+                          </Button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -55,7 +81,7 @@ export function Journal({ year }: { year: string }) {
             </article>
           ))}
         </div>
-        {pg.pager}
+        {entries.pager}
       </Card>
     </>
   );
@@ -101,22 +127,6 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
   }
 
   // saisie au clavier : Entrée passe à la case suivante, Ctrl/Cmd+Entrée enregistre
-  const onGridKey = (e: React.KeyboardEvent<HTMLFormElement>) => {
-    if (e.key !== "Enter") return;
-    if (e.metaKey || e.ctrlKey) {
-      e.preventDefault();
-      (e.currentTarget as HTMLFormElement).requestSubmit();
-      return;
-    }
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
-      const fields = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("tbody input, tbody select"));
-      const next = fields[fields.indexOf(e.target) + 1];
-      if (next) {
-        e.preventDefault();
-        next.focus();
-      }
-    }
-  };
 
   // équilibrage rapide : la différence va sur une ligne vide ou ajoute une ligne
   const balance = () => {
@@ -132,17 +142,17 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
 
   return (
     <Card title="Nouvelle écriture" icon="journal">
-      <form className="form" onSubmit={submit} onKeyDown={onGridKey}>
+      <form className="form" onSubmit={submit} onKeyDown={gridKeys}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
-          <Field label="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
-          <Field label="Libellé"><input value={label} onChange={(e) => setLabel(e.target.value)} required autoFocus /></Field>
-          <Field label="Journal">
+          <Field label="Date" help="Date de l’écriture. Elle doit être dans un exercice ouvert."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Libellé" help="Ce que décrit l’écriture (ex. Loyer mars)."><input value={label} onChange={(e) => setLabel(e.target.value)} required autoFocus /></Field>
+          <Field label="Journal" help="VT ventes, AC achats, BQ banque, OD opérations diverses.">
             <select value={journal} onChange={(e) => setJournal(e.target.value)}>
               {Object.entries(JOURNALS).map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}
             </select>
           </Field>
-          <Field label="Référence"><input value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
+          <Field label="Référence" help="Numéro de pièce (facture, relevé…), pour retrouver le justificatif."><input value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
         </div>
         <table className="table">
           <thead><tr><th>Compte</th><th className="num">Débit</th><th className="num">Crédit</th><th /></tr></thead>
@@ -181,5 +191,117 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
         </footer>
       </form>
     </Card>
+  );
+}
+
+/** Share one journal line between the sections of each axis. Each axis must add up to the line. */
+function SplitLine({ entry, line, axes, onDone, onCancel }: {
+  entry: Entry; line: EntryLine; axes: Axis[]; onDone: () => void; onCancel: () => void;
+}) {
+  const amount = line.debit || line.credit; // cents, always positive here
+  const sign = line.debit ? 1 : -1;
+  // text cells per axis and section, prefilled from the existing parts (units)
+  const [cells, setCells] = useState<Record<string, Record<string, string>>>(() => {
+    const init: Record<string, Record<string, string>> = {};
+    for (const a of axes) {
+      init[a.code] = {};
+      for (const sec of a.sections) {
+        const part = line.analytic.find((p) => p.axis === a.code && p.section === sec.code);
+        init[a.code][sec.code] = part ? (Math.abs(part.amount) / 100).toFixed(2).replace(".", ",") : "";
+      }
+    }
+    return init;
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const sumOf = (axis: string) =>
+    Object.values(cells[axis] ?? {}).reduce((s, v) => s + (v.trim() ? parseCents(v) || 0 : 0), 0);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const todo: { axis: string; parts: { section: string; amount: number }[] }[] = [];
+    for (const a of axes) {
+      const parts: { section: string; amount: number }[] = [];
+      for (const [section, v] of Object.entries(cells[a.code] ?? {})) {
+        if (!v.trim()) continue;
+        const c = parseCents(v);
+        if (Number.isNaN(c) || c < 0) {
+          setError(`Montant invalide sur ${a.name} : ${section}.`);
+          return;
+        }
+        if (c > 0) parts.push({ section, amount: sign * c });
+      }
+      const total = parts.reduce((s, p) => s + Math.abs(p.amount), 0);
+      if (parts.length === 0) continue;
+      if (total !== amount) {
+        setError(`${a.name} : les parts font ${fmt(total)}, il faut ${fmt(amount)} (le montant de la ligne).`);
+        return;
+      }
+      todo.push({ axis: a.code, parts });
+    }
+    if (todo.length === 0) {
+      setError("Saisissez au moins une section.");
+      return;
+    }
+    setBusy(true);
+    try {
+      for (const t of todo) await api.allocateLine(line.id, t.axis, t.parts);
+      onDone();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title="Répartir une ligne" onClose={onCancel} wide>
+      <p>
+        <span className="code">{line.code}</span> {line.name} · {entry.date} · {entry.label}
+        <br />
+        <strong>{fmt(amount)}</strong> à répartir sur chaque axe.
+      </p>
+      <Hint>
+        Pour chaque axe, saisissez le montant de chaque section. La somme doit égaler le montant de la ligne.
+        Laissez un axe vide pour ne pas le répartir.
+      </Hint>
+      {error && <Notice>{error}</Notice>}
+      <form onSubmit={save} className="stack">
+        {axes.map((a) => {
+          const total = sumOf(a.code);
+          const ok = total === amount || total === 0;
+          return (
+            <section key={a.code} className="split-axis">
+              <header>
+                <strong>{a.name}</strong>
+                <span className={ok ? "muted" : "bad"}>
+                  {fmt(total)} / {fmt(amount)}
+                </span>
+              </header>
+              <div className="form grid-3">
+                {a.sections.map((sec) => (
+                  <Field key={sec.code} label={`${sec.code} · ${sec.name}`}>
+                    <input
+                      inputMode="decimal"
+                      value={cells[a.code]?.[sec.code] ?? ""}
+                      onChange={(e) => setCells((prev) => ({
+                        ...prev,
+                        [a.code]: { ...prev[a.code], [sec.code]: e.target.value },
+                      }))}
+                    />
+                  </Field>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+        <div className="form-actions">
+          <Button type="button" onClick={onCancel}>Annuler</Button>
+          <Button type="submit" variant="primary" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

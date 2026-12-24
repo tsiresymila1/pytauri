@@ -71,10 +71,10 @@ function NewAsset({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
       }}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
-          <Field label="Bien"><input value={label} onChange={(e) => setLabel(e.target.value)} required autoFocus /></Field>
-          <Field label="Date d'acquisition"><input type="date" value={acquired} onChange={(e) => setAcquired(e.target.value)} required /></Field>
-          <Field label="Coût HT"><input className="num" value={cost} placeholder="0,00" onChange={(e) => setCost(e.target.value)} required /></Field>
-          <Field label="Durée (ans)"><input className="num" value={years} onChange={(e) => setYears(e.target.value)} required /></Field>
+          <Field label="Bien" help="Désignation de l’immobilisation (ex. ordinateur portable)."><input value={label} onChange={(e) => setLabel(e.target.value)} required autoFocus /></Field>
+          <Field label="Date d'acquisition" help="Date d’entrée du bien. L’amortissement commence à partir de cette date."><input type="date" value={acquired} onChange={(e) => setAcquired(e.target.value)} required /></Field>
+          <Field label="Coût HT" help="Prix d’achat hors taxes. Base de l’amortissement."><input className="num" value={cost} placeholder="0,00" onChange={(e) => setCost(e.target.value)} required /></Field>
+          <Field label="Durée (ans)" help="Durée d’amortissement linéaire, en années. Ex. 3 pour un matériel informatique."><input className="num" value={years} onChange={(e) => setYears(e.target.value)} required /></Field>
         </div>
         <footer className="form-actions"><Button onClick={onCancel}>Annuler</Button><Button variant="primary" type="submit">Enregistrer</Button></footer>
       </form>

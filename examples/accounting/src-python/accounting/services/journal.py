@@ -20,6 +20,8 @@ class LineIn:
     code: str
     debit: int = 0
     credit: int = 0
+    currency: str = ""
+    fx: int = 0
 
 
 def post(
@@ -64,6 +66,17 @@ def post(
     if missing:
         raise LedgerError(f"unknown account(s): {', '.join(sorted(missing))}")
 
+    if any(line.currency for line in lines):
+        from accounting.services import settings as settings_service  # noqa: PLC0415
+
+        if settings_service.get_settings(s)["multi_currency"] != "true":
+            raise LedgerError("multi-currency is off: enable it in the parameters")
+        for line in lines:
+            if line.currency and line.currency not in settings_service.CURRENCIES:
+                raise LedgerError(f"unknown currency {line.currency}")
+            if line.currency and line.fx < 0:
+                raise LedgerError(f"line {line.code}: the foreign amount is positive")
+
     if journal not in JOURNALS:
         raise LedgerError(f"journal must be one of {', '.join(JOURNALS)}")
     entry = Entry(
@@ -81,6 +94,8 @@ def post(
             account_id=accounts[line.code].id,
             debit=line.debit,
             credit=line.credit,
+            currency=line.currency,
+            fx_amount=line.fx,
         )
         for line in lines
     )

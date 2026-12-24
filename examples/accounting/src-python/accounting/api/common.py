@@ -6,7 +6,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
 from pytauri_wheel import Commands, InvokeException
+from sqlmodel import Session, func, select
 
 # the package directory holds app.toml and the capabilities (pytauri reads them from here)
 commands = Commands(Path(__file__).resolve().parent.parent)
@@ -14,6 +16,21 @@ commands = Commands(Path(__file__).resolve().parent.parent)
 
 def fail(e: Exception) -> InvokeException:
     return InvokeException(str(e))
+
+
+class PageOpt(BaseModel):
+    """One page of a list: `page` starts at 0, `size` rows at most (200 max)."""
+
+    page: int = 0
+    size: int = 25
+
+
+def paginate(s: Session, query: Any, page: int, size: int) -> tuple[list[Any], int]:
+    """The rows of one page of `query`, and the total number of rows."""
+    size = max(1, min(size, 200))
+    total = int(s.exec(select(func.count()).select_from(query.subquery())).one())
+    rows = list(s.exec(query.offset(max(0, page) * size).limit(size)))
+    return rows, total
 
 
 class Session:

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, fmt, parseCents, today, type Employee, type Payslip } from "../api";
 import { Button, Card, Dialog, Empty, Field, Notice, useLoad, usePaging } from "../ui";
 import { Icon } from "../Icon";
+import { printDocument } from "../printer";
 
 /** Payroll: the employees and their contribution rates, the monthly pay slips, and their settlement.
  *  The rates are the company's own: they are entered per employee, never assumed. */
@@ -30,6 +31,15 @@ function Slips({ year }: { year: string }) {
     window.addEventListener("app:new", open);
     return () => window.removeEventListener("app:new", open);
   }, []);
+
+  async function pdf(p: Payslip) {
+    setError(null);
+    try {
+      await api.reveal(await api.payslipPdf(p.id));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
 
   async function pay(p: Payslip) {
     setError(null);
@@ -66,7 +76,11 @@ function Slips({ year }: { year: string }) {
                   <td className="num">{fmt(p.withholding)}</td>
                   <td className="num">{fmt(p.net)}</td>
                   <td><span className={`pill ${p.paid ? "paid" : "open"}`}>{p.paid ? "Payé" : "À payer"}</span></td>
-                  <td className="row-actions">{!p.paid && <Button variant="subtle" onClick={() => pay(p)}><Icon name="check" size={16} />Payer</Button>}</td>
+                  <td className="row-actions">
+                    <Button variant="subtle" onClick={() => pdf(p)}>PDF</Button>
+                    <Button variant="subtle" onClick={() => printDocument(() => api.payslipPdf(p.id)).catch((e) => setError(String(e)))}>Imprimer</Button>
+                    {!p.paid && <Button variant="subtle" onClick={() => pay(p)}><Icon name="check" size={16} />Payer</Button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -104,15 +118,15 @@ function NewSlip({ employees, year, onDone, onCancel }: {
         {error && <Notice>{error}</Notice>}
         {employees.length === 0 && <Notice>Ajoutez un salarié dans l'onglet Salariés.</Notice>}
         <div className="grid-3">
-          <Field label="Salarié">
+          <Field label="Salarié" help="Salarié concerné par ce bulletin.">
             <select value={employeeId} onChange={(e) => setEmployeeId(Number(e.target.value))} required>
               {employees.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </Field>
-          <Field label="Période (AAAA-MM)"><input value={period} onChange={(e) => setPeriod(e.target.value)} required /></Field>
-          <Field label="Date de la paie"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Période (AAAA-MM)" help="Mois de paie, au format 2026-03."><input value={period} onChange={(e) => setPeriod(e.target.value)} required /></Field>
+          <Field label="Date de la paie" help="Date du virement du salaire."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
         </div>
-        <Field label="Salaire brut"><input className="num" inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} required /></Field>
+        <Field label="Salaire brut" help="Salaire brut du mois, avant cotisations."><input className="num" inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} required /></Field>
         <footer className="form-actions">
           <Button onClick={onCancel}>Annuler</Button>
           <Button variant="primary" type="submit" disabled={!employeeId}>Enregistrer le bulletin</Button>
@@ -180,13 +194,13 @@ function EmployeeDialog({ employee, onClose, onDone }: { employee: Employee | nu
       <form className="form" onSubmit={submit}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-2">
-          <Field label="Nom"><input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
-          <Field label="Poste"><input value={role} onChange={(e) => setRole(e.target.value)} /></Field>
+          <Field label="Nom" help="Nom du salarié."><input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
+          <Field label="Poste" help="Fonction occupée."><input value={role} onChange={(e) => setRole(e.target.value)} /></Field>
         </div>
         <div className="grid-3">
-          <Field label="Cotisations salarié (%)"><input inputMode="decimal" value={ee} onChange={(e) => setEe(e.target.value)} /></Field>
-          <Field label="Cotisations patronales (%)"><input inputMode="decimal" value={er} onChange={(e) => setEr(e.target.value)} /></Field>
-          <Field label="Impôt à la source (%)"><input inputMode="decimal" value={wh} onChange={(e) => setWh(e.target.value)} /></Field>
+          <Field label="Cotisations salarié (%)" help="Part des cotisations à la charge du salarié, en pourcentage du brut."><input inputMode="decimal" value={ee} onChange={(e) => setEe(e.target.value)} /></Field>
+          <Field label="Cotisations patronales (%)" help="Part des cotisations à la charge de l’entreprise, en pourcentage du brut."><input inputMode="decimal" value={er} onChange={(e) => setEr(e.target.value)} /></Field>
+          <Field label="Impôt à la source (%)" help="Taux du prélèvement à la source appliqué au net, tel que communiqué par l’administration."><input inputMode="decimal" value={wh} onChange={(e) => setWh(e.target.value)} /></Field>
         </div>
         <p className="muted">Taux saisis par vous, d'après vos règles de paie : l'application ne les calcule pas à votre place.</p>
         <footer className="form-actions">

@@ -1,15 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { addDays, api, fmt, parseCents, today, type Contact, type Product, type Quote } from "../api";
+import { useMemo, useEffect, useState, type FormEvent } from "react";
+import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, today, type Contact, type Product, type Quote } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Dialog, Empty, Field, Notice, ProductPick, useLoad, usePaging } from "../ui";
+import { Button, Card, Dialog, Empty, Field, Notice, ProductPick, gridKeys, useLoad, usePagedLoad } from "../ui";
 
 const STATUS: Record<Quote["status"], string> = {
   draft: "Brouillon", sent: "Envoyé", accepted: "Accepté", refused: "Refusé", invoiced: "Facturé",
 };
 
 export function Quotes() {
-  const quotes = useLoad(() => api.quotes(), []);
-  const pg = usePaging(quotes.data);
+  const quotes = usePagedLoad((page, size) => api.quotes(page, size), []);
   const [creating, setCreating] = useState(false);
   const [invoicing, setInvoicing] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +39,7 @@ export function Quotes() {
           <table className="table">
             <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Valable jusqu'au</th><th className="num">TTC</th><th>Statut</th><th /></tr></thead>
             <tbody>
-              {pg.rows.map((q) => (
+              {quotes.data.map((q) => (
                 <tr key={q.id}>
                   <td className="code">{q.number}</td><td>{q.date}</td><td>{q.contact}</td><td>{q.valid_until}</td>
                   <td className="num">{fmt(q.total_ttc)}</td>
@@ -58,7 +57,7 @@ export function Quotes() {
             </tbody>
           </table>
         )}
-        {pg.pager}
+        {quotes.pager}
       </Card>
     </>
   );
@@ -73,8 +72,8 @@ function Invoicing({ quote, onDone, onError }: { quote: Quote; onDone: () => voi
       try { await api.quoteToInvoice(quote.id, date, due); onDone(); } catch (err) { onError(String(err)); }
     }}>
       <div className="grid-3">
-        <Field label="Date de la facture"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
-        <Field label="Échéance"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
+        <Field label="Date de la facture" help="Date d’émission de la facture issue de ce devis."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+        <Field label="Échéance" help="Date limite de paiement de la facture issue de ce devis."><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
       </div>
       <p className="muted">Les lignes du devis sont reprises telles quelles ; les écritures sont passées au journal des ventes.</p>
       <footer className="form-actions"><Button variant="primary" type="submit"><Icon name="check" size={16} />Créer la facture</Button></footer>
@@ -89,18 +88,34 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
   const [contactId, setContactId] = useState<number | "">("");
   const [date, setDate] = useState(today());
   const [valid, setValid] = useState(addDays(today(), 30));
+  const [currency, setCurrency] = useState("EUR");
+  const [rateText, setRateText] = useState("1");
+  const rate = currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0;
   const [rows, setRows] = useState([{ description: "", quantity: "1", price: "", vat: 20 }]);
+  // lines in the quote currency; the book value follows at the rate, as for invoices
+  const lineHt = (r: { quantity: string; price: string }) =>
+    Math.round((Number(r.quantity) || 0) * (parseCents(r.price) || 0));
+  const totals = useMemo(() => {
+    let ht = 0, vat = 0;
+    for (const r of rows) {
+      const amount = lineHt(r);
+      ht += amount;
+      vat += Math.round((amount * r.vat) / 100);
+    }
+    return { ht, vat, ttc: ht + vat };
+  }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState<string | null>(null);
   const set = (i: number, patch: Partial<(typeof rows)[number]>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <Card title="Nouveau devis" icon="invoice">
-      <form className="form" onSubmit={async (e) => {
+      <form className="form" onKeyDown={gridKeys} onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
         try {
           await api.quoteCreate({
-            contact_id: Number(contactId), date, valid_until: valid,
+            contact_id: Number(contactId), date, valid_until: valid, currency,
+            rate: currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0,
             lines: rows.map((r) => ({ description: r.description, quantity: Number(r.quantity) || 0, unit_price: parseCents(r.price) || 0, vat_rate: r.vat })),
           });
           onDone();
@@ -108,17 +123,29 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
       }}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
-          <Field label="Client">
+          <Field label="Client" help="Le client facturé. Créez-le d’abord dans Tiers si besoin.">
             <select value={contactId} onChange={(e) => setContactId(Number(e.target.value))} required>
               <option value="">Choisir…</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
-          <Field label="Valable jusqu'au"><input type="date" value={valid} onChange={(e) => setValid(e.target.value)} required /></Field>
+          <Field label="Date" help="Date d’émission du devis."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Valable jusqu'au" help="Au-delà de cette date, le devis n’est plus valable. Il reste consultable."><input type="date" value={valid} onChange={(e) => setValid(e.target.value)} required /></Field>
+        </div>
+        <div className="grid-3">
+          <Field label="Devise" help="Devise de la facture. EUR par défaut. Une devise étrangère (USD, MGA) demande un taux.">
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+          {currency !== "EUR" && (
+            <Field label={`Taux (1 ${currency} en €)`} help="Valeur en euros d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
+              <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
+            </Field>
+          )}
         </div>
         <table className="table">
-          <thead><tr><th>Description</th><th className="num">Qté</th><th className="num">Prix HT</th><th>TVA</th></tr></thead>
+          <thead><tr><th>Description</th><th className="num">Qté</th><th className="num">Prix HT</th><th>TVA</th><th className="num">Total HT</th></tr></thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
@@ -127,9 +154,18 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
                 <td><input className="num" value={r.price} placeholder="0,00" onChange={(e) => set(i, { price: e.target.value })} /></td>
                 <td><select value={r.vat} onChange={(e) => set(i, { vat: Number(e.target.value) })} aria-label="TVA">
                   {[0, 5.5, 10, 20].map((v) => <option key={v} value={v}>{v} %</option>)}</select></td>
+                <td className="num">{fmtIn(lineHt(r), currency)}</td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr><td colSpan={4} className="num muted">Total HT</td><td className="num">{fmtIn(totals.ht, currency)}</td></tr>
+            <tr><td colSpan={4} className="num muted">TVA</td><td className="num">{fmtIn(totals.vat, currency)}</td></tr>
+            <tr className="sum"><td colSpan={4} className="num">Total TTC</td><td className="num">{fmtIn(totals.ttc, currency)}</td></tr>
+            {currency !== "EUR" && (
+              <tr><td colSpan={4} className="num muted">Contre-valeur en EUR</td><td className="num muted">{fmt(Math.round(totals.ttc * rate))}</td></tr>
+            )}
+          </tfoot>
         </table>
         <footer className="form-actions">
           <div className="card-actions">

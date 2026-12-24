@@ -151,8 +151,8 @@ function Vat({ year }: { year: string }) {
     <Card title="Déclaration TVA (récapitulatif CA3)" icon="percent">
       <form className="form" onSubmit={(e) => { e.preventDefault(); setShown({ start, end }); }}>
         <div className="grid-3">
-          <Field label="Du"><input type="date" value={start} onChange={(e) => setStart(e.target.value)} required /></Field>
-          <Field label="Au"><input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required /></Field>
+          <Field label="Du" help="Premier jour de la période. Pour la TVA, la période est en général le mois."><input type="date" value={start} onChange={(e) => setStart(e.target.value)} required /></Field>
+          <Field label="Au" help="Dernier jour de la période."><input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required /></Field>
           <Field label=" "><Button variant="primary" type="submit"><Icon name="percent" size={16} />Calculer</Button></Field>
         </div>
       </form>
@@ -238,7 +238,7 @@ function AgedBalance() {
     <Card title="Balance âgée clients" icon="calendar">
       <form className="form" onSubmit={(e) => { e.preventDefault(); setShown(asOf); }}>
         <div className="grid-3">
-          <Field label="Au"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
+          <Field label="Au" help="Date d’arrêté : la situation est calculée à cette date."><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
           <Field label=" "><Button variant="primary" type="submit">Calculer</Button></Field>
         </div>
       </form>
@@ -289,7 +289,7 @@ function Reminders() {
     <Card title="Relances clients" icon="warning">
       <form className="form" onSubmit={(e) => { e.preventDefault(); setShown(asOf); }}>
         <div className="grid-3">
-          <Field label="Au"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
+          <Field label="Au" help="Date d’arrêté : la situation est calculée à cette date."><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
           <Field label=" "><Button variant="primary" type="submit">Calculer</Button></Field>
         </div>
       </form>

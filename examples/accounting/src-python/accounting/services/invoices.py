@@ -20,6 +20,21 @@ def next_invoice_number(s: Session, year: str) -> str:
     return f"F{year}-{count + 1:04d}"
 
 
+def credited_ttc(s: Session, invoice: Invoice) -> int:
+    """What credit notes already cancelled on this invoice (cents, TTC)."""
+    total = s.exec(
+        select(func.coalesce(func.sum(Invoice.total_ttc), 0)).where(
+            Invoice.refers_to == invoice.id, Invoice.kind == "credit"
+        )
+    ).one()
+    return int(total)
+
+
+def remaining_ttc(s: Session, invoice: Invoice) -> int:
+    """What is still owed on the invoice: its TTC less the credit notes on it."""
+    return invoice.total_ttc - credited_ttc(s, invoice)
+
+
 @dataclass
 class InvoiceLineIn:
     description: str
@@ -37,6 +52,17 @@ def invoice_totals(lines: list[InvoiceLineIn]) -> tuple[int, int]:
         ht += amount
         vat += round(amount * line.vat_rate / 100)
     return ht, vat
+
+
+def _fx_tag(s: Session, currency: str) -> str:
+    """The currency to tag a receivable line with: a managed foreign currency, if multi-currency is on."""
+    from accounting.services import settings as settings_service  # noqa: PLC0415
+
+    if currency == "EUR" or currency not in settings_service.CURRENCIES:
+        return ""
+    if settings_service.get_settings(s)["multi_currency"] != "true":
+        return ""
+    return currency
 
 
 def check_currency(currency: str, rate: float) -> tuple[str, float]:
@@ -75,13 +101,15 @@ def issue_invoice(
     ht = round(ht_fx * rate)
     vat = round(vat_fx * rate)
     ttc = ht + vat
+    ttc_fx = ht_fx + vat_fx
+    tag = _fx_tag(s, currency)
     number = next_invoice_number(s, date[:4])
     entry = post(
         s,
         date,
         f"Facture {number} - {contact.name}",
         [
-            LineIn("411", debit=ttc),
+            LineIn("411", debit=ttc, currency=tag, fx=ttc_fx if tag else 0),
             LineIn("706", credit=ht),
             *([LineIn("44571", credit=vat)] if vat else []),
         ],
@@ -133,13 +161,22 @@ def pay_invoice(
         raise LedgerError(f"{invoice.number} is cancelled by a credit note")
     if invoice.paid:
         raise LedgerError(f"{invoice.number} is already paid")
+    amount = remaining_ttc(s, invoice)
+    if amount <= 0:
+        raise LedgerError(f"{invoice.number} is fully credited: nothing to collect")
+    tag = _fx_tag(s, invoice.currency)
     entry = post(
         s,
         date,
         f"Encaissement {invoice.number}",
         [
-            LineIn(bank_code, debit=invoice.total_ttc),
-            LineIn("411", credit=invoice.total_ttc),
+            LineIn(bank_code, debit=amount),
+            LineIn(
+                "411",
+                credit=amount,
+                currency=tag,
+                fx=round(amount / invoice.rate) if tag else 0,
+            ),
         ],
         reference=invoice.number,
         journal="BQ",
@@ -150,7 +187,7 @@ def pay_invoice(
     s.add(
         Payment(
             date=date,
-            amount=invoice.total_ttc,
+            amount=amount,
             direction="in",
             mode=mode,
             contact_id=invoice.contact_id,
@@ -164,12 +201,19 @@ def pay_invoice(
 
 
 def issue_credit_note(
-    s: Session, invoice_id: int, date: str, reason: str, bank_code: str = "512"
+    s: Session,
+    invoice_id: int,
+    date: str,
+    reason: str,
+    lines: list[InvoiceLineIn] | None = None,
+    bank_code: str = "512",
 ) -> Invoice:
-    """An avoir: cancels an invoice in full (VT journal: revenue and VAT reversed).
+    """An avoir: cancels an invoice in full, or in part when `lines` are given.
 
-    If the invoice was paid, the money goes back to the customer: a refund (BQ journal)
-    and a Payment "out" are booked too, so the customer's account nets to zero.
+    Full cancellation (no lines) is only for an invoice not credited yet. A partial credit
+    takes lines in the invoice's currency, at its rate. The VT journal reverses revenue and
+    VAT. If the invoice was paid, the money goes back: a refund (BQ) and a Payment "out".
+    The invoice is closed as credited once the credit notes cover all of it.
     """
     check_date(date)
     original = s.get(Invoice, invoice_id)
@@ -178,9 +222,35 @@ def issue_credit_note(
     if original.kind == "credit":
         raise LedgerError("a credit note cannot be credited")
     if original.credited:
-        raise LedgerError(f"{original.number} is already credited")
+        raise LedgerError(f"{original.number} is already fully credited")
     if date < original.date:
         raise LedgerError("the credit note is dated before the invoice")
+    already = credited_ttc(s, original)
+    if lines is None:
+        if already:
+            raise LedgerError(f"{original.number} is partly credited: give the lines to credit")
+        ht, vat = original.total_ht, original.total_vat
+        fx_ttc = original.total_ttc_fx
+        source_lines = list(
+            s.exec(select(InvoiceLine).where(InvoiceLine.invoice_id == original.id))
+        )
+    else:
+        if not lines:
+            raise LedgerError("a credit note needs at least one line")
+        ht_fx, vat_fx = invoice_totals(lines)
+        ht = round(ht_fx * original.rate)
+        vat = round(vat_fx * original.rate)
+        fx_ttc = ht_fx + vat_fx
+        source_lines = lines
+    ttc = ht + vat
+    if ttc <= 0:
+        raise LedgerError("the credit note amount must be positive")
+    remaining = original.total_ttc - already
+    if ttc > remaining:
+        raise LedgerError(
+            f"the credit note ({ttc / 100:.2f}) is more than what remains on {original.number} "
+            f"({remaining / 100:.2f})"
+        )
     year = date[:4]
     count = s.exec(
         select(func.count())
@@ -188,19 +258,16 @@ def issue_credit_note(
         .where(Invoice.number.startswith(f"A{year}-"))
     ).one()
     number = f"A{year}-{count + 1:04d}"
+    ctag = _fx_tag(s, original.currency)
     entry = post(
         s,
         date,
         f"Avoir {number} sur {original.number}"
         + (f" - {reason.strip()}" if reason.strip() else ""),
         [
-            LineIn("706", debit=original.total_ht),
-            *(
-                [LineIn("44571", debit=original.total_vat)]
-                if original.total_vat
-                else []
-            ),
-            LineIn("411", credit=original.total_ttc),
+            LineIn("706", debit=ht),
+            *([LineIn("44571", debit=vat)] if vat else []),
+            LineIn("411", credit=ttc, currency=ctag, fx=fx_ttc if ctag else 0),
         ],
         reference=number,
         journal="VT",
@@ -211,7 +278,10 @@ def issue_credit_note(
             s,
             date,
             f"Remboursement avoir {number} ({original.number})",
-            [LineIn("411", debit=original.total_ttc), LineIn(bank_code, credit=original.total_ttc)],
+            [
+                LineIn("411", debit=ttc, currency=ctag, fx=fx_ttc if ctag else 0),
+                LineIn(bank_code, credit=ttc),
+            ],
             reference=number,
             journal="BQ",
         )
@@ -219,7 +289,7 @@ def issue_credit_note(
         s.add(
             Payment(
                 date=date,
-                amount=original.total_ttc,
+                amount=ttc,
                 direction="out",
                 mode="virement",
                 contact_id=original.contact_id,
@@ -233,9 +303,9 @@ def issue_credit_note(
         contact_id=original.contact_id,
         date=date,
         due=date,
-        total_ht=original.total_ht,
-        total_vat=original.total_vat,
-        total_ttc=original.total_ttc,
+        total_ht=ht,
+        total_vat=vat,
+        total_ttc=ttc,
         paid=True,  # nothing left to collect
         entry_id=entry.id,
         payment_entry_id=refund_entry_id,
@@ -243,23 +313,33 @@ def issue_credit_note(
         refers_to=original.id,
         currency=original.currency,
         rate=original.rate,
-        total_ttc_fx=original.total_ttc_fx,
+        total_ttc_fx=fx_ttc,
     )
-    original.credited = True
     s.add(credit)
-    s.add(original)
     s.flush()
-    s.add_all(
-        InvoiceLine(
-            invoice_id=credit.id,
-            description=line.description,
-            quantity=line.quantity,
-            unit_price=line.unit_price,
-            vat_rate=line.vat_rate,
+    if lines is None:
+        s.add_all(
+            InvoiceLine(
+                invoice_id=credit.id,
+                description=line.description,
+                quantity=line.quantity,
+                unit_price=line.unit_price,
+                vat_rate=line.vat_rate,
+            )
+            for line in source_lines
         )
-        for line in s.exec(
-            select(InvoiceLine).where(InvoiceLine.invoice_id == original.id)
+    else:
+        s.add_all(
+            InvoiceLine(
+                invoice_id=credit.id,
+                description=line.description.strip(),
+                quantity=line.quantity,
+                unit_price=line.unit_price,
+                vat_rate=line.vat_rate,
+            )
+            for line in lines
         )
-    )
+    original.credited = already + ttc == original.total_ttc
+    s.add(original)
     s.commit()
     return credit

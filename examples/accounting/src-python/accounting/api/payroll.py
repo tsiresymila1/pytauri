@@ -8,8 +8,11 @@ from sqlmodel import select
 from accounting import db
 from accounting.api.common import command, fail
 from accounting.errors import LedgerError
-from accounting.models import Employee, Payslip
+from pathlib import Path
+
+from accounting.models import Company, Employee, Payslip
 from accounting.services import payroll as service
+from accounting.services import pdf
 
 
 class YearOpt(BaseModel):
@@ -93,3 +96,23 @@ def payslip_pay(body: SlipRef) -> dict[str, Any]:
             return {"id": p.id}
     except LedgerError as e:
         raise fail(e) from e
+
+
+@command(perm="read")
+def payslip_pdf(body: SlipRef) -> str:
+    """Write the pay slip as a PDF in ~/Documents/Accounting/paie and return its path."""
+    with db.session() as s:
+        slip = s.get(Payslip, body.id)
+        if slip is None:
+            raise fail(LedgerError("unknown pay slip"))
+        employee = s.get(Employee, slip.employee_id)
+        if employee is None:
+            raise fail(LedgerError("unknown employee"))
+        company = s.get(Company, 1) or Company(id=1)
+        data = pdf.payslip_pdf(slip, employee, company)
+        out_dir = Path.home() / "Documents" / "Accounting" / "paie"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        safe = "".join(c if c.isalnum() else "_" for c in employee.name)
+        path = out_dir / f"bulletin-{slip.period}-{safe}.pdf"
+        path.write_bytes(data)
+        return str(path)

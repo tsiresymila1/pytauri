@@ -36,9 +36,9 @@ export function Contacts() {
           <form className="form" onSubmit={save}>
             {error && <Notice>{error}</Notice>}
             <div className="grid-3">
-              <Field label="Nom"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus /></Field>
-              <Field label="E-mail"><input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-              <Field label="N° TVA / SIRET"><input value={form.tax_id ?? ""} onChange={(e) => setForm({ ...form, tax_id: e.target.value })} /></Field>
+              <Field label="Nom" help="Nom commercial ou raison sociale, tel qu’il apparaît sur les factures."><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus /></Field>
+              <Field label="E-mail" help="Adresse pour l’envoi des factures et des relances."><input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label="N° TVA / SIRET" help="Numéro de TVA intracommunautaire ou SIRET. Il figure sur les factures aux clients assujettis."><input value={form.tax_id ?? ""} onChange={(e) => setForm({ ...form, tax_id: e.target.value })} /></Field>
             </div>
             <div className="checks">
               <label><input type="checkbox" checked={!!form.is_customer} onChange={(e) => setForm({ ...form, is_customer: e.target.checked })} /> Client</label>

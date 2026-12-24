@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import command, fail
+from accounting.api.common import PageOpt, command, fail, paginate
 from accounting.errors import LedgerError
 from accounting.models import Contact, Invoice, InvoiceLine
 from accounting.services import invoices as service
@@ -17,6 +17,11 @@ from accounting.services.invoices import InvoiceLineIn
 
 class YearOpt(BaseModel):
     year: Optional[str] = None
+
+
+class InvoicesOpt(PageOpt):
+    year: Optional[str] = None
+    kind: Optional[str] = None
 
 
 class InvoiceLineModel(BaseModel):
@@ -48,7 +53,8 @@ class PayIn(BaseModel):
 
 
 @command(perm="read")
-def invoices(body: YearOpt) -> list[dict[str, Any]]:
+def invoices(body: InvoicesOpt) -> dict[str, Any]:
+    """One page of invoices (or credit notes with kind="credit"), with their lines."""
     with db.session() as s:
         q = select(Invoice).order_by(Invoice.date.desc(), Invoice.id.desc())
         if body.year:
@@ -56,9 +62,13 @@ def invoices(body: YearOpt) -> list[dict[str, Any]]:
                 Invoice.date >= f"{body.year}-01-01",
                 Invoice.date < f"{int(body.year) + 1}-01-01",
             )
+        if body.kind in ("invoice", "credit"):
+            q = q.where(Invoice.kind == body.kind)
+        rows, total = paginate(s, q, body.page, body.size)
         names = {c.id: c.name for c in s.exec(select(Contact))}
+        numbers = dict(s.exec(select(Invoice.id, Invoice.number)).all())
         out = []
-        for inv in s.exec(q):
+        for inv in rows:
             lines = list(
                 s.exec(
                     select(InvoiceLine)
@@ -70,10 +80,11 @@ def invoices(body: YearOpt) -> list[dict[str, Any]]:
                 {
                     **inv.model_dump(),
                     "contact": names.get(inv.contact_id, "?"),
+                    "refers_number": numbers.get(inv.refers_to) if inv.refers_to else None,
                     "lines": [ln.model_dump() for ln in lines],
                 }
             )
-        return out
+        return {"rows": out, "total": total}
 
 
 @command(perm="write")
@@ -146,6 +157,8 @@ class CreditIn(BaseModel):
     id: int
     date: str
     reason: str = ""
+    lines: Optional[list[InvoiceLineModel]] = None
+    """None: cancel the invoice in full. Lines: a partial credit (in the invoice's currency)."""
 
 
 @command(perm="write")
@@ -153,7 +166,15 @@ def invoice_credit(body: CreditIn) -> dict[str, Any]:
     """Issue a credit note (avoir) cancelling the invoice in full."""
     try:
         with db.write_lock, db.session() as session:
-            credit = service.issue_credit_note(session, body.id, body.date, body.reason)
+            lines = (
+                None
+                if body.lines is None
+                else [
+                    InvoiceLineIn(ln.description, ln.quantity, ln.unit_price, ln.vat_rate)
+                    for ln in body.lines
+                ]
+            )
+            credit = service.issue_credit_note(session, body.id, body.date, body.reason, lines)
             return {"id": credit.id, "number": credit.number}
     except LedgerError as e:
         raise fail(e) from e

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import command, fail
+from accounting.api.common import PageOpt, command, fail, paginate
 from accounting.errors import LedgerError
 from accounting.models import Contact, Quote, QuoteLine
 from accounting.services import quotes as service
@@ -25,6 +25,8 @@ class QuoteIn(BaseModel):
     date: str
     valid_until: str
     lines: list[QuoteLineModel]
+    currency: str = "EUR"
+    rate: float = 1.0
 
 
 class QuoteStatusIn(BaseModel):
@@ -39,13 +41,15 @@ class QuoteToInvoiceIn(BaseModel):
 
 
 @command(perm="read")
-def quotes() -> list[dict[str, Any]]:
+def quotes(body: PageOpt) -> dict[str, Any]:
+    """One page of quotes (latest first), with their lines."""
     with db.session() as session:
         names = {c.id: c.name for c in session.exec(select(Contact))}
+        rows, total = paginate(
+            session, select(Quote).order_by(Quote.date.desc(), Quote.id.desc()), body.page, body.size
+        )
         out = []
-        for q in session.exec(
-            select(Quote).order_by(Quote.date.desc(), Quote.id.desc())
-        ):
+        for q in rows:
             lines = session.exec(
                 select(QuoteLine)
                 .where(QuoteLine.quote_id == q.id)
@@ -58,7 +62,7 @@ def quotes() -> list[dict[str, Any]]:
                     "lines": [x.model_dump() for x in lines],
                 }
             )
-        return out
+        return {"rows": out, "total": total}
 
 
 @command(perm="write")
@@ -74,6 +78,8 @@ def quote_create(body: QuoteIn) -> dict[str, Any]:
                     QuoteLineIn(x.description, x.quantity, x.unit_price, x.vat_rate)
                     for x in body.lines
                 ],
+                body.currency,
+                body.rate,
             )
             return {"id": q.id, "number": q.number}
     except LedgerError as e:

@@ -6,13 +6,14 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from accounting import db
-from accounting.api.common import command, fail
+from accounting.services.analytics import allocations_of
+from accounting.api.common import PageOpt, command, fail, paginate
 from accounting.errors import LedgerError
 from accounting.models import Account, Entry, Line
 from accounting.services.journal import LineIn, post
 
 
-class YearOpt(BaseModel):
+class YearOpt(PageOpt):
     year: Optional[str] = None
 
 
@@ -31,24 +32,27 @@ class EntryIn(BaseModel):
 
 
 @command(perm="read")
-def entries(body: YearOpt) -> list[dict[str, Any]]:
-    """The latest 300 entries, with their lines."""
+def entries(body: YearOpt) -> dict[str, Any]:
+    """One page of journal entries (latest first), with their lines."""
     with db.session() as s:
-        q = select(Entry).order_by(Entry.date.desc(), Entry.id.desc()).limit(300)
+        q = select(Entry).order_by(Entry.date.desc(), Entry.id.desc())
         if body.year:
             q = q.where(
                 Entry.date >= f"{body.year}-01-01",
                 Entry.date < f"{int(body.year) + 1}-01-01",
             )
+        rows, total = paginate(s, q, body.page, body.size)
         out = []
         accounts_by_id = {a.id: a for a in s.exec(select(Account))}
-        for e in s.exec(q):
+        for e in rows:
             lines = [
                 {
+                    "id": ln.id,
                     "code": accounts_by_id[ln.account_id].code,
                     "name": accounts_by_id[ln.account_id].name,
                     "debit": ln.debit,
                     "credit": ln.credit,
+                    "analytic": allocations_of(s, ln.id),
                 }
                 for ln in s.exec(
                     select(Line).where(Line.entry_id == e.id).order_by(Line.id)
@@ -64,7 +68,7 @@ def entries(body: YearOpt) -> list[dict[str, Any]]:
                     "lines": lines,
                 }
             )
-        return out
+        return {"rows": out, "total": total}
 
 
 @command(perm="write")

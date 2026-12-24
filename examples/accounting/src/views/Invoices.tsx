@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, PAYMENT_MODES, today, type Contact, type Invoice, type Product } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Dialog, Empty, Field, Notice, ProductPick, useLoad, usePaging } from "../ui";
+import { Button, Card, Dialog, Empty, Field, gridKeys, Notice, ProductPick, useLoad, usePagedLoad } from "../ui";
+import { printDocument } from "../printer";
 
 const VAT_RATES = [0, 5.5, 10, 20];
 type Row = { description: string; quantity: string; price: string; vat: number };
 
 export function Invoices({ year }: { year: string }) {
-  const invoices = useLoad(() => api.invoices(year), [year]);
+  const invoices = usePagedLoad((page, size) => api.invoices(year, page, size), [year]);
   const contacts = useLoad(() => api.contacts(), []);
-  const pg = usePaging(invoices.data);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Invoice | null>(null);
@@ -49,7 +49,7 @@ export function Invoices({ year }: { year: string }) {
               <tr><th>Numéro</th><th>Date</th><th>Client</th><th>Échéance</th><th className="num">HT</th><th className="num">TTC</th><th>Statut</th><th /></tr>
             </thead>
             <tbody>
-              {pg.rows.map((inv) => (
+              {invoices.data.map((inv) => (
                 <tr key={inv.id}>
                   <td className="code">{inv.number}</td>
                   <td>{inv.date}</td>
@@ -63,6 +63,7 @@ export function Invoices({ year }: { year: string }) {
                         {inv.credited ? "Annulée" : inv.paid ? "Payée" : inv.due < today() ? "En retard" : "À encaisser"}</span>}</td>
                   <td className="row-actions">
                     <Button variant="subtle" onClick={() => setPreview(inv)} aria-label="Aperçu"><Icon name="eye" size={16} />Aperçu</Button>
+                    <Button variant="subtle" onClick={() => printDocument(() => api.invoicePdf(inv.id)).catch((e) => setError(String(e)))}><Icon name="pdf" size={16} />Imprimer</Button>
                     {!inv.paid && inv.kind === "invoice" && <Button variant="subtle" onClick={() => setPaying(inv)}><Icon name="check" size={16} />Encaisser</Button>}
                     {!inv.paid && inv.kind === "invoice" && !inv.credited && <Button variant="subtle" onClick={() => setCrediting(inv)}>Avoir</Button>}
                   </td>
@@ -71,7 +72,7 @@ export function Invoices({ year }: { year: string }) {
             </tbody>
           </table>
         )}
-        {pg.pager}
+        {invoices.pager}
       </Card>
     </>
   );
@@ -127,26 +128,26 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
 
   return (
     <Card title="Nouvelle facture" icon="invoice">
-      <form className="form" onSubmit={submit}>
+      <form className="form" onSubmit={submit} onKeyDown={gridKeys}>
         {error && <Notice>{error}</Notice>}
         <div className="grid-3">
-          <Field label="Client">
+          <Field label="Client" help="Le client facturé. Créez-le d’abord dans Tiers si besoin.">
             <select value={contactId} onChange={(e) => setContactId(Number(e.target.value))} required>
               {customers.length === 0 && <option value="">Ajoutez un client d'abord</option>}
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Date"><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setDue(addDays(e.target.value, 30)); }} required /></Field>
-          <Field label="Échéance"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
+          <Field label="Date" help="Date d’émission. Elle fixe la période comptable et la numérotation."><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setDue(addDays(e.target.value, 30)); }} required /></Field>
+          <Field label="Échéance" help="Date limite de paiement. Par défaut 30 jours après la date d’émission."><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
         </div>
         <div className="grid-3">
-          <Field label="Devise">
+          <Field label="Devise" help="Devise de la facture. EUR par défaut. Une devise étrangère (USD, MGA) demande un taux.">
             <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
           {currency !== "EUR" && (
-            <Field label={`Taux (1 ${currency} en €)`}>
+            <Field label={`Taux (1 ${currency} en €)`} help="Valeur en euros d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
               <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
             </Field>
           )}
@@ -169,6 +170,14 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr><td colSpan={4} className="num muted">Total HT</td><td className="num">{fmtIn(totals.ht, currency)}</td><td /></tr>
+            <tr><td colSpan={4} className="num muted">TVA</td><td className="num">{fmtIn(totals.vat, currency)}</td><td /></tr>
+            <tr className="sum"><td colSpan={4} className="num">Total TTC</td><td className="num">{fmtIn(totals.ttc, currency)}</td><td /></tr>
+            {currency !== "EUR" && (
+              <tr><td colSpan={4} className="num muted">Contre-valeur en EUR</td><td className="num muted">{fmt(Math.round(totals.ttc * rate))}</td><td /></tr>
+            )}
+          </tfoot>
         </table>
         <div className="totals">
           <div className="card-actions">
@@ -177,12 +186,7 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
               description: p.label, quantity: "1", price: (p.unit_price / 100).toFixed(2), vat: p.vat_rate,
             }])} />
           </div>
-          <dl>
-            <dt>Total HT</dt><dd>{fmtIn(totals.ht, currency)}</dd>
-            <dt>TVA</dt><dd>{fmtIn(totals.vat, currency)}</dd>
-            <dt><strong>Total TTC</strong></dt><dd><strong>{fmtIn(totals.ttc, currency)}</strong></dd>
-            {currency !== "EUR" && <><dt className="muted">Contre-valeur</dt><dd className="muted">{fmt(Math.round(totals.ttc * rate))}</dd></>}
-          </dl>
+
         </div>
         <footer className="form-actions">
           <Button onClick={onCancel}>Annuler</Button>
@@ -221,6 +225,7 @@ function PreviewDialog({ invoice, onClose, onError }: { invoice: Invoice; onClos
       </div>
       <footer className="form-actions">
         <Button onClick={save}><Icon name="download" size={16} />Enregistrer le PDF</Button>
+        <Button onClick={() => printDocument(() => api.invoicePdf(invoice.id)).catch((e) => onError(String(e)))}><Icon name="pdf" size={16} />Imprimer</Button>
         <Button variant="primary" onClick={onClose}>Fermer</Button>
       </footer>
     </Dialog>
@@ -233,15 +238,55 @@ function CreditDialog({ invoice, onClose, onDone, onError }: {
 }) {
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState("");
+  const [partial, setPartial] = useState(false);
+  const [rows, setRows] = useState<Row[]>(() => invoice.lines.map((l) => ({
+    description: l.description, quantity: String(l.quantity), price: (l.unit_price / 100).toFixed(2), vat: l.vat_rate,
+  })));
+  const set = (i: number, patch: Partial<Row>) =>
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <Dialog title={`Avoir sur ${invoice.number}`} onClose={onClose}>
       <form className="form" onSubmit={async (e: FormEvent) => {
         e.preventDefault();
-        try { await api.credit(invoice.id, date, reason); onDone(); } catch (err) { onError(String(err)); }
+        try {
+          const lines = partial
+            ? rows.map((r) => ({ description: r.description, quantity: Number(r.quantity) || 0,
+                unit_price: parseCents(r.price) || 0, vat_rate: Math.round(r.vat) }))
+            : undefined;
+          await api.credit(invoice.id, date, reason, lines);
+          onDone();
+        } catch (err) { onError(String(err)); }
       }}>
-        <p className="muted">Annule la facture de {fmt(invoice.total_ttc)} en totalité.</p>
-        <Field label="Date de l'avoir"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
-        <Field label="Motif"><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <div className="segmented" role="tablist">
+          <button type="button" role="tab" aria-selected={!partial} className={!partial ? "on" : ""} onClick={() => setPartial(false)}>Totalité</button>
+          <button type="button" role="tab" aria-selected={partial} className={partial ? "on" : ""} onClick={() => setPartial(true)}>Partiel</button>
+        </div>
+        {!partial && <p className="muted">Annule la facture de {fmt(invoice.total_ttc)} en totalité.</p>}
+        {partial && (
+          <>
+            <p className="muted">Lignes à avoir, en {invoice.currency} HT. Le montant ne peut pas dépasser ce qui reste dû.</p>
+            <table className="table compact">
+              <thead><tr><th>Description</th><th className="num">Qté</th><th className="num">Prix HT</th><th>TVA</th><th /></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <td><input value={r.description} onChange={(e) => set(i, { description: e.target.value })} required /></td>
+                    <td><input className="num" inputMode="numeric" value={r.quantity} onChange={(e) => set(i, { quantity: e.target.value })} /></td>
+                    <td><input className="num" inputMode="decimal" value={r.price} onChange={(e) => set(i, { price: e.target.value })} /></td>
+                    <td>
+                      <select value={r.vat} onChange={(e) => set(i, { vat: Number(e.target.value) })} aria-label="TVA">
+                        {[0, 5.5, 10, 20].map((v) => <option key={v} value={v}>{v} %</option>)}
+                      </select>
+                    </td>
+                    <td>{rows.length > 1 && <Button variant="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Retirer la ligne">×</Button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        <Field label="Date de l'avoir" help="Date de l’avoir. Il annule ou réduit la facture d’origine."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+        <Field label="Motif" help="Raison de l’avoir, affichée sur le document (ex. retour de marchandise)."><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <footer className="form-actions">
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit">Émettre l'avoir</Button>
@@ -275,8 +320,8 @@ function PayDialog({ invoice, onClose, onDone, onError }: {
     <Dialog title={`Encaisser ${invoice.number}`} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <div className="grid-2">
-          <Field label="Date d'encaissement"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
-          <Field label="Mode de paiement">
+          <Field label="Date d'encaissement" help="Date à laquelle le client a payé. Elle alimente la trésorerie et le rapprochement bancaire."><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Mode de paiement" help="Moyen utilisé (virement, chèque, espèces…). Il est gardé pour les relevés.">
             <select value={mode} onChange={(e) => setMode(e.target.value)}>
               {Object.entries(PAYMENT_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
