@@ -83,6 +83,7 @@ __all__ = [
     "load_app_config",
     "plugins",
     "run",
+    "sidecar_path",
 ]
 
 APP_CONFIG = "app.toml"
@@ -93,6 +94,17 @@ enables that built-in plugin (see [pytauri_wheel.lib.plugins][])."""
 _NO_DEFAULT_PERMISSION = frozenset({"persisted-scope", "single-instance"})
 _CAPABILITY = "app-plugins"
 """Identifier of the capability granting `<plugin>:default` to the enabled plugins."""
+
+
+def sidecar_path(name: str) -> Path:
+    """Where the sidecar `name` (a `bundle.externalBin` entry) is installed.
+
+    Next to the app's executable, in a bundle and under `pytauri-next dev` alike:
+    `subprocess.run([sidecar_path("ffmpeg"), ...])`. Same file as the frontend's
+    `Command.sidecar("binaries/ffmpeg")`.
+    """
+    exe = ".exe" if sys.platform == "win32" else ""
+    return Path(sys.executable).parent / f"{Path(name).name}{exe}"
 
 
 _T = TypeVar("_T", infer_variance=True)

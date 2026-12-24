@@ -245,3 +245,8 @@ def test_windows_without_python(tmp_path: Path) -> None:
     )
     config = lib.load_app_config(src) or {}
     assert lib._windows_without_python(src, config) == ["settings"]  # pyright: ignore[reportPrivateUsage]
+
+
+def test_sidecar_path() -> None:
+    assert lib.sidecar_path("binaries/node").parent == Path(sys.executable).parent
+    assert lib.sidecar_path("binaries/node").stem == "node"

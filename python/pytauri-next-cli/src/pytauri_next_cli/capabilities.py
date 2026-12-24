@@ -60,6 +60,18 @@ def _read(path: Path) -> dict[str, Any]:
         raise CapabilityError(f"{path.name}: {e}") from e
 
 
+def _identifier(permission: Any) -> str:
+    """A permission is `"plugin:name"` or `{identifier = ..., allow = [...]}` (a scope)."""
+    if isinstance(permission, dict):
+        return str(permission.get("identifier"))  # pyright: ignore[reportUnknownMemberType]
+    return str(permission)
+
+
+def _raw_permissions(cap: Capability) -> list[Any]:
+    """The permissions as written, scopes included (`Capability.permissions` has names)."""
+    return list(_read(cap.path).get("permissions", []))
+
+
 def _capability(path: Path) -> Capability:
     data = _read(path)
     identifier = data.get("identifier")
@@ -73,7 +85,7 @@ def _capability(path: Path) -> Capability:
         path=path,
         identifier=identifier,
         windows=[str(w) for w in windows],  # pyright: ignore[reportUnknownVariableType]
-        permissions=[str(p) for p in permissions],  # pyright: ignore[reportUnknownVariableType]
+        permissions=[_identifier(p) for p in permissions],  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
     )
 
 
@@ -133,7 +145,12 @@ def new_capability(
     return path
 
 
-def _write(cap: Capability, permissions: list[str]) -> None:
+def _write(cap: Capability, permissions: list[Any]) -> None:
+    if cap.path.suffix != ".json" and any(isinstance(p, dict) for p in permissions):
+        raise CapabilityError(
+            f"{cap.path.name} has permissions with a scope: edit it by hand, "
+            "or keep scoped permissions in a .json capability"
+        )
     if cap.path.suffix == ".json":
         data = _read(cap.path)
         data["permissions"] = permissions
@@ -158,7 +175,7 @@ def grant(tauri_dir: Path, identifier: str, permission: str) -> bool:
     cap = _find(tauri_dir, identifier)
     if permission in cap.permissions:
         return False
-    _write(cap, [*cap.permissions, permission])
+    _write(cap, [*_raw_permissions(cap), permission])
     return True
 
 
@@ -167,5 +184,5 @@ def revoke(tauri_dir: Path, identifier: str, permission: str) -> bool:
     cap = _find(tauri_dir, identifier)
     if permission not in cap.permissions:
         return False
-    _write(cap, [p for p in cap.permissions if p != permission])
+    _write(cap, [p for p in _raw_permissions(cap) if _identifier(p) != permission])
     return True

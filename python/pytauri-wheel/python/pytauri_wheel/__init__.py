@@ -25,6 +25,7 @@ if TYPE_CHECKING:
         Manager,
         WebviewWindow,
         run,
+        sidecar_path,
     )
 
 __all__ = [
@@ -39,6 +40,7 @@ __all__ = [
     "Manager",
     "WebviewWindow",
     "run",
+    "sidecar_path",
 ]
 
 

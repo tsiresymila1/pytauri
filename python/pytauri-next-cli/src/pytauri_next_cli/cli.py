@@ -39,7 +39,7 @@ from urllib.request import urlopen
 
 from watchfiles import watch
 
-from pytauri_next_cli import android, capabilities
+from pytauri_next_cli import android, capabilities, sidecar
 from pytauri_next_cli.android import AndroidError
 from pytauri_next_cli.plugin import PluginError
 
@@ -439,8 +439,16 @@ def dev(  # noqa: C901, PLR0912, PLR0915
 
         def start() -> subprocess.Popen[str]:
             _log(f"starting {project.app}")
+            cmd = _runner_cmd(project)
+            try:  # next to the dev executable, like in a bundle (re-read: the config may change)
+                bins = sidecar.external_bins(
+                    _read_tauri_config(project.tauri_dir), project.tauri_dir
+                )
+            except sidecar.SidecarError as e:
+                raise CliError(str(e)) from e
+            sidecar.place(bins, Path(cmd[0]).parent, link=True)
             return _spawn(
-                _runner_cmd(project),
+                cmd,
                 project.root,
                 env,
                 stdin=subprocess.PIPE,

@@ -36,6 +36,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pytauri_next_cli import sidecar
+
 __all__ = [
     "BundleError",
     "bundle_linux",
@@ -323,6 +325,14 @@ def _notarize(app: Path) -> bool:
     return True
 
 
+def _sidecars(tauri_config: dict[str, Any], tauri_dir: Path) -> list[tuple[Path, str]]:
+    """The `bundle.externalBin` files of the app (see `sidecar`)."""
+    try:
+        return sidecar.external_bins(tauri_config, tauri_dir)
+    except sidecar.SidecarError as e:
+        raise BundleError(str(e)) from e
+
+
 class BundleError(Exception):
     """A bundling error reported to the user."""
 
@@ -495,6 +505,8 @@ def bundle_macos(
     )
     exe = contents / "MacOS" / product
     shutil.copy2(python, exe)
+    # next to the executable, where Tauri's shell plugin looks; never stripped by `_slim`
+    sidecars = sidecar.place(_sidecars(tauri_config, tauri_dir), contents / "MacOS")
 
     _install(exe, wheel, contents / "lib" / pyver / "site-packages", entry)
 
@@ -521,6 +533,8 @@ def bundle_macos(
 
     with _mac_signing(bundle_cfg, tauri_dir) as signing:
         _slim(contents, exe, pyver, signing)
+        if sidecars:  # signed before the app: signing goes inside out
+            signing.sign(sidecars, entitlements=True)
         # the binaries inside are signed by `_slim`; the main executable gets the
         # entitlements (ad hoc signature: required to run on Apple Silicon at all)
         signing.sign([app], entitlements=True)
@@ -611,7 +625,13 @@ _LINUX_DEPENDS = "libwebkit2gtk-4.1-0, libgtk-3-0"
 
 
 def _linux_tree(
-    python: Path, root: Path, slug: str, wheel: Path, entry: str, pyver: str
+    python: Path,
+    root: Path,
+    slug: str,
+    wheel: Path,
+    entry: str,
+    pyver: str,
+    sidecars: list[tuple[Path, str]],
 ) -> Path:
     """`root/libexec/<slug>` (the Python executable) and `root/lib/`; returns it.
 
@@ -623,6 +643,7 @@ def _linux_tree(
     (root / "libexec").mkdir(parents=True)
     exe = root / "libexec" / slug  # finds `lib/` through its `$ORIGIN/../lib` rpath
     shutil.copy2(python, exe)
+    sidecar.place(sidecars, exe.parent)  # next to the executable; not stripped below
     _install(exe, wheel, root / "lib" / pyver / "site-packages", entry)
     lib = root / "lib"
     _compile_and_zip(exe, lib / pyver, lib / f"{pyver.replace('.', '')}.zip")
@@ -781,6 +802,7 @@ def bundle_linux(  # noqa: PLR0915
     python = find_python(python_version)
     pyver = f"python{python_version}"
     png = _icon(tauri_config, tauri_dir, ".png")
+    sidecars = _sidecars(tauri_config, tauri_dir)
     created: list[Path] = []
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -788,7 +810,7 @@ def bundle_linux(  # noqa: PLR0915
         data = Path(tmp) / "data"
         if "deb" in bundles or "rpm" in bundles:
             app_root = data / "usr" / "lib" / slug
-            _linux_tree(python, app_root, slug, wheel, entry, pyver)
+            _linux_tree(python, app_root, slug, wheel, entry, pyver, sidecars)
             launcher = data / "usr" / "bin" / slug
             launcher.parent.mkdir(parents=True)
             launcher.write_text(
@@ -847,7 +869,7 @@ def bundle_linux(  # noqa: PLR0915
 
         if "appimage" in bundles:
             appdir = Path(tmp) / f"{slug}.AppDir"
-            _linux_tree(python, appdir / "usr", slug, wheel, entry, pyver)
+            _linux_tree(python, appdir / "usr", slug, wheel, entry, pyver, sidecars)
             apprun = appdir / "AppRun"
             apprun.write_text(
                 '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\n'
@@ -1239,6 +1261,9 @@ def bundle_windows(  # noqa: C901
     sign = _windows_signer(tauri_config)
     if sign is not None:
         sign(exe)
+    for placed in sidecar.place(_sidecars(tauri_config, tauri_dir), root):
+        if sign is not None:
+            sign(placed)
     created = [root] if "app" in bundles else []
 
     if "nsis" in bundles:

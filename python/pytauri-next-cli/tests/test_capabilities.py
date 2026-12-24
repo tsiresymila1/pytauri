@@ -1,5 +1,6 @@
 """Capabilities: create, grant and revoke permissions; completions list the commands."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -65,3 +66,28 @@ def test_completions_list_every_command_and_nested_ones() -> None:
             ), (shell, name)
         assert "list new" in cli.completion_script(parser, "bash")  # capability
         assert "grant revoke" in cli.completion_script(parser, "bash")  # permission
+
+
+def test_scoped_permissions_survive_grant_and_revoke(tmp_path: Path) -> None:
+    scoped = {
+        "identifier": "shell:allow-execute",
+        "allow": [{"name": "binaries/node", "sidecar": True, "args": ["a.js"]}],
+    }
+    path = tmp_path / "capabilities" / "sidecar.json"
+    path.parent.mkdir()
+    path.write_text(
+        json.dumps(
+            {"identifier": "sidecar", "windows": ["main"], "permissions": [scoped]}
+        ),
+        "utf-8",
+    )
+    assert capabilities.list_capabilities(tmp_path)[0].permissions == [
+        "shell:allow-execute"
+    ]
+    assert capabilities.grant(tmp_path, "sidecar", "dialog:default")
+    assert json.loads(path.read_text("utf-8"))["permissions"] == [
+        scoped,
+        "dialog:default",
+    ]
+    assert capabilities.revoke(tmp_path, "sidecar", "shell:allow-execute")
+    assert json.loads(path.read_text("utf-8"))["permissions"] == ["dialog:default"]
