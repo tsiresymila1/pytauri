@@ -1,32 +1,42 @@
 // Keeps the view fluid. While it moves, a computer that cannot follow draws fewer pixels:
 // nobody sees it in a moving picture. Once still, all of them are back.
 const SCALES = [1, 0.75, 0.6, 0.5, 0.4];
-const SLOW = 1 / 52; // seconds between two pictures: more than this is felt
+const GOOD = 1 / 60; // seconds between two pictures
+const SLOW = 1 / 53; // on average: one late picture is not a slow computer
 const HITCH = 0.1; // seconds: something else took this time, once
-const PATIENCE = { down: 2, up: 30, most: 900 }; // pictures in a row, before changing
+const NEW = 0.15; // the part of the last picture in the average
+const AFTER = 6; // pictures after a start or a change: they pay for it, and say nothing
+const WAIT = { least: 40, most: 900 }; // good pictures before trying more pixels
 
 export class Pace {
   private level = 0;
-  private slow = 0;
-  private quick = 0;
-  /** Before trying more pixels. Longer after each try that failed. */
-  private wait = PATIENCE.up;
+  private average = GOOD;
+  private good = 0;
+  private ignored = AFTER;
+  /** Longer after each try that failed. */
+  private wait = WAIT.least;
 
   /** What to draw now, of the full size. `seconds`: that the last picture took, if known. */
   moving(seconds: number | null): number {
-    if (seconds === null || seconds >= HITCH) return SCALES[this.level];
-    const slow = seconds > SLOW;
-    this.slow = slow ? this.slow + 1 : 0;
-    this.quick = slow ? 0 : this.quick + 1;
-    if (this.slow >= PATIENCE.down) {
-      this.wait = Math.min(PATIENCE.most, this.wait * 2);
-      this.go(seconds > 2 * SLOW ? 2 : 1);
-    } else if (this.quick >= this.wait) this.go(-1);
+    if (seconds === null) this.ignored = AFTER;
+    else if (this.ignored > 0) this.ignored--;
+    else if (seconds < HITCH) this.judge(seconds);
     return SCALES[this.level];
+  }
+
+  private judge(seconds: number) {
+    this.average += (seconds - this.average) * NEW;
+    this.good++;
+    if (this.average > SLOW) {
+      this.wait = Math.min(WAIT.most, this.wait * 2);
+      this.go(1);
+    } else if (this.good >= this.wait && this.level > 0) this.go(-1);
   }
 
   private go(step: number) {
     this.level = Math.min(SCALES.length - 1, Math.max(0, this.level + step));
-    this.slow = this.quick = 0;
+    this.average = GOOD;
+    this.good = 0;
+    this.ignored = AFTER;
   }
 }
