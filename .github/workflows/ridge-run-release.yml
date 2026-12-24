@@ -18,7 +18,7 @@ jobs:
   bundle:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +57,7 @@ jobs:
 
       # no GPU here: a few pictures drawn by the processor, no benchmark
       - name: Drive a lap in the real app
-        timeout-minutes: 8
+        timeout-minutes: 16
         env:
           E2E_QUICK: "1"
         run: |

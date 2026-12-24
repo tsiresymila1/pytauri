@@ -30,6 +30,7 @@ db.init = lambda _path: real_init(RECORDS)
 # how to look at the car: seconds to drive first, then the place of the camera
 VIEWS = [[2], [9], [9, [1.9, 1.2, 3.1]], [6, [2.4, 1.3, 0.7]]]
 QUICK = bool(os.environ.get("E2E_QUICK"))  # no GPU: one picture, no benchmark
+PATIENCE = 420 if QUICK else 120  # seconds: the first frame is slow without a GPU
 SETUP = f"const VIEWS = {json.dumps([[1]] if QUICK else VIEWS)}, QUICK = {json.dumps(QUICK)};"
 
 JS = (
@@ -77,7 +78,8 @@ def drive(handle: Any) -> None:
         Listener.listen(handle, "e2e", on_report)
         ready = threading.Event()
         Listener.listen(handle, "e2e-ready", lambda _: ready.set())
-        for _ in range(240):
+        started = time.monotonic()
+        while time.monotonic() - started < PATIENCE:
             window = Manager.get_webview_window(handle, "main")
             if window is not None:
                 window.eval(
@@ -85,12 +87,13 @@ def drive(handle: Any) -> None:
                     '"plugin:event|emit", {event: "e2e-ready", payload: ""})'
                 )
             if ready.wait(0.5):
+                result["ready_s"] = round(time.monotonic() - started, 1)
                 break
         else:
             window.eval(WHY)
             time.sleep(10)
         window.eval(JS)
-        time.sleep(240)
+        time.sleep(PATIENCE)
     except BaseException:
         import traceback  # noqa: PLC0415
 
