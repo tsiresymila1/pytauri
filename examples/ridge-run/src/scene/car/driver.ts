@@ -1,7 +1,7 @@
 // The driver: hands on the wheel, arms that follow, eyes towards the bend.
 import * as THREE from "three/webgpu";
 
-const LOCK = 1.9; // radians of the steering wheel at full lock
+const LOCK = 1.05; // radians of the steering wheel at full lock: his hands do not let go of it
 // lengths of the arm, same as in tools/car/driver.py
 const UPPER = 0.29;
 const FORE = 0.25;
