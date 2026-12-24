@@ -1,6 +1,6 @@
 [project]
 name = "pytauri-next-wheel"
-version = "0.9.15" # ❗ when bumping, remember to update workspace dependencies
+version = "0.9.16" # ❗ when bumping, remember to update workspace dependencies
 readme = "README.md"
 license = "Apache-2.0"
 authors = [
