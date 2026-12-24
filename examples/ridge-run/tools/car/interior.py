@@ -1,11 +1,10 @@
-"""The cabin, seen through the glass: lining, dashboard, seats, steering wheel."""
+"""The cabin, seen through the glass: lining, dashboard, seats."""
 
-import math
 from collections.abc import Iterator
 
 import numpy as np
 from mesh import Mesh, join, keep
-from primitives import box, cushion, lathe
+from primitives import box, cushion
 
 DRIVER, PASSENGER = 0.36, -0.36  # x of the seats
 FLOOR = 0.27
@@ -24,7 +23,6 @@ def parts(skin: Mesh, windows: np.ndarray) -> Iterator[Part]:
             box((0.22, 0.24, 1.3), (0, 0.42, -0.05), 0.04),  # tunnel
             box((0.36, 0.09, 0.16), (DRIVER, 0.875, 0.53), 0.03),  # dials
             box((1.10, 0.03, 0.62), (0, 0.885, -1.42), 0.01),  # rear shelf
-            _steering_wheel(),
         ),
     )
     yield "fabric", join(*_seat(DRIVER), *_seat(PASSENGER), *_bench())
@@ -53,33 +51,3 @@ def _bench() -> Iterator[Mesh]:
     for x in (DRIVER, PASSENGER):
         yield cushion((0.54, 0.16, 0.42), (x, 0.44, -0.80))
         yield cushion((0.54, 0.46, 0.13), (x, 0.70, -1.04), tilt=0.35)
-
-
-def _steering_wheel() -> Mesh:
-    ring = [
-        (0.17 + 0.015 * math.cos(a), 0.015 * math.sin(a))
-        for a in np.linspace(0, 2 * math.pi, 13)
-    ]
-    wheel = join(
-        lathe(ring, 48, 180),
-        lathe([(0.0, 0.02), (0.045, 0.015), (0.05, -0.02), (0.0, -0.03)], 24),
-    )
-    spokes = join(
-        *(box((0.02, 0.32, 0.03), (0, 0, 0), 0.006, tilt=t) for t in (0.0, math.pi / 2))
-    )
-    tilt = 0.45  # its axis points to the chest of the driver
-    axis = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])  # x becomes backwards
-    lean = np.array(
-        [
-            [1, 0, 0],
-            [0, math.cos(tilt), -math.sin(tilt)],
-            [0, math.sin(tilt), math.cos(tilt)],
-        ]
-    )
-    turn = (lean @ axis).T
-    both = join(wheel, spokes)
-    return Mesh(
-        both.vertices @ turn + np.array([DRIVER, 0.80, 0.36]),
-        both.normals @ turn,
-        both.faces,
-    )

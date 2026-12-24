@@ -1,19 +1,21 @@
 """What is bolted on the body: wheel arches, grille, mirrors, exhausts, plate."""
 
 from collections.abc import Iterator
+from itertools import pairwise
 
 import numpy as np
 from body import AXLE_HEIGHT, AXLES
 from mesh import Mesh, join, keep
-from primitives import beam, box, ellipsoid, lathe, mirrored, placed
+from primitives import beam, blade, box, ellipsoid, lathe, mirrored, placed
 
 Part = tuple[str, Mesh]
 
 
-def parts() -> Iterator[Part]:
+def parts(skin: Mesh) -> Iterator[Part]:
+    yield from _face(skin)
     yield "plastic", _both_sides(*(_arch(z) for z in AXLES))
     yield "gloss", join(*_grille())
-    yield "paint", _both_sides(ellipsoid((0.185, 0.105, 0.11), (0.90, 0.965, 0.50)))
+    yield "yellow", _both_sides(ellipsoid((0.185, 0.105, 0.11), (0.90, 0.965, 0.50)))
     yield (
         "gloss",
         _both_sides(beam((0.80, 0.915, 0.52), (0.87, 0.94, 0.50), (0.05, 0.022))),
@@ -32,6 +34,70 @@ def parts() -> Iterator[Part]:
             )
         ),
     )
+
+
+def _face(skin: Mesh) -> Iterator[Part]:
+    """The front: lamps, lip, blades in the side vents, wipers."""
+
+    def nose(x: float, y: float, inwards: float = 0.0) -> tuple[float, float, float]:
+        return (
+            x,
+            y,
+            _nearest(skin, (0, 1), (x, y), skin.vertices[:, 2] > 1.5) - inwards,
+        )
+
+    def top(x: float, z: float, above: float = 0.0) -> tuple[float, float, float]:
+        return (x, _nearest(skin, (0, 2), (x, z), skin.vertices[:, 1] > 0.6) + above, z)
+
+    lamps = [
+        nose(x, y, 0.024) for x, y in ((0.47, 0.606), (0.565, 0.610), (0.66, 0.616))
+    ]
+    yield "chrome", _both_sides(*(ellipsoid((0.066, 0.034, 0.02), at) for at in lamps))
+    yield (
+        "headlight",
+        _both_sides(*(ellipsoid((0.034, 0.020, 0.03), at) for at in lamps)),
+    )
+    yield (
+        "gloss",
+        _both_sides(
+            *(
+                beam(
+                    nose(0.62, y, 0.012),
+                    nose(0.735, y + 0.004, 0.012),
+                    (0.01, 0.03),
+                    soft=0.003,
+                )
+                for y in (0.335, 0.385)
+            )
+        ),
+    )
+    x = np.linspace(-0.66, 0.66, 25)
+    edge = [nose(v, 0.29)[2] for v in x]
+    curve = np.polynomial.Polynomial.fit(x**2, edge, 3)(x**2)  # one clean line
+    yield (
+        "gloss",
+        blade(np.stack([x, np.full_like(x, 0.232), curve + 0.022], 1), 0.16, 0.012),
+    )
+    for start in (0.02, 0.60):  # both rest towards the passenger
+        path = [
+            top(start - 0.56 * t, 0.925 - 0.07 * t * (1 - t) * 2, 0.012)
+            for t in np.linspace(0, 1, 6)
+        ]
+        yield (
+            "plastic",
+            join(*(beam(a, b, (0.014, 0.014), soft=0.003) for a, b in pairwise(path))),
+        )
+
+
+def _nearest(
+    skin: Mesh, axes: tuple[int, int], at: tuple[float, float], where: np.ndarray
+) -> float:
+    """The third coordinate of the skin, seen flat, from its closest points."""
+    points = skin.vertices[where]
+    distance = np.hypot(*(points[:, a] - v for a, v in zip(axes, at, strict=True)))
+    closest = np.argsort(distance)[:4]
+    weight = 1 / (distance[closest] + 1e-4)
+    return float(points[closest, 3 - sum(axes)] @ weight / weight.sum())
 
 
 def _both_sides(*meshes: Mesh) -> Mesh:

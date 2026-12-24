@@ -59,14 +59,14 @@ src/
 ├── scene/               # the picture
 │   ├── ground/          # terrain, road, grass
 │   ├── forest/          # the firs
-│   └── view, sky, rails, carModel, chaseCamera, postProcessing...
+│   └── view, sky, rails, carModel, chaseCamera, driver, postProcessing...
 ├── ui/                  # menu, HUD
 └── e2e.ts               # hooks of e2e/drive.py
 ```
 
 ## The car
 
-`src/assets/car.glb` (3 MB, 90 000 triangles) is made by a script, not drawn by hand:
+`src/assets/car.glb` (4 MB) is made by a script, not drawn by hand:
 
 ```bash
 blender --background --python tools/car/build.py               # export the .glb
@@ -77,16 +77,19 @@ blender --background --python tools/car/build.py -- pictures/  # and render prev
 tools/car/
 ├── shape.py       # the skin: nine lines from the tail to the nose, smoothed
 ├── outlines.py    # doors, windows, lamps... drawn flat
+├── panels.py      # where they are on this car
 ├── body.py        # cuts the skin along them: gaps, folds, recesses
+├── livery.py      # the PyTauri logo on the bonnet, the doors and the boot
 ├── wheel.py, fittings.py, interior.py
+├── driver.py      # the driver; src/scene/driver.ts moves his arms with the wheel
 ├── materials.py
 ├── shading.py     # contact shadows, baked in the vertices
 ├── mesh.py, primitives.py   # cutting and solids
 └── preview.py, build.py
 ```
 
-To change its look, start with the numbers of `SECTIONS` in `shape.py` and the outlines at
-the top of `body.py`.
+To change its look, start with the numbers of `SECTIONS` in `shape.py` and the outlines of
+`panels.py`.
 
 ## Test
 

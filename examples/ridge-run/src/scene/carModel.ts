@@ -1,5 +1,6 @@
 // The car of tools/car, put on its four wheels.
 import * as THREE from "three/webgpu";
+import { Driver } from "./driver";
 import { positionLocal, smoothstep, vec2 } from "three/tsl";
 
 // same as RADIUS and AXLES in tools/car
@@ -11,11 +12,13 @@ export type CarModel = {
   group: THREE.Group;
   body: THREE.Object3D;
   wheels: THREE.Group[]; // front ones first; each steers, its "wheel" rolls
+  driver: Driver;
   brake: (force: number) => void; // 0 to 1
 };
 
 export function buildCar(model: THREE.Group): CarModel {
   const body = part(model, "body");
+  const driver = new Driver(body);
   const wheels = AXLES.flatMap((z) => [1, -1].map((side) => mountWheel(model, side, z)));
   const group = new THREE.Group();
   group.add(body, ...wheels);
@@ -28,6 +31,7 @@ export function buildCar(model: THREE.Group): CarModel {
     group,
     body,
     wheels,
+    driver,
     brake: (force) => (lamps.emissiveIntensity = glow * (1 + force * 4)),
   };
 }

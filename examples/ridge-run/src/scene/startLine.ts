@@ -4,8 +4,8 @@ import { RAIL, type Track } from "../sim/track";
 
 export function buildStartLine({ road, tangent }: Track) {
   const group = new THREE.Group();
-  const post = new THREE.MeshStandardNodeMaterial({ color: 0x1f7a78, roughness: 0.6 });
-  const cloth = new THREE.MeshStandardNodeMaterial({ color: 0xe9e2d2, roughness: 0.9 });
+  const post = new THREE.MeshStandardNodeMaterial({ color: 0x3776ab, roughness: 0.6 });
+  const cloth = new THREE.MeshStandardNodeMaterial({ color: 0xffc331, roughness: 0.9 });
   for (const side of [-1, 1]) {
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.35, 7, 0.35), post);
     pole.position.set(side * (RAIL + 0.5), 3, 0);

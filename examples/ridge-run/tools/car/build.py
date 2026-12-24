@@ -14,6 +14,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
 import body  # noqa: E402
+import driver  # noqa: E402
 import fittings  # noqa: E402
 import interior  # noqa: E402
 import materials  # noqa: E402
@@ -21,48 +22,58 @@ import preview  # noqa: E402
 import shading  # noqa: E402
 import shape  # noqa: E402
 import wheel  # noqa: E402
-from mesh import Mesh, join, to_blender  # noqa: E402
+from mesh import Mesh, join, place, to_blender  # noqa: E402
 
 OUT = HERE.parents[1] / "src/assets/car.glb"
 CLEAR = ("glass", "lens")  # no contact shadow on them
 
 
 def group(
-    name: str, parts: Iterable[tuple[str, Mesh]], looks: dict
+    name: str,
+    parts: Iterable[tuple[str, Mesh]],
+    looks: dict,
+    inside: bpy.types.Object | None = None,
 ) -> bpy.types.Object:
     """An empty object holding one mesh per material: one draw call each."""
     by_look: dict[str, list[Mesh]] = {}
     for look, mesh in parts:
         by_look.setdefault(look, []).append(mesh)
-    parent = bpy.data.objects.new(name, None)
-    bpy.context.collection.objects.link(parent)
+    empty = bpy.data.objects.new(name, None)
+    empty.parent = inside
+    bpy.context.collection.objects.link(empty)
+    if name in driver.JOINTS:
+        place(empty, *driver.JOINTS[name])
     for look, meshes in by_look.items():
-        to_blender(f"{name}-{look}", join(*meshes), looks[look]).parent = parent
-    return parent
+        to_blender(f"{name}-{look}", join(*meshes), looks[look]).parent = empty
+    return empty
+
+
+def body_parts() -> Iterable[tuple[str, Mesh]]:
+    skin, lining = shape.skin(), shape.skin(subdivisions=2)
+    yield from body.parts(skin)
+    yield from fittings.parts(skin)
+    yield from interior.parts(lining, body.outside_windows(lining.vertices))
+    yield from driver.body()
 
 
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     looks = materials.create()
-    skin = shape.skin()
-    lining = shape.skin(subdivisions=2)
-    groups = [
-        group(
-            "body",
-            [
-                *body.parts(skin),
-                *fittings.parts(),
-                *interior.parts(lining, body.outside_windows(lining.vertices)),
-            ],
-            looks,
-        ),
+    car = group("body", body_parts(), looks)
+    group("steering", driver.steering(), looks, car)
+    group("helmet", driver.helmet(), looks, car)
+    for joint in ("shoulder_left", "shoulder_right"):
+        group(joint, [], looks, car)
+    group("upper_arm", driver.arm(driver.UPPER_ARM, 0.115, 0.095), looks, car)
+    group("forearm", driver.arm(driver.FOREARM, 0.09, 0.07), looks, car)
+    wheels = [
         group("wheel", wheel.parts(), looks),
         group("caliper", [("caliper", wheel.caliper())], looks),
     ]
-    solid = [o for g in groups for o in g.children if not o.name.endswith(CLEAR)]
-    shading.bake([o for o in solid if o.parent == groups[0]])
-    for g in groups:
-        print(g.name, "triangles", sum(len(o.data.polygons) for o in g.children))
+
+    shading.bake(
+        [o for o in car.children if o.type == "MESH" and not o.name.endswith(CLEAR)]
+    )
     bpy.ops.export_scene.gltf(
         filepath=str(OUT),
         export_animations=False,
@@ -71,7 +82,7 @@ def main() -> None:
     )
     print(OUT.name, OUT.stat().st_size // 1000, "kB")
     if "--" in sys.argv:
-        preview.render(Path(sys.argv[sys.argv.index("--") + 1]), groups[1:], body.AXLES)
+        preview.render(Path(sys.argv[sys.argv.index("--") + 1]), wheels, body.AXLES)
 
 
 main()

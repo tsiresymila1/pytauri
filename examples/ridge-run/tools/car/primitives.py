@@ -38,6 +38,24 @@ def beam(
     return _softened(np.array(vertices), faces, soft)
 
 
+def blade(
+    path: Sequence[Vector], depth: float, thickness: float, soft: float = 0.003
+) -> Mesh:
+    """A flat strip along a path that goes across the car; `depth` goes backwards."""
+    corners = np.array(
+        [(0, 0, 0), (0, 0, -depth), (0, -thickness, -depth), (0, -thickness, 0)]
+    )
+    vertices = (np.array(path)[:, None] + corners).reshape(-1, 3)
+    last = len(vertices) - 4
+    faces: list = [(0, 1, 2, 3), (last + 3, last + 2, last + 1, last)]
+    for i in range(0, last, 4):
+        faces += [
+            (i + a, i + a + 4, i + b + 4, i + b)
+            for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))
+        ]
+    return _finished(vertices, faces, 40, soft)
+
+
 def box(size: Vector, at: Vector, soft: float = 0.01, tilt: float = 0.0) -> Mesh:
     """`tilt`: radians around x, the top going backwards."""
     corners = (

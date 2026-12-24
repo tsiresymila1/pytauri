@@ -6,7 +6,7 @@ drawn by nine lines that run from the tail to the nose, given at each section.
 
 import bpy
 import numpy as np
-from mesh import Mesh, from_blender, to_blender
+from mesh import Mesh, from_blender, smooth_normals, to_blender
 
 # fmt: off
 # z, underside y, sill x, | low side x, y | widest x, y | shoulder x, y
@@ -89,4 +89,24 @@ def skin(subdivisions: int = SUBDIVISIONS) -> Mesh:
     smooth.levels = smooth.render_levels = subdivisions
     mesh = from_blender(obj)
     bpy.data.objects.remove(obj)
-    return mesh
+    mesh.vertices[:, 1] += _bonnet_relief(mesh.vertices)
+    return Mesh(mesh.vertices, smooth_normals(mesh.vertices, mesh.faces), mesh.faces)
+
+
+def _bonnet_relief(p: np.ndarray) -> np.ndarray:
+    """A raised middle that narrows towards the nose, between two folds."""
+
+    def ramp(v: np.ndarray, start: float, end: float) -> np.ndarray:
+        t = np.clip((v - start) / (end - start), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    half = 0.20 + 0.26 * ramp(z, 2.05, 1.0)
+    top = ramp(y, 0.60, 0.66)
+    return (
+        0.017
+        * ramp(x, half + 0.05, half)
+        * ramp(z, 0.92, 1.08)
+        * ramp(z, 2.04, 1.85)
+        * top
+    )

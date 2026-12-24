@@ -7,7 +7,7 @@
     sans-serif;
   --ink: #2a2320;
   --paper: #f6ead9;
-  --teal: #1f7a78;
+  --accent: #306998;
 }
 * {
   box-sizing: border-box;
@@ -57,9 +57,9 @@ form {
 }
 #drive {
   grid-column: 1 / -1;
-  background: var(--teal);
+  background: var(--accent);
   color: #fff;
-  border-color: var(--teal);
+  border-color: var(--accent);
   font-size: 18px;
   padding: 11px;
 }
@@ -90,7 +90,7 @@ input {
   color: var(--ink);
 }
 :focus-visible {
-  outline: 3px solid #d9672b;
+  outline: 3px solid #ffc331;
   outline-offset: 2px;
 }
 dl {

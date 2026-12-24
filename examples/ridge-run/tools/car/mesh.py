@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 
 TO_BLENDER = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])  # game axes to Z up
 
@@ -39,6 +40,16 @@ def to_blender(
     return obj
 
 
+def place(
+    obj: bpy.types.Object, position: tuple[float, float, float], rotation: np.ndarray
+) -> None:
+    """Move an object, in the axes of the game."""
+    matrix = np.eye(4)
+    matrix[:3, :3] = TO_BLENDER @ rotation @ TO_BLENDER.T
+    matrix[:3, 3] = TO_BLENDER @ np.array(position)
+    obj.matrix_basis = Matrix(matrix.tolist())
+
+
 def from_blender(obj: bpy.types.Object) -> Mesh:
     """The object with its modifiers applied, as triangles facing outwards."""
     evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -48,15 +59,17 @@ def from_blender(obj: bpy.types.Object) -> Mesh:
     faces = np.array([t.vertices for t in data.loop_triangles])
     evaluated.to_mesh_clear()
     a, b, c = (vertices[faces[:, i]] for i in range(3))
+    if (
+        np.einsum("ij,ij->", a, np.cross(b, c)) < 0
+    ):  # the volume is negative: inside out
+        faces = faces[:, ::-1]
+    return Mesh(vertices, smooth_normals(vertices, faces), faces)
+
+
+def smooth_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """At each vertex, the mean of its faces, the large ones counting more."""
+    a, b, c = (vertices[faces[:, i]] for i in range(3))
     face_normals = np.cross(b - a, c - a)
-    if np.einsum("ij,ij->", a, face_normals) < 0:  # signed volume
-        faces, face_normals = faces[:, ::-1], -face_normals
-    return Mesh(vertices, _smooth_normals(vertices, faces, face_normals), faces)
-
-
-def _smooth_normals(
-    vertices: np.ndarray, faces: np.ndarray, face_normals: np.ndarray
-) -> np.ndarray:
     normals = np.zeros_like(vertices)
     for i in range(3):
         np.add.at(normals, faces[:, i], face_normals)

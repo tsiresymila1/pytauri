@@ -18,7 +18,7 @@ export class Cars {
   }
 
   movePlayer(car: Car, pose: Pose, input: Input, dt: number) {
-    const { group, body, wheels, brake } = this.player;
+    const { group, body, wheels, driver, brake } = this.player;
     group.position.set(pose.x, pose.y, pose.z);
     group.rotation.set(car.pitch, pose.yaw, 0, "YXZ");
     body.rotation.z = THREE.MathUtils.clamp(-car.yawRate * car.forward * 0.003, -0.05, 0.05);
@@ -27,6 +27,7 @@ export class Cars {
       if (i < 2) wheel.rotation.y = car.steer * 0.45;
       wheel.getObjectByName("wheel")!.rotation.x = this.wheelAngle;
     });
+    driver.steer(car.steer);
     brake(input.brake);
   }
 
