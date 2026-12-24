@@ -48,11 +48,12 @@
     seen.stats = byId("stats").textContent;
     seen.schedule = byId("schedule-content").textContent;
     seen.sunset = byId("sun-set").textContent;
-    await sleep(1000);
+    await settled(); // the camera arrives
     shot();
 
     click(10.2, 1.2, 0); // the south wall
-    await sleep(1000);
+    const details = byId("details-content");
+    for (let i = 0; i < 60 && !details.textContent.includes("GUID"); i++) await sleep(500);
     seen.details = byId("details-content").textContent;
     shot();
     app.deselect();

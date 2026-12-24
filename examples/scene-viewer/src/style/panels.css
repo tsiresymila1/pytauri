@@ -171,6 +171,9 @@ summary .count {
 #tree > details > summary {
   font-weight: 650;
 }
+details[open] > :not(summary) {
+  animation: appear 0.28s var(--settle);
+}
 details details {
   margin-left: 14px;
 }

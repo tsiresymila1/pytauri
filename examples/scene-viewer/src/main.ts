@@ -9,10 +9,6 @@ import type { OpenScene } from "./building";
 import * as api from "./client/apiClient";
 import { loadAssets } from "./scene/assets";
 import { Viewer } from "./scene/viewer";
-import "./style/base.css";
-import "./style/layout.css";
-import "./style/panels.css";
-import "./style/film.css";
 import { type Command, IS_MAC, keysOf } from "./ui/commands";
 import { byId, status } from "./ui/dom";
 import { ContextBar } from "./ui/contextBar";
@@ -20,6 +16,7 @@ import { fillSliders } from "./ui/fluid";
 import { drawIcons } from "./ui/icons";
 import { behaveAsAnApp, listenToDrops, popUp, setAppMenu } from "./ui/native";
 import { listenToKeys } from "./ui/shortcuts";
+import { splash } from "./ui/splash";
 import { Toolbar } from "./ui/toolbar";
 
 const MAX_FACES = 300_000;
@@ -44,7 +41,11 @@ async function start() {
   drawIcons();
   fillSliders();
   document.body.classList.toggle("mac", IS_MAC);
-  const viewer = new Viewer(byId<HTMLCanvasElement>("view"), await loadAssets());
+  const assets = await loadAssets((part) =>
+    splash.step("Loading the sky and the ground…", part * 0.4),
+  );
+  splash.step("Starting the graphics…", 0.5);
+  const viewer = new Viewer(byId<HTMLCanvasElement>("view"), assets);
   viewer.canvas.dataset.api = await viewer.start();
   const app = new App(viewer);
 
@@ -96,7 +97,11 @@ async function start() {
   app.toolbox.onMenu = (e) => void popUp(menuAt(app, e));
   if (IS_MAC) await setAppMenu("Scene Viewer", menus);
   await listenToDrops(openPath);
+  splash.step("Reading the building in Python…", 0.7);
   await house();
+  splash.step("Drawing it…", 0.95);
+  await viewer.drawn();
+  splash.leave();
 
   const keepFilm = (path: string) => api.filmKeep({ path });
   Object.assign(window, { sceneViewer: app, keepFilm, openFile }); // for e2e/steps.js
@@ -135,5 +140,5 @@ function connect(app: App, commands: Command[]) {
 
 start().catch((e) => {
   console.error(e);
-  status(`The viewer could not start: ${e instanceof Error ? e.message : e}`);
+  splash.fail(`The viewer could not start: ${e instanceof Error ? e.message : e}`);
 });

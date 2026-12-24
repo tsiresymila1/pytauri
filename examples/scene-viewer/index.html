@@ -6,8 +6,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>Scene Viewer</title>
+    <!-- here, not in the script: the page is never seen without its style -->
+    <style>
+      html {
+        background: #9fb2c4;
+      }
+      body:not(.ready) > :not(#splash) {
+        visibility: hidden;
+      }
+    </style>
+    <link rel="stylesheet" href="/src/style/splash.css" />
+    <link rel="stylesheet" href="/src/style/base.css" />
+    <link rel="stylesheet" href="/src/style/layout.css" />
+    <link rel="stylesheet" href="/src/style/panels.css" />
+    <link rel="stylesheet" href="/src/style/film.css" />
   </head>
   <body>
+    <div id="splash" role="status">
+      <svg viewBox="0 0 160 110" aria-hidden="true">
+        <path pathLength="1" d="M8 100H152" />
+        <path pathLength="1" d="M28 100V52H132V100" />
+        <path pathLength="1" d="M16 56 80 12 144 56" />
+        <path pathLength="1" d="M44 100V68H70V100M88 86V68H116V86Z" />
+      </svg>
+      <p id="splash-text">Starting…</p>
+      <div id="splash-bar"><span></span></div>
+    </div>
     <main id="stage">
       <canvas id="view"></canvas>
       <svg id="measures" aria-hidden="true"></svg>

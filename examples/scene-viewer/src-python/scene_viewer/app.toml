@@ -19,6 +19,7 @@ minHeight = 600
 # macOS: the content runs under the title bar, like Finder
 titleBarStyle = "Overlay"
 hiddenTitle = true
+backgroundColor = "#9fb2c4"  # before the page is there: the colour of its first picture
 trafficLightPosition = { x = 18, y = 25 }  # in the middle of our bar, 52 high
 backgroundThrottling = "disabled"  # an export goes on when the window is hidden (macOS 14+)
 

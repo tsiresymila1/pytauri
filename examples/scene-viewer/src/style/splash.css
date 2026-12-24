@@ -1,0 +1,114 @@
+/* Before the first picture: a house is drawn while the real one is prepared. */
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #9fb2c4; /* the haze of the sky, which comes next */
+  color: #1b2329;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  transition: opacity 0.7s ease-out;
+}
+#splash svg {
+  width: 168px;
+  fill: none;
+  stroke: #1f3a52;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#splash path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+#splash path:nth-child(2) {
+  animation-delay: 0.25s;
+}
+#splash path:nth-child(3) {
+  animation-delay: 0.55s;
+}
+#splash path:nth-child(4) {
+  animation-delay: 0.9s;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+#splash p {
+  max-width: 420px;
+  min-height: 1.4em;
+  margin: 0;
+  text-align: center;
+}
+#splash-bar {
+  width: 168px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(31 58 82 / 0.2);
+}
+#splash-bar span {
+  display: block;
+  height: 100%;
+  background: #1f3a52;
+  transform: scaleX(var(--part, 0));
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ready #splash {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* then the panels come from the edge they live on, one after the other */
+.entering header {
+  animation: from-top 0.8s 0.25s both var(--settle);
+}
+.entering #tree {
+  animation: from-left 0.8s 0.35s both var(--settle);
+}
+.entering #rail {
+  animation: from-right 0.8s 0.35s both var(--settle);
+}
+.entering #panel {
+  animation: from-right 0.8s 0.45s both var(--settle);
+}
+.entering #bar {
+  animation: from-bottom 0.8s 0.55s both var(--settle);
+}
+@keyframes from-top {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+}
+@keyframes from-right {
+  from {
+    opacity: 0;
+    transform: translateX(60px);
+  }
+}
+@keyframes from-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash path {
+    stroke-dashoffset: 0;
+  }
+}

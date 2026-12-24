@@ -10,6 +10,7 @@ import { Framing } from "./framing";
 import { ElementStates } from "./elementStates";
 import { Environment } from "./environment";
 import { FREE, realMaterial } from "./materials";
+import { Pace } from "./pace";
 import { Picture } from "./picture";
 import { Section } from "./section";
 
@@ -52,6 +53,8 @@ export class Viewer {
   private elements = false;
   private stops = 0;
   private stale = true;
+  private readonly pace = new Pace();
+  private sharp = true;
   private still = 0; // seconds since something moved
   private canRefine = false;
 
@@ -60,6 +63,7 @@ export class Viewer {
     this.assets = assets;
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
+    this.controls.zoomSpeed = 1.4;
     this.controls.maxPolarAngle = Math.PI * 0.53; // hardly under the horizon: not under the lawn
     this.controls.addEventListener("change", () => this.redraw());
     this.controls.addEventListener(
@@ -154,9 +158,9 @@ export class Viewer {
     this.redrawAll();
   }
 
-  render() {
+  render(scale = 1) {
     this.tick();
-    this.picture.draw();
+    this.picture.draw(scale);
   }
 
   /** The best picture there is. It takes about a second. */
@@ -193,11 +197,32 @@ export class Viewer {
       }
       if (this.stale) {
         this.stale = false;
+        // the time since the last picture says something only if it was just before
+        const scale = this.pace.moving(this.still > seconds ? null : seconds);
         this.still = 0;
-        this.render();
+        this.sharp = scale === 1;
+        this.render(scale);
       } else if (this.canRefine && this.still > CALM && this.picture.unfinished) this.refine();
-      else return;
-      for (const done of this.onDraw) done();
+      else if (!this.sharp && this.still > CALM) {
+        this.sharp = true;
+        this.render();
+      } else return;
+      for (const done of [...this.onDraw]) done();
+    });
+  }
+
+  /** Once there is a picture on the screen: the first one takes time to prepare. */
+  drawn(): Promise<void> {
+    return new Promise((ok) => {
+      let left = 2;
+      const seen = () => {
+        if (--left > 0) return this.redraw();
+        this.onDraw.splice(this.onDraw.indexOf(seen), 1);
+        ok();
+      };
+      this.onDraw.push(seen);
+      this.redraw();
+      setTimeout(ok, 4000); // nothing is drawn while the screen is locked
     });
   }
 

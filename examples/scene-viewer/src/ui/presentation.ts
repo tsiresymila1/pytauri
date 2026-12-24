@@ -28,6 +28,12 @@ export class Presentation {
     await getCurrentWindow().setFullscreen(on);
   }
 
+  /** As a double click on the title bar: the largest size, or the one before. */
+  async resize() {
+    if (this.on) await this.set(false);
+    else await getCurrentWindow().toggleMaximize();
+  }
+
   private wake() {
     clearTimeout(this.timer);
     document.body.classList.remove("resting");

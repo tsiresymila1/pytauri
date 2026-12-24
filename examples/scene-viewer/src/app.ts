@@ -27,6 +27,7 @@ import { lampPlaces } from "./scene/rooms";
 import { Shaper } from "./scene/shaper";
 import type { Viewer } from "./scene/viewer";
 import { Gizmo } from "./tools/gizmo";
+import { Grip } from "./tools/grip";
 import { MeasureTool } from "./tools/measureTool";
 import { PaintTool } from "./tools/paintTool";
 import { PlaceTool } from "./tools/placeTool";
@@ -38,6 +39,8 @@ import { Presentation } from "./ui/presentation";
 import { Tabs } from "./ui/tabs";
 import { WalkButton } from "./ui/walkButton";
 import { Visibility } from "./visibility";
+
+const FADE = 260; // milliseconds: see `.changing` in layout.css
 
 export type ToolName = "select" | "slide" | "turn" | "zoom" | "measure" | "paint" | "place";
 
@@ -100,6 +103,7 @@ export class App {
     this.project = new Project(this.parts, (e) => status(String(e)));
 
     const select = new SelectTool(this.picker, this.selection, this.editing, this.gizmo);
+    new Grip(viewer, this.picker);
     const measures = new Measures(this.picker, byId<SVGSVGElement>("measures"));
     const paint = new PaintTool(this.picker, this.painter, this.painting);
     this.place = new PlaceTool(this.picker, this.objects, this.editing);
@@ -164,6 +168,19 @@ export class App {
   async show(scene: OpenScene, url: string) {
     status("Loading…");
     await this.project.close();
+    const { classList } = document.body;
+    classList.add("changing");
+    if (classList.contains("ready")) await new Promise((ok) => setTimeout(ok, FADE));
+    try {
+      await this.replace(scene, url);
+      this.viewer.framing.arrive();
+      await this.viewer.drawn();
+    } finally {
+      classList.remove("changing");
+    }
+  }
+
+  private async replace(scene: OpenScene, url: string) {
     const building = scene.building ?? null;
     this.building = building;
     await this.viewer.load(url, building, building && groundLevel(building));
@@ -220,10 +237,10 @@ export class App {
     status(`${places.length} rooms have a lamp. They show at night: see Sky.`);
   }
 
-  /** A double click: on foot, go there; otherwise come closer. */
+  /** A double click: on foot, go there; otherwise come closer. On nothing: the window grows. */
   private approach(e: MouseEvent) {
     const hit = this.picker.at(e.clientX, e.clientY);
-    if (!hit) return;
+    if (!hit) return void (this.walk.on || this.presentation.resize());
     if (this.walk.on) this.walk.goTo(hit.point);
     else if (hit.object) this.viewer.framing.frame(this.objects.boxOf(hit.object));
     else if (hit.element !== null)

@@ -35,7 +35,8 @@ Areas and volumes stay those of the file, also for the elements that you resize.
 | 0 | whole building | Escape | leave, one thing at a time |
 
 With Command (Control elsewhere): O opens, S saves as, Z undoes, A selects all. A right click
-shows what can be done there; a double click comes closer, or puts a slider back.
+shows what can be done there; a double click comes closer,
+puts a slider back, or, on the sky and the lawn, enlarges the window and puts it back.
 
 The house that opens at the start is a real IFC file, written by `tools/sample_house.py`.
 
@@ -105,6 +106,8 @@ On Linux ARM, `ifcopenshell` needs glibc 2.38 (Ubuntu 24.04 or later).
 - lamps have no shadow maps: each one knows the box of its room, and lights nothing outside
   it. In a room that is not a box, the light stops a little early or late
 - the panels float: opening one does not resize the view
+- while the view moves, a computer that cannot follow draws fewer pixels; once still, all of
+  them are back. A drag and the wheel go by the distance of what is under the pointer
 - the shapes are read on all the cores, then kept in the app cache
 
 ## Layout

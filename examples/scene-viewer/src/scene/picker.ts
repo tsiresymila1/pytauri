@@ -36,6 +36,13 @@ export class Picker {
     return { point, mesh, element, object };
   }
 
+  /** The nearest thing, lawn included. */
+  surfaceAt(x: number, y: number): THREE.Vector3 | null {
+    this.aim(x, y);
+    const { model, extras, environment } = this.viewer;
+    return this.hits([model, extras, environment.ground])[0]?.point ?? null;
+  }
+
   /** Where an object put under the pointer would stand. */
   floorAt(x: number, y: number): THREE.Vector3 | null {
     this.aim(x, y);

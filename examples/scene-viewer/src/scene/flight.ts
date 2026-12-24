@@ -9,6 +9,7 @@ export class Flight implements Driver {
   private readonly from: { position: THREE.Vector3; target: THREE.Vector3 };
   private readonly to: { position: THREE.Vector3; target: THREE.Vector3 };
   private readonly onStep: (eased: number) => void;
+  private readonly seconds: number;
   private time = 0;
 
   constructor(
@@ -16,16 +17,18 @@ export class Flight implements Driver {
     position: THREE.Vector3,
     target: THREE.Vector3,
     onStep: (eased: number) => void = () => {},
+    seconds = SECONDS,
   ) {
     const { camera, controls } = viewer;
     this.viewer = viewer;
     this.from = { position: camera.position.clone(), target: controls.target.clone() };
     this.to = { position, target };
     this.onStep = onStep;
+    this.seconds = seconds;
   }
 
   step(seconds: number) {
-    this.time = Math.min(1, this.time + seconds / SECONDS);
+    this.time = Math.min(1, this.time + seconds / this.seconds);
     const eased = 1 - (1 - this.time) ** 4;
     const { camera, controls } = this.viewer;
     controls.target.lerpVectors(this.from.target, this.to.target, eased);

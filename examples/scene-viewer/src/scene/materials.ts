@@ -80,7 +80,7 @@ function glass(own: Color, { states, section }: Context) {
 
 function solid(own: Color, shine: Shine, { states, section, environment }: Context) {
   const { shown, selected } = states.nodes();
-  const material = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
   const { albedo, roughness } = environment.surface(styled(own), shine.roughness, material);
   material.metalness = shine.metalness;
   material.roughnessNode = roughness;

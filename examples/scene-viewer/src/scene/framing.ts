@@ -4,6 +4,8 @@ import * as THREE from "three/webgpu";
 import { Flight } from "./flight";
 import type { Viewer } from "./viewer";
 
+const ARRIVAL = 1.8; // seconds
+
 export class Framing {
   private readonly viewer: Viewer;
   private readonly renderer: THREE.WebGPURenderer;
@@ -30,6 +32,16 @@ export class Framing {
     this.viewer.camera.far = size * 40;
     this.viewer.camera.updateProjectionMatrix();
     this.go(center.clone().add(away), center, slowly);
+  }
+
+  /** Come to the building from a little further, and from the side. */
+  arrive() {
+    const { camera, controls } = this.viewer;
+    const [position, target] = [camera.position.clone(), controls.target.clone()];
+    const far = position.clone().sub(target).multiplyScalar(1.45);
+    far.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.45);
+    this.go(far.add(target), target, false);
+    this.viewer.drive(new Flight(this.viewer, position, target, undefined, ARRIVAL));
   }
 
   /** Fly there, or be there at once. */

@@ -9,6 +9,8 @@ import skyPicture from "../assets/sky.jpg";
 import tiles from "../assets/tiles_color.webp";
 import wood from "../assets/wood_color.webp";
 
+const FILES = 7;
+
 /**
  * Anisotropic filtering, for floors seen at an angle. Not on Linux: without a graphics
  * driver, Mesa takes minutes to compile it.
@@ -33,10 +35,16 @@ export function repeated(map: THREE.Texture) {
   return map;
 }
 
-export async function loadAssets() {
+/** `onPart`: called with how much is loaded, from 0 to 1. */
+export async function loadAssets(onPart: (part: number) => void) {
+  let loaded = 0;
+  const count = <T>(result: T) => {
+    onPart(++loaded / FILES);
+    return result;
+  };
   const loader = new THREE.TextureLoader();
   const picture = async (url: string) => {
-    const map = await loader.loadAsync(url);
+    const map = await loader.loadAsync(url).then(count);
     map.colorSpace = THREE.SRGBColorSpace;
     return map;
   };
@@ -61,7 +69,7 @@ export async function loadAssets() {
   const [sky, light, woodPhoto, concretePhoto, plasterPhoto, tilesPhoto, grassPhoto] =
     await Promise.all([
       picture(skyPicture),
-      new HDRLoader().loadAsync(skyLight),
+      new HDRLoader().loadAsync(skyLight).then(count),
       photo(wood, 1.6, 1, 121, 88, 57),
       photo(concrete, 3, 0.35, 119, 110, 90),
       photo(plaster, 3, 0.7, 171, 162, 161),
