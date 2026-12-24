@@ -390,6 +390,37 @@ def _macos_dev_app(project: Project) -> Path | None:
     return exe
 
 
+def _free_dev_port(dev_url: str) -> None:
+    """Stop a dev server left behind by a previous run that was killed (its parent is gone, PPID 1).
+
+    Only orphaned `node` processes whose command mentions vite or npm are stopped: a live
+    server of another run is never touched, and the port is then reported as busy.
+    """
+    from urllib.parse import urlsplit  # noqa: PLC0415
+
+    port = urlsplit(dev_url).port
+    if port is None or sys.platform == "win32":
+        return
+    try:
+        pids = subprocess.run(
+            ["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
+            capture_output=True, text=True, check=False,
+        ).stdout.split()
+    except FileNotFoundError:
+        return
+    for pid in pids:
+        info = subprocess.run(
+            ["ps", "-o", "ppid=,command=", "-p", pid], capture_output=True, text=True, check=False
+        ).stdout.strip()
+        ppid, _, command = info.partition(" ")
+        if ppid.strip() == "1" and ("vite" in command or "npm" in command):
+            _log(f"stopping the dev server left behind on port {port} (pid {pid})")
+            try:
+                os.kill(int(pid), 15)
+            except (ProcessLookupError, ValueError):
+                pass
+
+
 def dev(  # noqa: C901, PLR0912, PLR0915
     project: Project,
     *,
@@ -412,6 +443,8 @@ def dev(  # noqa: C901, PLR0912, PLR0915
         if project.ts_client is not None and gen_ts(project) != 0:
             _log("warning: the TypeScript client was not generated")
         if project.before_dev is not None:
+            if project.dev_url is not None:
+                _free_dev_port(project.dev_url)
             _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
             frontend = _spawn(project.before_dev.script, project.before_dev.cwd)
             if project.before_dev.wait:
