@@ -48,6 +48,8 @@ uv sync
 uv run pytauri-next dev
 ```
 
+On Linux ARM, `ifcopenshell` needs glibc 2.38 (Ubuntu 24.04 or later).
+
 ## What keeps it fast
 
 - the elements are merged by material: 215 elements are 27 draw calls. Each vertex holds the
