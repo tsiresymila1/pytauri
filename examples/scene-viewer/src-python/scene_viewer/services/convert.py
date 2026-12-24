@@ -16,7 +16,7 @@ ARCHICAD_HELP = (
     "only ArchiCAD can read {name}: open it there, then File > Save as… and choose "
     "IFC (.ifc) or Datasmith (.udatasmith), and open that file here"
 )
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 """To change with what is written in the .glb: older files are then made again."""
 MAX_FACES = 300_000
 """Above this, meshes are simplified: a laptop GPU stays smooth."""

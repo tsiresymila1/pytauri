@@ -14,7 +14,7 @@ jobs:
   bundle:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -41,13 +41,14 @@ jobs:
       - name: Build
         run: |
           npm ci
-          uv sync
+          uv sync --extra agent
+          uv run --with pytest pytest tests -q
           uv run pytauri-next build -b "${{ matrix.bundles }}"
           find target/bundle -maxdepth 2
 
       # no GPU here: the processor draws
       - name: Use the real app
-        timeout-minutes: 16
+        timeout-minutes: 24
         run: |
           mkdir -p pictures
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a); else run=(); fi

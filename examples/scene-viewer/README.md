@@ -16,6 +16,9 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 - **Weather and night**: clouds, fog, rain that wets, snow that settles, stars and the moon
 - **Sun study**: the real sun of any day at the place of the building
 - **Visit on foot**: up the stairs, through the doors, not through the walls
+- **Plants by the brush**, in rows, and a **street with neighbours**, passers-by and cars
+- **Presentation board**: an A3 PDF with plans, elevations and a section at a true scale
+- **An AI agent** can make whole buildings in the window, see below
 - **Record** what you do, or make a **film** from a line of viewpoints, each with its hour;
   **photos** up to 4K
 - **Find, select, hide** by storey and kind; read the properties written in the file
@@ -63,6 +66,35 @@ does not put extras in the app. To distribute an app that reads Datasmith, move 
 
 Datasmith was tried with exports of ArchiCAD 28, not with those of other programs.
 
+### Straight from ArchiCAD
+
+The *ArchiCAD* button shows the project that is open there, and later its latest changes: what
+you added around it stays. It needs the free
+[Tapir](https://github.com/ENZYME-APD/tapir-archicad-automation) add-on, which saves the
+project as IFC; the project itself is not changed.
+
+## With an AI agent
+
+The app has an MCP server: an agent such as Claude Code describes a building, the app makes it
+as a real IFC file and sends back pictures, the agent corrects it, furnishes it, lights it, and
+saves photos, films or a PDF. You see everything in the window, and can undo it.
+
+```bash
+uv sync --extra agent
+npm run build -- --outDir src-python/scene_viewer/frontend --emptyOutDir
+claude    # in this folder: .mcp.json has the server. It opens the app when needed
+```
+
+> Make a house of 120 m2 on two storeys for a family of four near Lyon, with a terrace to the
+> south. Furnish the living room, and give me three photos and the plans.
+
+From another folder: `claude mcp add scene-viewer -- uv --directory <this folder> run --extra
+agent scene-viewer-mcp`. The skill [`scene-viewer`](../../skills/scene-viewer/SKILL.md) teaches
+an agent how to work with it, and what makes a good plan and a good picture.
+
+The app only listens on this computer, and wants a secret that is new each time it starts, in a
+file that only you can read.
+
 ## Why Python
 
 | What | With |
@@ -70,6 +102,8 @@ Datasmith was tried with exports of ArchiCAD 28, not with those of other program
 | read IFC files, their properties and their shapes | `ifcopenshell` |
 | read Datasmith exports | the standard library, `numpy`, `pyooz` (optional) |
 | areas, volumes, closed shapes or not | `numpy` |
+| buildings from a description | `ifcopenshell`, `pydantic` |
+| the board | `fpdf2` |
 | other 3D files, and lighter meshes | `trimesh`, `fast-simplification` |
 | the video | `ffmpeg` |
 
@@ -121,6 +155,9 @@ src-python/scene_viewer/
 │   ├── datasmith.py        # Datasmith: elements, storeys, properties
 │   ├── datasmith_xml.py    #   the scene file: places, materials
 │   ├── udsmesh.py          #   the shapes, in the format of Unreal
+│   ├── design.py, maker.py # a description -> a building; joints.py, roofs.py, ifc_writer.py
+│   ├── archicad.py         # the project that is open in ArchiCAD
+│   ├── board.py            # the PDF
 │   ├── merged.py           # one mesh per material
 │   ├── quantities.py       # areas, schedule, CSV
 │   ├── solids.py           # volumes: is a shape closed?
@@ -128,12 +165,14 @@ src-python/scene_viewer/
 │   ├── convert.py, demo.py # other files, the sample city
 │   ├── project.py          # what was changed in a building; .scene files
 │   └── photo.py, video.py  # a picture to a file, JPEG frames -> MP4
+├── agent/                  # the MCP server, and where its requests come in
 ├── data/house.ifc          # made by tools/sample_house.py
 └── app.py, registry.py, errors.py
 src/
 ├── main.ts, app.ts         # the window; the parts of the application
 ├── actions.ts              # menus and keys
 ├── editing.ts, painting.ts # what changes the building, with undo
+├── agent/                  # what an agent can do in the page
 ├── tools/                  # what the left button does: select, measure, paint, place
 ├── scene/                  # the 3D: viewer, materials, section, walk, recorder...
 ├── panels/                 # elements, materials, objects, sun, media...

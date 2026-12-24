@@ -5,6 +5,7 @@ Metres; x to the east, y to the north, z up.
 
 # ruff: noqa: F401 (`ifc.style` only exists once its module is imported)
 
+import uuid
 from collections.abc import Sequence
 from typing import Any
 
@@ -21,9 +22,10 @@ import ifcopenshell.api.spatial
 import ifcopenshell.api.style
 import ifcopenshell.api.unit
 import numpy as np
+from ifcopenshell import guid
 
-# name: colour, transparency
-MATERIALS = {
+Look = tuple[tuple[float, float, float], float]  # colour, transparency
+MATERIALS: dict[str, Look] = {
     "Lime plaster": ((0.86, 0.83, 0.76), 0.0),
     "Larch cladding": ((0.55, 0.36, 0.20), 0.0),
     "Gypsum board": ((0.90, 0.90, 0.88), 0.0),
@@ -43,12 +45,19 @@ Opening = tuple[
 class IfcHouse:
     """`height`: of a storey. Walls thicker than `outside` are the ones that carry."""
 
-    def __init__(self, height: float, outside: float) -> None:
+    def __init__(
+        self,
+        height: float,
+        outside: float,
+        name: str = "Larch House",
+        site: tuple[str, tuple, tuple] = ("Chamonix", (45, 55, 25), (6, 52, 8)),
+        materials: dict[str, Look] | None = None,
+    ) -> None:
+        """`site`: its name, latitude and longitude in degrees, minutes, seconds."""
         self.height, self.outside = height, outside
+        self._names: dict[str, int] = {}
         self.file: Any = ifc.project.create_file()
-        project = ifc.root.create_entity(
-            self.file, ifc_class="IfcProject", name="Larch House"
-        )
+        project = ifc.root.create_entity(self.file, ifc_class="IfcProject", name=name)
         metres = {"is_metric": True, "raw": "METERS"}
         ifc.unit.assign_unit(self.file, length=metres)
         model = ifc.context.add_context(self.file, context_type="Model")
@@ -59,19 +68,17 @@ class IfcHouse:
             target_view="MODEL_VIEW",
             parent=model,
         )
-        self.styles = {
-            name: self._style(name, *look) for name, look in MATERIALS.items()
-        }
+        looks = {**MATERIALS, **(materials or {})}
+        self.styles = {name: self._style(name, *look) for name, look in looks.items()}
         self.materials = {
-            name: ifc.material.add_material(self.file, name=name) for name in MATERIALS
+            name: ifc.material.add_material(self.file, name=name) for name in looks
         }
-        site = ifc.root.create_entity(self.file, ifc_class="IfcSite", name="Chamonix")
-        site.RefLatitude, site.RefLongitude = (45, 55, 25), (6, 52, 8)
-        building = ifc.root.create_entity(
-            self.file, ifc_class="IfcBuilding", name="Larch House"
-        )
-        self._inside(project, site)
-        self._inside(site, building)
+        place, latitude, longitude = site
+        ground = ifc.root.create_entity(self.file, ifc_class="IfcSite", name=place)
+        ground.RefLatitude, ground.RefLongitude = latitude, longitude
+        building = ifc.root.create_entity(self.file, ifc_class="IfcBuilding", name=name)
+        self._inside(project, ground)
+        self._inside(ground, building)
         self.building = building
 
     def storey(self, name: str, elevation: float) -> Any:
@@ -94,6 +101,7 @@ class IfcHouse:
         turn: float = 0,
     ) -> Any:
         element = ifc.root.create_entity(self.file, ifc_class=kind, name=name)
+        element.GlobalId = self._guid(f"{storey.Name}/{kind}/{name}")
         self._place(element, at, turn)
         ifc.geometry.assign_representation(
             self.file, product=element, representation=shape
@@ -171,6 +179,23 @@ class IfcHouse:
                 wall, f"{name} {i}", storey, (start, turn, thickness), opening
             )
         return wall
+
+    def hole(self, slab: Any, outline: list[Point], z: float, thickness: float) -> None:
+        """Through a slab, for stairs."""
+        void = ifc.root.create_entity(
+            self.file, ifc_class="IfcOpeningElement", name="Hole"
+        )
+        shape = ifc.geometry.add_slab_representation(
+            self.file,
+            context=self.body,
+            depth=thickness + 0.2,
+            polyline=[*outline, outline[0]],
+        )
+        ifc.geometry.assign_representation(
+            self.file, product=void, representation=shape
+        )
+        self._place(void, (0, 0, z - thickness - 0.1))
+        ifc.feature.add_feature(self.file, feature=void, element=slab)
 
     def mesh(
         self,
@@ -250,6 +275,12 @@ class IfcHouse:
                 "IfcStyledItem", Item=solid, Styles=[self.styles[name]]
             )
             assert style
+
+    def _guid(self, name: str) -> str:
+        """The same each time for the same element: what was done to it is found again
+        when the building is made anew."""
+        count = self._names[name] = self._names.get(name, 0) + 1
+        return guid.compress(uuid.uuid5(uuid.NAMESPACE_OID, f"{name}/{count}").hex)
 
     def _style(
         self, name: str, color: tuple[float, float, float], transparency: float

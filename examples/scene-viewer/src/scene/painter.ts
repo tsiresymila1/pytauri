@@ -15,7 +15,7 @@ const keyOf = ({ material, guid }: Part) => `${material}\n${guid}`;
 
 export class Painter {
   private readonly viewer: Viewer;
-  private readonly materials = new Map<string, THREE.Material>();
+  private readonly made = new Map<string, THREE.Material>();
   private sources: Source[] = [];
   private guids: string[] = [];
   private finishes = new Map<string, string>();
@@ -28,7 +28,7 @@ export class Painter {
   open(elements: Element[]) {
     this.guids = elements.map((e) => e.guid);
     this.finishes = new Map();
-    this.materials.clear();
+    this.made.clear();
     this.sources = [];
     this.viewer.model.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || !elements.length) return;
@@ -49,6 +49,11 @@ export class Painter {
         guids.add(this.guids[elementOf(mesh, triangles[i])!]);
     }
     return [...guids].map((guid) => ({ material, guid }));
+  }
+
+  /** The materials of the file. */
+  get materials(): string[] {
+    return [...new Set(this.sources.map((s) => s.mesh.userData.material as string))];
   }
 
   /** The finish of each painted part. A copy: give it back to `set` to undo. */
@@ -112,12 +117,12 @@ export class Painter {
   }
 
   private material(id: string) {
-    const known = this.materials.get(id);
+    const known = this.made.get(id);
     if (known) return known;
     // a finish of a newer version of the app: plain white
     const finish = finishOf(id) ?? { id, name: id, roughness: 0.8 };
     const made = finishMaterial(finish, this.viewer, () => this.viewer.redraw());
-    this.materials.set(id, made);
+    this.made.set(id, made);
     return made;
   }
 }

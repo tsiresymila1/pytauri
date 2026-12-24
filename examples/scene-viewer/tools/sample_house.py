@@ -6,7 +6,7 @@ Its sizes are checked by tests/services/test_building.py.
 from pathlib import Path
 from typing import Any
 
-from ifc_house import IfcHouse, Opening, Point
+from scene_viewer.services.ifc_writer import IfcHouse, Opening, Point
 
 OUT = Path(__file__).parents[1] / "src-python/scene_viewer/data/house.ifc"
 LENGTH, WIDTH, STOREY, SLAB = 11.0, 8.0, 2.75, 0.25

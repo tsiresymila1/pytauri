@@ -1,0 +1,42 @@
+// The files an agent opens and saves.
+import type { App } from "../app";
+import * as api from "../client/apiClient";
+import { exportVideo } from "../scene/videoExport";
+import { toPage, type Triple } from "./units";
+
+type View = { from: Triple; to: Triple; hour?: number; seconds?: number };
+type Film = { path: string; views: View[]; fps?: number; width?: number; height?: number };
+
+export const files = (app: App, open: (path: string) => Promise<void>) => ({
+  source: () => app.source,
+
+  open_file: async ({ path }: { path: string }) => {
+    await open(path);
+    return `${app.building?.elements.length ?? 0} elements`;
+  },
+
+  save_photo: ({ path, width, height }: { path: string; width?: number; height?: number }) =>
+    app.photo.take(path, width && height ? { width, height } : undefined),
+
+  save_board: ({ path }: { path: string }) => app.board.make(path),
+
+  save_project: ({ path }: { path: string }) => app.project.saveAs(path),
+
+  /** A flight through these views, in order. */
+  save_film: async ({ path, views, fps = 30, width = 1920, height = 1080 }: Film) => {
+    if (views.length < 2) throw new Error("a film needs two views or more");
+    const { path: flight } = app.film;
+    const hour = app.sun.hour;
+    flight.restore(
+      views.map((view) => ({
+        position: toPage(view.from),
+        target: toPage(view.to),
+        hour: view.hour ?? hour,
+        seconds: view.seconds ?? 4,
+      })),
+    );
+    app.film.refresh();
+    await exportVideo(app.viewer, flight, { fps, size: { width, height } }, () => {});
+    return api.filmKeep({ path });
+  },
+});

@@ -64,11 +64,11 @@ export class Framing {
   }
 
   /** From above, the north at the top. */
-  lookFromAbove() {
+  lookFromAbove(slowly = true) {
     const size = this.viewer.box.getSize(new THREE.Vector3());
     const center = this.viewer.box.getCenter(new THREE.Vector3());
     const height = Math.max(size.x / this.viewer.camera.aspect, size.z) * 1.45;
-    this.go(center.clone().add(new THREE.Vector3(0, height, 0.01)), center);
+    this.go(center.clone().add(new THREE.Vector3(0, height, 0.01)), center, slowly);
   }
 
   /** Look a little aside: behind the panels, and by a part of a pixel. */

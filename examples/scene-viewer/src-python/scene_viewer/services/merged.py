@@ -21,6 +21,8 @@ CLEAR = 0.9  # under this opacity, a surface is glass
 # words in the name of a material: the photo the page puts on it
 LOOKS = {
     "glass": r"glass|glaz|verre|vitr",
+    "brick": r"brick|brique",
+    "stone": r"\bstone|pierre",
     "wood": r"wood|oak|larch|timber|pine|bois|ch[eê]ne|m[eé]l[eè]ze|parquet",
     "tiles": r"(?<!tex)tile|tuile|slate|ardoise",
     "concrete": r"concrete|b[eé]ton|cement|screed",

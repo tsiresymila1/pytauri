@@ -45,6 +45,12 @@ export class SunPanel {
     this.place();
   }
 
+  /** `day`: "2026-06-21". */
+  async setDay(day: string) {
+    this.date.value = day;
+    await this.load();
+  }
+
   private async load() {
     if (!this.date.value) return;
     this.day = await api.sunDay({ latitude: this.site.latitude, day: this.date.value });

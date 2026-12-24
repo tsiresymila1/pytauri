@@ -4,6 +4,7 @@ import { convertFileSrc } from "pytauri-next";
 import { open, save } from "pytauri-next/dialog";
 import { getCurrentWindow } from "pytauri-next/window";
 import { actionsOf, menuAt } from "./actions";
+import { letAgentsIn } from "./agent/agent";
 import { App } from "./app";
 import type { OpenScene } from "./building";
 import * as api from "./client/apiClient";
@@ -106,6 +107,7 @@ async function start() {
   app.toolbox.onMenu = (e) => void popUp(menuAt(app, e));
   if (IS_MAC) await setAppMenu("Scene Viewer", menus);
   await listenToDrops(openPath);
+  await letAgentsIn(app, openFile);
   splash.step("Reading the building in Python…", 0.7);
   await house();
   splash.step("Drawing it…", 0.95);

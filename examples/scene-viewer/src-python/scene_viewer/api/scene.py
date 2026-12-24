@@ -5,6 +5,7 @@ from pathlib import Path
 from pydantic import BaseModel
 from pytauri_wheel import AppHandle, InvokeException, Manager
 
+from scene_viewer.agent.place import elsewhere
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
 from scene_viewer.services import archicad, convert, demo, project
@@ -18,7 +19,7 @@ class OpenIn(BaseModel):
 
 
 def data_dir(app_handle: AppHandle) -> Path:
-    return Path(Manager.path(app_handle).app_data_dir())
+    return elsewhere() or Path(Manager.path(app_handle).app_data_dir())
 
 
 def _cache_dir(app_handle: AppHandle) -> Path:

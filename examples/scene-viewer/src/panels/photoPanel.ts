@@ -30,10 +30,10 @@ export class PhotoPanel {
     }
   }
 
-  async take(file: string): Promise<string> {
+  async take(file: string, size = sizeOf("photo-size")): Promise<string> {
     status("Taking the photo…");
     const type = file.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
-    const picture = await photograph(this.viewer, sizeOf("photo-size"), type);
+    const picture = await photograph(this.viewer, size, type);
     // a header only takes ASCII
     const out = await api.photoSave(picture, { headers: { "x-path": encodeURIComponent(file) } });
     status("Photo saved.");

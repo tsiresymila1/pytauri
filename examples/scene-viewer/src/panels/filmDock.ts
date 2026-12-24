@@ -14,7 +14,7 @@ export class FilmDock {
   /** It opened or closed. */
   onOpen = () => {};
   private readonly viewer: Viewer;
-  private readonly path: CameraPath;
+  readonly path: CameraPath;
   private readonly playhead = byId<HTMLInputElement>("playhead");
   private readonly playButton = byId<HTMLButtonElement>("play");
   private playing = false;

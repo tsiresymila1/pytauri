@@ -164,3 +164,12 @@ dialog div {
   gap: 8px;
   padding-top: 12px;
 }
+
+/* an agent is at work: the user sees it, and that it is not themself */
+.agent #stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px var(--blue);
+  pointer-events: none;
+}

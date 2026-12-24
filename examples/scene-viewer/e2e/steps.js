@@ -30,16 +30,18 @@
       shots.push(copy.toDataURL("image/jpeg", 0.9));
       viewer.play();
     };
-    /** The camera, or a walker, has stopped. A slow computer draws one picture per second. */
+    /** The camera, or a walker, has stopped: the same place some frames later, however long
+     * these take. */
     const settled = async () => {
-      for (let last = null, i = 0; i < 60; i++) {
+      for (let last = null, i = 0; i < 80; i++) {
         const now = camera.position
           .toArray()
           .map((v) => v.toFixed(2))
           .join();
         if (now === last) return;
         last = now;
-        await sleep(i ? 1500 : 400);
+        await sleep(300);
+        for (let k = 0; k < 6; k++) await new Promise(requestAnimationFrame);
       }
     };
     const box = canvas.getBoundingClientRect();

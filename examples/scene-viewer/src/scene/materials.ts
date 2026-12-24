@@ -25,6 +25,8 @@ const CUT = 0x23272e; // the inside of the walls, where they are cut
 const ROUGHNESS: Record<string, number> = {
   plaster: 0.92,
   concrete: 0.85,
+  brick: 0.9,
+  stone: 0.9,
   wood: 0.62,
   tiles: 0.8,
   metal: 0.35,
@@ -75,8 +77,8 @@ export function cutMaterial({ states, section }: Context) {
   material.maskNode = states.nodes().shown.and(section.kept).and(section.cutting);
   Object.assign(material, {
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -64,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -4,
   });
   return material;
 }

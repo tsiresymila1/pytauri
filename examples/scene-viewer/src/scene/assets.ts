@@ -1,6 +1,8 @@
 // The photos: sky and materials, CC0, from polyhaven.com.
 import * as THREE from "three/webgpu";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import brick from "../assets/finishes/brick.webp";
+import stone from "../assets/finishes/stone.webp";
 import concrete from "../assets/concrete_color.webp";
 import grass from "../assets/grass_color.webp";
 import plaster from "../assets/plaster_color.webp";
@@ -9,7 +11,7 @@ import skyPicture from "../assets/sky.jpg";
 import tiles from "../assets/tiles_color.webp";
 import wood from "../assets/wood_color.webp";
 
-const FILES = 7;
+const FILES = 9;
 
 /**
  * Anisotropic filtering, for floors seen at an angle. Not on Linux: without a graphics
@@ -66,21 +68,34 @@ export async function loadAssets(onPart: (part: number) => void) {
       neutral: new THREE.Color(1 / average.r, 1 / average.g, 1 / average.b),
     };
   };
-  const [sky, light, woodPhoto, concretePhoto, plasterPhoto, tilesPhoto, grassPhoto] =
-    await Promise.all([
-      picture(skyPicture),
-      new HDRLoader().loadAsync(skyLight).then(count),
-      photo(wood, 1.6, 1, 121, 88, 57),
-      photo(concrete, 3, 0.35, 119, 110, 90),
-      photo(plaster, 3, 0.7, 171, 162, 161),
-      photo(tiles, 3, 1, 145, 79, 44),
-      photo(grass, 4, 1, 80, 61, 22),
-    ]);
+  const [
+    sky,
+    light,
+    woodPhoto,
+    concretePhoto,
+    plasterPhoto,
+    tilesPhoto,
+    grassPhoto,
+    brickPhoto,
+    stonePhoto,
+  ] = await Promise.all([
+    picture(skyPicture),
+    new HDRLoader().loadAsync(skyLight).then(count),
+    photo(wood, 1.6, 1, 121, 88, 57),
+    photo(concrete, 3, 0.35, 119, 110, 90),
+    photo(plaster, 3, 0.7, 171, 162, 161),
+    photo(tiles, 3, 1, 145, 79, 44),
+    photo(grass, 4, 1, 80, 61, 22),
+    photo(brick, 1.7, 1, 100, 74, 60),
+    photo(stone, 2, 1, 95, 69, 48),
+  ]);
   const photos = {
     wood: woodPhoto,
     concrete: concretePhoto,
     plaster: plasterPhoto,
     tiles: tilesPhoto,
+    brick: brickPhoto,
+    stone: stonePhoto,
   };
   return { sky, light, grass: grassPhoto, photos };
 }

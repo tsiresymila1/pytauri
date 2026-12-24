@@ -1,0 +1,38 @@
+// An AI agent works in the window that is on the screen: Python brings its requests here.
+import { listen } from "pytauri-next";
+import type { App } from "../app";
+import * as api from "../client/apiClient";
+import { status } from "../ui/dom";
+import { awake, stayAwake } from "./awake";
+import { files } from "./files";
+import { furnishing } from "./furnishing";
+import { looking } from "./looking";
+
+type Request = { id: string; tool: string; arguments: Record<string, unknown> };
+type Tool = (given: never) => unknown;
+
+export async function letAgentsIn(app: App, open: (path: string) => Promise<void>) {
+  const tools: Record<string, Tool> = { ...looking(app), ...furnishing(app), ...files(app, open) };
+  stayAwake();
+  // one after the other: two at once would fight for the camera
+  let last: Promise<unknown> = Promise.resolve();
+  await listen<Request>("agent", ({ payload }) => {
+    last = last.then(() => awake(app.viewer, () => answer(tools, payload)));
+  });
+}
+
+async function answer(tools: Record<string, Tool>, { id, tool, arguments: given }: Request) {
+  const run = Object.hasOwn(tools, tool) ? tools[tool] : null;
+  try {
+    if (!run) throw new Error(`no such tool: ${tool}`);
+    document.body.classList.add("agent");
+    const result = await run(given as never);
+    await api.agentAnswer({ id, result: (result ?? "done") as never });
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    status(`The agent could not do it: ${error}`);
+    await api.agentAnswer({ id, error });
+  } finally {
+    document.body.classList.remove("agent");
+  }
+}

@@ -1,6 +1,6 @@
 [project]
 name = "scene-viewer"
-version = "0.2.0"
+version = "0.3.0"
 description = "An architecture viewer: IFC buildings, quantities, sun study and video, with WebGPU and Python (pytauri-next example)"
 requires-python = ">=3.11"
 dependencies = [
@@ -18,9 +18,14 @@ dependencies = [
 [project.optional-dependencies]
 # reads .udatasmith (ArchiCAD, Twinmotion). GPLv3: an app distributed with it must be too
 datasmith = ["pyooz >= 0.0.8"]
+# lets an AI agent make and furnish buildings in the app: `scene-viewer-mcp`
+agent = ["mcp >= 2, < 3"]
 
 [project.gui-scripts]
 scene-viewer = "scene_viewer:main"
+
+[project.scripts]
+scene-viewer-mcp = "scene_viewer.agent.server:main"
 
 [dependency-groups]
 dev = ["pytauri-next-cli >= 0.9.8", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`

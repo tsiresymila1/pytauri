@@ -9,6 +9,41 @@ import { pyInvoke, type InvokeOptions } from "pytauri-next";
 
 import type { Commands } from "./_apiTypes.d.ts";
 
+export async function sceneOpen(
+    body: Commands["scene_open"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_open"]["output"]> {
+    return await pyInvoke("scene_open", body, options);
+}
+
+export async function sceneSample(
+    body: Commands["scene_sample"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_sample"]["output"]> {
+    return await pyInvoke("scene_sample", body, options);
+}
+
+export async function sceneDemo(
+    body: Commands["scene_demo"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_demo"]["output"]> {
+    return await pyInvoke("scene_demo", body, options);
+}
+
+export async function sceneFromArchicad(
+    body: Commands["scene_from_archicad"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_from_archicad"]["output"]> {
+    return await pyInvoke("scene_from_archicad", body, options);
+}
+
+export async function agentAnswer(
+    body: Commands["agent_answer"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["agent_answer"]["output"]> {
+    return await pyInvoke("agent_answer", body, options);
+}
+
 export async function boardBegin(
     body: Commands["board_begin"]["input"],
     options?: InvokeOptions
@@ -103,34 +138,6 @@ export async function photoSave(
     options?: InvokeOptions
 ): Promise<Commands["photo_save"]["output"]> {
     return await pyInvoke("photo_save", body, options);
-}
-
-export async function sceneOpen(
-    body: Commands["scene_open"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["scene_open"]["output"]> {
-    return await pyInvoke("scene_open", body, options);
-}
-
-export async function sceneSample(
-    body: Commands["scene_sample"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["scene_sample"]["output"]> {
-    return await pyInvoke("scene_sample", body, options);
-}
-
-export async function sceneDemo(
-    body: Commands["scene_demo"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["scene_demo"]["output"]> {
-    return await pyInvoke("scene_demo", body, options);
-}
-
-export async function sceneFromArchicad(
-    body: Commands["scene_from_archicad"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["scene_from_archicad"]["output"]> {
-    return await pyInvoke("scene_from_archicad", body, options);
 }
 
 export async function projectSaveAs(

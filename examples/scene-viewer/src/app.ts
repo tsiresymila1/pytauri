@@ -73,6 +73,8 @@ export class App {
   readonly weather: WeatherPanel;
   readonly project: Project;
   building: Building | null = null;
+  /** The file that is open. */
+  source = "";
   private readonly parts: Parts;
   private readonly place: PlaceTool;
   private readonly brush: BrushTool;
@@ -197,6 +199,7 @@ export class App {
   private async replace(scene: OpenScene, url: string) {
     const building = scene.building ?? null;
     this.building = building;
+    this.source = scene.source;
     await this.viewer.load(url, building, building && groundLevel(building));
     const elements = building?.elements ?? [];
     this.toolbox.set(false);
