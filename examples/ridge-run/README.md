@@ -11,7 +11,8 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
   numpy in under 0.1 s and sent as 250 kB of binary
 - **Your ghost**: the best lap of each road is saved in SQLite and drives against you
 - Keyboard (by position, so ZQSD works too) or gamepad; engine and tyres are synthesised
-- The car, the firs and the mountain are modelled in code; the materials and the sky are
+- The firs and the mountain are modelled in code, the car by a Python script in Blender
+  (`tools/car`); the materials and the sky are
   photographs from [Poly Haven](https://polyhaven.com) (CC0, 5 MB in all)
 
 ## Run it
@@ -33,7 +34,7 @@ uv run pytauri-next dev
 
 ## What keeps it fast
 
-4.3 ms a frame at 1280x720 and 7.4 ms at 2560x1440 on an M1 Pro, GPU included
+About 5 ms a frame at 1280x720 and 8 ms at 2560x1440 on an M1 Pro, GPU included
 (`e2e/drive.py` measures it).
 
 - terrain and firs are cut in tiles, so the ones out of view cost nothing; far tiles use
@@ -58,11 +59,34 @@ src/
 ├── scene/               # the picture
 │   ├── ground/          # terrain, road, grass
 │   ├── forest/          # the firs
-│   ├── car/             # body, paint, wheels
-│   └── view, sky, rails, chaseCamera, postProcessing...
+│   └── view, sky, rails, carModel, chaseCamera, postProcessing...
 ├── ui/                  # menu, HUD
 └── e2e.ts               # hooks of e2e/drive.py
 ```
+
+## The car
+
+`src/assets/car.glb` (3 MB, 90 000 triangles) is made by a script, not drawn by hand:
+
+```bash
+blender --background --python tools/car/build.py               # export the .glb
+blender --background --python tools/car/build.py -- pictures/  # and render previews
+```
+
+```text
+tools/car/
+├── shape.py       # the skin: nine lines from the tail to the nose, smoothed
+├── outlines.py    # doors, windows, lamps... drawn flat
+├── body.py        # cuts the skin along them: gaps, folds, recesses
+├── wheel.py, fittings.py, interior.py
+├── materials.py
+├── shading.py     # contact shadows, baked in the vertices
+├── mesh.py, primitives.py   # cutting and solids
+└── preview.py, build.py
+```
+
+To change its look, start with the numbers of `SECTIONS` in `shape.py` and the outlines at
+the top of `body.py`.
 
 ## Test
 

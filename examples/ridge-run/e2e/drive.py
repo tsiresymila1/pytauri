@@ -27,7 +27,7 @@ real_init = db.init
 db.init = lambda _path: real_init(RECORDS)
 
 JS = r"""
-const VIEWS = [[2], [9], [9, [2.6, 1.1, 3.6]], [9, [-2.4, 1.2, -3.8]]];
+const VIEWS = [[2], [9], [9, [2.3, 1.0, 3.3]], [9, [-2.2, 1.1, -3.3]]];
 (async () => {
   const report = (payload) =>
     window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload });

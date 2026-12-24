@@ -1,8 +1,11 @@
-// The pictures: photographed materials and sky, CC0, from polyhaven.com.
+// The files: photographed materials and sky (CC0, polyhaven.com), and the car, modelled by
+// tools/car.
 import * as THREE from "three/webgpu";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import asphaltColor from "../assets/asphalt_color.webp";
 import asphaltNormal from "../assets/asphalt_normal.webp";
+import car from "../assets/car.glb?url";
 import dryGrassColor from "../assets/drygrass_color.webp";
 import fir from "../assets/fir.webp";
 import grassColor from "../assets/grass_color.webp";
@@ -29,7 +32,7 @@ export async function loadAssets() {
     color: await load(color, THREE.SRGBColorSpace),
     normal: await load(normal, THREE.NoColorSpace),
   });
-  const [asphalt, grass, gravel, rock, dryGrass, firTwigs, sky, light] = await Promise.all([
+  const [asphalt, grass, gravel, rock, dryGrass, firTwigs, sky, light, model] = await Promise.all([
     material(asphaltColor, asphaltNormal),
     material(grassColor, grassNormal),
     material(gravelColor, gravelNormal),
@@ -38,6 +41,7 @@ export async function loadAssets() {
     load(fir, THREE.SRGBColorSpace),
     load(skyPicture, THREE.SRGBColorSpace),
     new HDRLoader().loadAsync(skyLight),
+    new GLTFLoader().loadAsync(car),
   ]);
-  return { asphalt, grass, gravel, rock, dryGrass, firTwigs, sky, light };
+  return { asphalt, grass, gravel, rock, dryGrass, firTwigs, sky, light, car: model.scene };
 }

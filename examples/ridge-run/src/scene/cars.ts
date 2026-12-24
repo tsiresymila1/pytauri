@@ -2,15 +2,17 @@
 import * as THREE from "three/webgpu";
 import type { Car, Input } from "../sim/car";
 import type { Pose } from "../sim/pose";
-import { buildCar, buildGhost } from "./car/carModel";
-import { WHEEL_RADIUS } from "./car/wheel";
+import type { Assets } from "./assets";
+import { buildCar, buildGhost, type CarModel, WHEEL_RADIUS } from "./carModel";
 
 export class Cars {
-  private readonly player = buildCar();
-  private readonly ghost = buildGhost();
+  private readonly player: CarModel;
+  private readonly ghost: THREE.Group;
   private wheelAngle = 0;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, assets: Assets) {
+    this.player = buildCar(assets.car);
+    this.ghost = buildGhost(assets.car);
     this.ghost.visible = false;
     scene.add(this.player.group, this.ghost);
   }
@@ -23,9 +25,9 @@ export class Cars {
     this.wheelAngle += (car.forward * dt) / WHEEL_RADIUS;
     wheels.forEach((wheel, i) => {
       if (i < 2) wheel.rotation.y = car.steer * 0.45;
-      wheel.children[0].rotation.x = this.wheelAngle;
+      wheel.getObjectByName("wheel")!.rotation.x = this.wheelAngle;
     });
-    brake.value = input.brake;
+    brake(input.brake);
   }
 
   /** `null`: no ghost to show. */

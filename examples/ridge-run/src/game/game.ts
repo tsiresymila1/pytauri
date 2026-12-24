@@ -42,7 +42,7 @@ export class Game {
   constructor(view: View, assets: Assets) {
     this.view = view;
     this.assets = assets;
-    this.cars = new Cars(view.scene);
+    this.cars = new Cars(view.scene, assets);
     this.camera = new ChaseCamera(view.camera);
     this.frameRate = new FrameRate(view, hud.performance);
   }
