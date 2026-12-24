@@ -171,6 +171,31 @@ def main() -> int:
 - Money in integer cents, dates as ISO strings (`YYYY-MM-DD`) at the API boundary.
 - Every module starts with a one-line docstring saying what it holds.
 
+## Size and readability
+
+- **One file, one job, about 150 lines** (200 at most). Longer: split by responsibility,
+  not into `part2`. A file whose summary needs "and" twice is two files.
+- One function, one level of detail, about 30 lines. Extract a step when it has a name.
+- Names say what (`target_speed`), comments say why. Constants to tune go at the top of
+  the file, named, with their unit.
+- Split when the code gets there, not before: no empty folders, no one-line wrappers.
+
+## Frontend
+
+Same idea: `main.ts` only wires things together, and what computes never touches the page.
+
+```text
+src/
+├── main.ts        # entry point: creates the parts, connects them
+├── client/        # GENERATED, never edited
+├── <domain>/      # logic of a domain, no DOM: can be tested and reused
+├── ui/            # reads and writes the page
+└── views/         # one file per screen, in a React / Vue / Svelte app
+```
+
+`examples/ridge-run` is a full example: `sim/` (physics) knows nothing of `scene/` (3D),
+`game/` ties them together, `ui/` holds the menu and the HUD.
+
 ## Where does it go?
 
 | Code | File |

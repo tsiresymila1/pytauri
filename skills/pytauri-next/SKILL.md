@@ -57,7 +57,8 @@ another layout or the project already has one: small apps keep everything in
 `__init__.py`; past a handful of commands, or with a database, split into `app.py`
 (wiring), `registry.py` (`commands = Commands()`), `api/` (thin commands, one module per
 domain), `services/` (business rules, no `pytauri_wheel` import), `models.py`, `db.py`,
-`errors.py`, and mirror the domains in `tests/`. Layout, dependency rule, naming and
+`errors.py`, and mirror the domains in `tests/`. Keep files around 150 lines, one job
+each, frontend included. Layout, dependency rule, naming and
 "where does it go": `references/architecture.md`.
 
 ### 3. Write the backend
