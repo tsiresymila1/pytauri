@@ -58,22 +58,25 @@ def _fx_tag(s: Session, currency: str) -> str:
     """The currency to tag a receivable line with: a managed foreign currency, if multi-currency is on."""
     from accounting.services import settings as settings_service  # noqa: PLC0415
 
-    if currency == "EUR" or currency not in settings_service.CURRENCIES:
+    if currency == settings_service.get_settings(s)["currency"] or currency not in settings_service.CURRENCIES:
         return ""
     if settings_service.get_settings(s)["multi_currency"] != "true":
         return ""
     return currency
 
 
-def check_currency(currency: str, rate: float) -> tuple[str, float]:
-    """EUR is the book currency; another currency needs its EUR rate (EUR per unit)."""
-    code = (currency or "EUR").strip().upper()
+def check_currency(s: Session, currency: str, rate: float) -> tuple[str, float]:
+    """The company's book currency needs no rate; another currency needs its rate in book units per unit."""
+    from accounting.services.currency import base_currency  # noqa: PLC0415
+
+    book = base_currency(s)
+    code = (currency or book).strip().upper()
     if len(code) != 3 or not code.isalpha():
         raise LedgerError(f"currency must be an ISO code (EUR, USD…), got {currency!r}")
-    if code == "EUR":
+    if code == book:
         return code, 1.0
     if rate <= 0:
-        raise LedgerError(f"enter the EUR rate of {code} (EUR per unit)")
+        raise LedgerError(f"enter the {book} rate of {code} ({book} per unit)")
     return code, rate
 
 
@@ -83,7 +86,7 @@ def issue_invoice(
     date: str,
     due: str,
     lines: list[InvoiceLineIn],
-    currency: str = "EUR",
+    currency: str = "",
     rate: float = 1.0,
 ) -> Invoice:
     """Issue an invoice: stores it and books customer receivable / revenue / VAT in EUR."""
@@ -96,7 +99,7 @@ def issue_invoice(
     contact = s.get(Contact, contact_id)
     if contact is None or not contact.is_customer:
         raise LedgerError("choose a customer")
-    currency, rate = check_currency(currency, rate)
+    currency, rate = check_currency(s, currency, rate)
     ht_fx, vat_fx = invoice_totals(lines)
     ht = round(ht_fx * rate)
     vat = round(vat_fx * rate)
@@ -146,9 +149,19 @@ def issue_invoice(
 
 
 def pay_invoice(
-    s: Session, invoice_id: int, date: str, mode: str = "virement", bank_code: str = "512"
+    s: Session,
+    invoice_id: int,
+    date: str,
+    mode: str = "virement",
+    bank_code: str = "512",
+    payment_rate: float | None = None,
 ) -> Invoice:
-    """Record the payment of an invoice: bank / customer receivable, and the Payment (mode kept)."""
+    """Record the payment of an invoice: bank / customer receivable, and the Payment (mode kept).
+
+    For a foreign-currency invoice the bank receives the foreign amount at the payment rate
+    (EUR per unit: `payment_rate`, else the rate table at `date`). The difference with the
+    receivable booked at the invoice rate is an exchange gain (766) or loss (666).
+    """
     check_date(date)
     if mode not in MODES:
         raise LedgerError(f"unknown payment mode {mode!r}")
@@ -165,19 +178,32 @@ def pay_invoice(
     if amount <= 0:
         raise LedgerError(f"{invoice.number} is fully credited: nothing to collect")
     tag = _fx_tag(s, invoice.currency)
+    bank = amount
+    fx_part = 0
+    lines = []
+    if tag:
+        from accounting.services import currency as cur_svc  # noqa: PLC0415
+
+        # the foreign amount still open on the receivable, pro rata of the base amount
+        if amount == invoice.total_ttc:
+            fx_part = invoice.total_ttc_fx
+        else:
+            fx_part = round(invoice.total_ttc_fx * amount / invoice.total_ttc)
+        rate_pay = payment_rate or cur_svc.book_per_unit(s, invoice.currency, date)
+        if rate_pay:
+            bank = round(fx_part * rate_pay)
+    diff = bank - amount  # > 0: gain on the foreign receivable, < 0: loss
+    lines.append(LineIn(bank_code, debit=bank))
+    lines.append(LineIn("411", credit=amount, currency=tag, fx=fx_part if tag else 0))
+    if diff > 0:
+        lines.append(LineIn("766", credit=diff))
+    elif diff < 0:
+        lines.append(LineIn("666", debit=-diff))
     entry = post(
         s,
         date,
         f"Encaissement {invoice.number}",
-        [
-            LineIn(bank_code, debit=amount),
-            LineIn(
-                "411",
-                credit=amount,
-                currency=tag,
-                fx=round(amount / invoice.rate) if tag else 0,
-            ),
-        ],
+        lines,
         reference=invoice.number,
         journal="BQ",
     )
@@ -187,7 +213,7 @@ def pay_invoice(
     s.add(
         Payment(
             date=date,
-            amount=amount,
+            amount=bank,
             direction="in",
             mode=mode,
             contact_id=invoice.contact_id,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, fmt, parseCents, type Account } from "../api";
-import { Button, Card, Empty, Hint, Notice, useLoad } from "../ui";
+import { Button, Card, Empty, Hint, Notice, useLoad, notify } from "../ui";
 
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 
@@ -64,6 +64,7 @@ export function Budget({ year, canWrite }: ViewProps) {
     try {
       const n = await api.budgetSave(y, lines);
       setMessage(`${n} montant(s) enregistré(s).`);
+      notify(`Budget ${y} enregistré.`);
       setChanged(new Set());
       grid.reload();
       report.reload();

@@ -54,6 +54,11 @@ def save_settings(s: Session, values: dict[str, str]) -> dict[str, str]:
         elif allowed is not None and value not in allowed:
             raise LedgerError(f"{key} must be one of {', '.join(sorted(allowed))}")
         clean[key] = value
+    if "currency" in clean and clean["currency"] != get_settings(s)["currency"]:
+        from accounting.models import Entry  # noqa: PLC0415
+
+        if s.exec(select(Entry.id).limit(1)).first() is not None:
+            raise LedgerError("the book currency cannot change once entries exist")
     for key, value in clean.items():
         row = s.get(Setting, key) or Setting(key=key)
         row.value = value

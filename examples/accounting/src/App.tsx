@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import appIcon from "./assets/app-icon.png";
-import { api, currentYear, type AuthState, type Settings as SettingsValues, type User } from "./api";
+import { api, currentYear, setBookCurrency, type AuthState, type Settings as SettingsValues, type User } from "./api";
 import { Icon, type IconName } from "./Icon";
 import { Bank } from "./views/Bank";
 import { Accounts } from "./views/Accounts";
@@ -28,7 +28,7 @@ import { Ca3 } from "./views/Ca3";
 import { Login } from "./views/Login";
 import { getTheme, setTheme, type Theme } from "./theme";
 import { readDataUrl } from "./files";
-import { Notice } from "./ui";
+import { Notice, Toaster } from "./ui";
 
 type ViewProps = { year: string; isAdmin: boolean; canWrite: boolean };
 type View = React.ComponentType<ViewProps>;
@@ -106,7 +106,10 @@ function Workspace({ user, onSignOut, onPhoto }: { user: User; onSignOut: () => 
   const [section, setSection] = useState("dashboard");
   const [modules, setModules] = useState<SettingsValues | null>(null);
   useEffect(() => {
-    const load = () => api.settings().then(setModules, () => setModules({}));
+    const load = () => api.settings().then((v) => {
+      setModules(v);
+      setBookCurrency(v.currency || "EUR"); // amounts and labels follow the company's book currency
+    }, () => setModules({}));
     load();
     // the parameters screen announces a save: the menu follows the new modules
     window.addEventListener("app:settings", load);
@@ -131,6 +134,26 @@ function Workspace({ user, onSignOut, onPhoto }: { user: User; onSignOut: () => 
 
   // the toolbar's primary action and Cmd/Ctrl+N both send "app:new" to the current view
   const create = () => window.dispatchEvent(new Event("app:new"));
+  // Cmd/Ctrl+S sends the open form (the dialog's first, else the page's): the keyboard alternative to its button
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        const form = document.querySelector<HTMLFormElement>(".scrim form") ?? document.querySelector<HTMLFormElement>("main form");
+        if (form) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // the guide on the dashboard asks for a screen by id
+  useEffect(() => {
+    const go = (e: Event) => setSection((e as CustomEvent<string>).detail);
+    window.addEventListener("app:goto", go);
+    return () => window.removeEventListener("app:goto", go);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n" && current.create) {
@@ -144,6 +167,7 @@ function Workspace({ user, onSignOut, onPhoto }: { user: User; onSignOut: () => 
 
   return (
     <div className="window">
+      <Toaster />
       <header className="appbar" data-tauri-drag-region>
         <div className="appbar-brand" data-tauri-drag-region>
           <img src={appIcon} alt="" width={22} height={22} />

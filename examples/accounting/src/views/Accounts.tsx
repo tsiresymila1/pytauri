@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, fmt, type Account, type Kind } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Empty, Field, Notice, Segmented, useLoad, usePaging } from "../ui";
+import { Button, Card, Empty, Field, Notice, Segmented, useLoad, usePaging, notify } from "../ui";
 
 const KIND_LABEL: Record<Kind, string> = {
   asset: "Actif", liability: "Passif", equity: "Capitaux", revenue: "Produit", expense: "Charge",
@@ -85,6 +85,7 @@ function AccountForm({ account, onDone, onCancel }: { account: Account | null; o
     setError(null);
     try {
       await api.accountSave({ code, name, kind });
+      notify(`Compte ${code} enregistré.`);
       onDone();
     } catch (err) {
       setError(String(err));

@@ -439,3 +439,21 @@ img.avatar { object-fit: cover; padding: 0; }
 /* a form right under a table keeps its breathing room */
 .table + .form { margin-top: 16px; }
 .card-actions-row select { min-width: 150px; }
+
+/* --- messages: short confirmations and errors at the bottom of the window ---------- */
+.toaster { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: grid; gap: 8px; max-width: 360px; }
+.toast {
+  display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; font-size: 13px;
+  background: #1f2937; color: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 22%); animation: toast-in 0.18s ease-out;
+}
+.toast-error { background: #991b1b; }
+.toast > .icon { flex: none; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* --- first steps (dashboard) --------------------------------------------------- */
+.guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.guide li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.guide-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, #2563eb 14%, transparent); color: #2563eb; font-weight: 600; font-size: 12px; }
+.guide-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: #2563eb; cursor: pointer; }
+.guide-link:hover, .guide-link:focus-visible { text-decoration: underline; }
+.guide p { margin: 2px 0 0; }

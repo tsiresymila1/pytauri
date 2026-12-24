@@ -1,7 +1,45 @@
 import { api, fmt, PAYMENT_MODES } from "../api";
-import { Card, Empty, MonthlyBars, Notice, Stat, useLoad } from "../ui";
+import { useState } from "react";
+import { Button, Card, Empty, MonthlyBars, Notice, Stat, useLoad } from "../ui";
+import { Icon } from "../Icon";
 
 const MONTHS = ["jan", "fév", "mar", "avr", "mai", "juin", "juil", "août", "sep", "oct", "nov", "déc"];
+
+const GUIDE_KEY = "accounting.guide.hidden";
+const STEPS: { screen: string; label: string; text: string }[] = [
+  { screen: "settings", label: "Paramètres", text: "Choisissez le pays, la devise de la société et les modules utilisés." },
+  { screen: "accounts", label: "Plan comptable", text: "Vérifiez les comptes ; ajoutez ceux dont votre activité a besoin." },
+  { screen: "contacts", label: "Tiers", text: "Créez vos clients et vos fournisseurs." },
+  { screen: "invoices", label: "Factures", text: "Émettez votre première facture, puis encaissez-la." },
+  { screen: "reports", label: "Rapports & TVA", text: "Consultez le bilan, le compte de résultat et la TVA." },
+];
+
+/** First steps for a new company file. Hidden for good once the user closes it. */
+function Guide() {
+  const [hidden, setHidden] = useState(() => localStorage.getItem(GUIDE_KEY) === "1");
+  if (hidden) return null;
+  const close = () => {
+    localStorage.setItem(GUIDE_KEY, "1");
+    setHidden(true);
+  };
+  return (
+    <Card title="Premiers pas" icon="book" actions={<Button onClick={close} aria-label="Masquer le guide"><Icon name="close" size={14} />Masquer</Button>}>
+      <ol className="guide">
+        {STEPS.map((step, i) => (
+          <li key={step.screen}>
+            <span className="guide-num">{i + 1}</span>
+            <div>
+              <button type="button" className="guide-link" onClick={() => window.dispatchEvent(new CustomEvent("app:goto", { detail: step.screen }))}>
+                {step.label}
+              </button>
+              <p className="muted">{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
 
 export function Dashboard({ year }: { year: string }) {
   const d = useLoad(() => api.dashboard(year), [year]);
@@ -20,6 +58,7 @@ export function Dashboard({ year }: { year: string }) {
   const next = treasury.data?.months ?? [];
   return (
     <>
+      <Guide />
       <div className="stats">
         <Stat label="Chiffre d'affaires" value={fmt(s.revenue)} icon="up" />
         <Stat label="Charges" value={fmt(s.expense)} icon="money" />

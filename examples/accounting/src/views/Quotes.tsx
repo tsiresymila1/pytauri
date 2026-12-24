@@ -1,7 +1,8 @@
 import { useMemo, useEffect, useState, type FormEvent } from "react";
-import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, today, type Contact, type Product, type Quote } from "../api";
+import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, today, type Contact, type Product, type Quote, bookCurrency, symbolOf } from "../api";
 import { Icon } from "../Icon";
 import { Button, Card, Dialog, Empty, Field, Notice, ProductPick, gridKeys, useLoad, usePagedLoad } from "../ui";
+import { useTableRate } from "../rates";
 
 const STATUS: Record<Quote["status"], string> = {
   draft: "Brouillon", sent: "Envoyé", accepted: "Accepté", refused: "Refusé", invoiced: "Facturé",
@@ -88,9 +89,10 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
   const [contactId, setContactId] = useState<number | "">("");
   const [date, setDate] = useState(today());
   const [valid, setValid] = useState(addDays(today(), 30));
-  const [currency, setCurrency] = useState("EUR");
+  const [currency, setCurrency] = useState(bookCurrency());
   const [rateText, setRateText] = useState("1");
-  const rate = currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0;
+  const rateSource = useTableRate(currency, date, setRateText);
+  const rate = currency === bookCurrency() ? 1 : Number(rateText.replace(",", ".")) || 0;
   const [rows, setRows] = useState([{ description: "", quantity: "1", price: "", vat: 20 }]);
   // lines in the quote currency; the book value follows at the rate, as for invoices
   const lineHt = (r: { quantity: string; price: string }) =>
@@ -115,7 +117,7 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
         try {
           await api.quoteCreate({
             contact_id: Number(contactId), date, valid_until: valid, currency,
-            rate: currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0,
+            rate: currency === bookCurrency() ? 1 : Number(rateText.replace(",", ".")) || 0,
             lines: rows.map((r) => ({ description: r.description, quantity: Number(r.quantity) || 0, unit_price: parseCents(r.price) || 0, vat_rate: r.vat })),
           });
           onDone();
@@ -133,14 +135,14 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
           <Field label="Valable jusqu'au" help="Au-delà de cette date, le devis n’est plus valable. Il reste consultable."><input type="date" value={valid} onChange={(e) => setValid(e.target.value)} required /></Field>
         </div>
         <div className="grid-3">
-          <Field label="Devise" help="Devise de la facture. EUR par défaut. Une devise étrangère (USD, MGA) demande un taux.">
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <Field label="Devise" help="Devise de la facture. Par défaut la devise de la société. Une autre devise demande un taux.">
+            <select value={currency} onChange={(e) => { setCurrency(e.target.value); rateSource.reset(); }}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
-          {currency !== "EUR" && (
-            <Field label={`Taux (1 ${currency} en €)`} help="Valeur en euros d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
-              <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
+          {currency !== bookCurrency() && (
+            <Field label={`Taux (1 ${currency} en ${symbolOf(bookCurrency())})${rateSource.fromTable ? " · table des taux" : ""}`} help="Valeur, en devise de la société, d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
+              <input inputMode="decimal" value={rateText} onChange={(e) => { setRateText(e.target.value); rateSource.typed(); }} required />
             </Field>
           )}
         </div>
@@ -162,8 +164,8 @@ function NewQuote({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
             <tr><td colSpan={4} className="num muted">Total HT</td><td className="num">{fmtIn(totals.ht, currency)}</td></tr>
             <tr><td colSpan={4} className="num muted">TVA</td><td className="num">{fmtIn(totals.vat, currency)}</td></tr>
             <tr className="sum"><td colSpan={4} className="num">Total TTC</td><td className="num">{fmtIn(totals.ttc, currency)}</td></tr>
-            {currency !== "EUR" && (
-              <tr><td colSpan={4} className="num muted">Contre-valeur en EUR</td><td className="num muted">{fmt(Math.round(totals.ttc * rate))}</td></tr>
+            {currency !== bookCurrency() && (
+              <tr><td colSpan={4} className="num muted">{`Contre-valeur en ${bookCurrency()}`}</td><td className="num muted">{fmt(Math.round(totals.ttc * rate))}</td></tr>
             )}
           </tfoot>
         </table>

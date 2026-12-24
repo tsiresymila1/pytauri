@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, fmt, JOURNALS, parseCents, today, type Account, type Axis, type Entry, type EntryLine } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Dialog, Empty, Field, gridKeys, Hint, Notice, useLoad, usePagedLoad } from "../ui";
+import { Button, Card, Dialog, Empty, Field, gridKeys, Hint, Notice, useLoad, usePagedLoad, notify } from "../ui";
 
 type Row = { code: string; debit: string; credit: string };
 const blank = (): Row => ({ code: "", debit: "", credit: "" });
@@ -118,6 +118,7 @@ function NewEntry({ accounts, year, onDone, onCancel }: {
           code: r.code, debit: parseCents(r.debit) || 0, credit: parseCents(r.credit) || 0,
         })),
       });
+      notify("Écriture enregistrée.");
       onDone();
     } catch (err) {
       setError(String(err));

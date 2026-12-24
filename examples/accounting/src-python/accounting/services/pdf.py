@@ -37,8 +37,9 @@ def _money(cents: int, code: str) -> str:
 
 
 def invoice_pdf(
-    invoice: Invoice, contact: Contact, lines: list[InvoiceLine], company: Company
+    invoice: Invoice, contact: Contact, lines: list[InvoiceLine], company: Company, book: str = "EUR"
 ) -> bytes:
+    """`book` is the company's book currency: the totals are shown in it, the invoice currency beside."""
     pdf = FPDF(format="A4")
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
@@ -118,6 +119,7 @@ def invoice_pdf(
         )
     pdf.ln()
     money = (lambda c: _money(c, invoice.currency))  # noqa: E731
+    book_money = (lambda c: _money(c, book))  # noqa: E731
     pdf.set_font("Helvetica", "", 9)
     for line in lines:
         total = line.quantity * line.unit_price
@@ -137,7 +139,7 @@ def invoice_pdf(
 
     pdf.ln(4)
     ht_fx, vat_fx = invoice_totals([InvoiceLineIn(x.description, x.quantity, x.unit_price, x.vat_rate) for x in lines])
-    foreign = invoice.currency != "EUR"
+    foreign = invoice.currency != book
     totals = (
         (ht_fx, vat_fx, ht_fx + vat_fx) if foreign else (invoice.total_ht, invoice.total_vat, invoice.total_ttc)
     )
@@ -155,7 +157,7 @@ def invoice_pdf(
         pdf.set_x(120)
         pdf.cell(
             72, 5,
-            _txt(f"Contre-valeur : {_eur(invoice.total_ttc)} (taux 1 {invoice.currency} = {invoice.rate:g} EUR)"),
+            _txt(f"Contre-valeur : {book_money(invoice.total_ttc)} (taux 1 {invoice.currency} = {invoice.rate:g} {book})"),
             align="R", new_x="LMARGIN", new_y="NEXT",
         )
 
@@ -190,7 +192,9 @@ def render_invoice(session: Session, invoice_id: int) -> bytes:
         )
     )
     company = session.get(Company, 1) or Company(id=1)
-    return invoice_pdf(inv, contact, lines, company)
+    from accounting.services.currency import base_currency  # noqa: PLC0415
+
+    return invoice_pdf(inv, contact, lines, company, book=base_currency(session))
 
 
 def payslip_pdf(slip: Payslip, employee: Employee, company: Company) -> bytes:

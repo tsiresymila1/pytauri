@@ -234,3 +234,34 @@ export function MonthlyBars({ data }: { data: { label: string; a: number; b: num
   );
 }
 export { Hint, HelpPopover, Tip } from "./help";
+
+/** Shows a short message at the bottom of the window: a success, or an error that stays longer. */
+export function notify(message: string, tone: "ok" | "error" = "ok") {
+  window.dispatchEvent(new CustomEvent("app:toast", { detail: { message, tone } }));
+}
+
+/** Mounted once in the workspace: listens for `notify` and shows the messages in turn. */
+export function Toaster() {
+  const [items, setItems] = useState<{ id: number; message: string; tone: "ok" | "error" }[]>([]);
+  useEffect(() => {
+    let next = 1;
+    const onToast = (e: Event) => {
+      const detail = (e as CustomEvent<{ message: string; tone: "ok" | "error" }>).detail;
+      const id = next++;
+      setItems((xs) => [...xs.slice(-3), { id, ...detail }]);
+      window.setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), detail.tone === "error" ? 7000 : 3500);
+    };
+    window.addEventListener("app:toast", onToast);
+    return () => window.removeEventListener("app:toast", onToast);
+  }, []);
+  return (
+    <div className="toaster" role="status" aria-live="polite">
+      {items.map((i) => (
+        <div key={i.id} className={`toast toast-${i.tone}`}>
+          <Icon name={i.tone === "error" ? "warning" : "check"} size={16} />
+          <span>{i.message}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

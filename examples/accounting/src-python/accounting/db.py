@@ -55,6 +55,10 @@ def init(path: Path) -> None:
             Account(code=c, name=n, kind=k) for c, n, k in CHART if c not in existing
         )
         s.commit()
+        # exchange rates: one-time switch to "base units per foreign unit" (see services/currency.py)
+        from accounting.services.currency import migrate_convention  # noqa: PLC0415
+
+        migrate_convention(s)
 
 
 def session() -> Session:

@@ -18,7 +18,7 @@ def create_purchase(
     account_code: str,
     ht: int,
     vat_rate: int = 20,
-    currency: str = "EUR",
+    currency: str = "",
     rate: float = 1.0,
 ) -> PurchaseInvoice:
     """Book a supplier invoice: expense (or asset) / deductible VAT / supplier (401).
@@ -35,7 +35,7 @@ def create_purchase(
         raise LedgerError("the amount must be positive")
     if not 0 <= vat_rate <= 100:
         raise LedgerError("invalid VAT rate")
-    currency, rate = check_currency(currency, rate)
+    currency, rate = check_currency(s, currency, rate)
     contact = s.get(Contact, contact_id)
     if contact is None or not contact.is_supplier:
         raise LedgerError("choose a supplier")

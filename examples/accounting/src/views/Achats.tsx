@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { addDays, api, CURRENCIES, fmt, parseCents, PAYMENT_MODES, today, type Account, type Contact, type DueItems, type PurchaseInvoice } from "../api";
-import { Button, Card, Dialog, Empty, Field, Notice, Segmented, useLoad, usePagedLoad } from "../ui";
+import { addDays, api, CURRENCIES, fmt, parseCents, PAYMENT_MODES, today, type Account, type Contact, type DueItems, type PurchaseInvoice, bookCurrency, symbolOf } from "../api";
+import { Button, Card, Dialog, Empty, Field, Notice, Segmented, useLoad, usePagedLoad, notify } from "../ui";
+import { useTableRate } from "../rates";
 
 const VAT_RATES = [0, 5.5, 10, 20];
 
@@ -87,8 +88,9 @@ function NewPurchase({ suppliers, year, onDone, onCancel }: {
   const [account, setAccount] = useState("606");
   const [ht, setHt] = useState("");
   const [vat, setVat] = useState(20);
-  const [currency, setCurrency] = useState("EUR");
+  const [currency, setCurrency] = useState(bookCurrency());
   const [rateText, setRateText] = useState("1");
+  const rateSource = useTableRate(currency, date, setRateText);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -100,8 +102,9 @@ function NewPurchase({ suppliers, year, onDone, onCancel }: {
       await api.purchaseCreate({
         contact_id: Number(contactId), date, due, number, label, account_code: account,
         ht: parseCents(ht) || 0, vat_rate: Math.round(vat), currency,
-        rate: currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0,
+        rate: currency === bookCurrency() ? 1 : Number(rateText.replace(",", ".")) || 0,
       });
+      notify(`Achat ${number} enregistré.`);
       onDone();
     } catch (err) {
       setError(String(err));
@@ -139,15 +142,15 @@ function NewPurchase({ suppliers, year, onDone, onCancel }: {
               {VAT_RATES.map((v) => <option key={v} value={v}>{v} %</option>)}
             </select>
           </Field>
-          <Field label="Devise" help="Devise de la facture. EUR par défaut. Une devise étrangère (USD, MGA) demande un taux.">
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <Field label="Devise" help="Devise de la facture. Par défaut la devise de la société. Une autre devise demande un taux.">
+            <select value={currency} onChange={(e) => { setCurrency(e.target.value); rateSource.reset(); }}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
         </div>
-        {currency !== "EUR" && (
-          <Field label={`Taux (1 ${currency} en €)`} help="Valeur en euros d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
-            <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
+        {currency !== bookCurrency() && (
+          <Field label={`Taux (1 ${currency} en ${symbolOf(bookCurrency())})${rateSource.fromTable ? " · table des taux" : ""}`} help="Valeur, en devise de la société, d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
+            <input inputMode="decimal" value={rateText} onChange={(e) => { setRateText(e.target.value); rateSource.typed(); }} required />
           </Field>
         )}
         <footer className="form-actions">
@@ -171,6 +174,7 @@ function PayPurchase({ purchase, onClose, onDone, onError }: {
     setBusy(true);
     try {
       await api.purchasePay(purchase.id, date, mode);
+      notify("Règlement fournisseur enregistré.");
       onDone();
     } catch (err) {
       onError(String(err));

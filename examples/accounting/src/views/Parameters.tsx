@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Settings } from "../api";
-import { Button, Card, Field, Hint, Notice } from "../ui";
+import { Button, Card, Field, Hint, Notice, notify } from "../ui";
 
 const COUNTRIES: [string, string][] = [["FR", "France"], ["MG", "Madagascar"]];
 const CURRENCIES: [string, string][] = [["EUR", "Euro (EUR)"], ["MGA", "Ariary (MGA)"], ["USD", "Dollar US (USD)"]];
@@ -49,6 +49,7 @@ export function Parameters() {
       const next = await api.settingsSave(form!);
       setForm(next);
       setSaved(true);
+      notify("Paramètres enregistrés.");
       window.dispatchEvent(new Event("app:settings"));
     } catch (err) {
       setError(String(err));

@@ -35,7 +35,7 @@ export type Invoice = {
 export const PAYMENT_MODES: Record<string, string> = {
   virement: "Virement", cb: "Carte bancaire", cheque: "Chèque", especes: "Espèces", prelevement: "Prélèvement",
 };
-export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "CAD", "MAD", "XOF"];
+export const CURRENCIES = ["EUR", "MGA", "USD"];
 export type Payment = {
   id: number; date: string; amount: number; direction: "in" | "out"; mode: string; third: string;
   label: string; invoice_id: number | null; purchase_id: number | null;
@@ -206,6 +206,7 @@ export const api = {
   rates: () => pyInvoke<ExchangeRate[]>("exchange_rates"),
   rateSet: (currency: string, day: string, rate: number) => pyInvoke<ExchangeRate>("set_exchange_rate", { currency, day, rate }),
   revalue: (currency: string, day: string) => pyInvoke<number | null>("revalue_currency", { currency, day }),
+  reverseRevaluations: (year: string) => pyInvoke<number>("reverse_revaluations", { year }),
   // --- VAT return (France) ----------------------------------------------------------
   ca3Fr: (body: { start: string; end: string; refund_requested: number; carried_credit: number; excise_credit: number; taxes_assimilees: number }) =>
     pyInvoke<Ca3FrResult>("ca3_fr", body),
@@ -213,15 +214,17 @@ export const api = {
 
 // --- formats ---------------------------------------------------------------------
 
-const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-/** Cents to "1 234,50 €". */
-export const fmt = (cents: number) => money.format(cents / 100);
-const moneyBy = new Map<string, Intl.NumberFormat>();
+// The company's book currency (parameter `currency`), set when the settings load.
+let BOOK = "EUR";
+export const bookCurrency = () => BOOK;
+export const setBookCurrency = (code: string) => { BOOK = code; };
+/** The short symbol shown after amounts and in labels: € for the euro, Ar for the ariary. */
+export const symbolOf = (code: string) => ({ EUR: "€", MGA: "Ar", USD: "$US" } as Record<string, string>)[code] ?? code;
+const numbers = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Cents in the book currency: "1 234,50 €" (or "1 234,50 Ar"). */
+export const fmt = (cents: number) => `${numbers.format(cents / 100)}\u00a0${symbolOf(BOOK)}`;
 /** Cents in any currency, e.g. "1 234,50 $US". */
-export const fmtIn = (cents: number, code: string) => {
-  if (!moneyBy.has(code)) moneyBy.set(code, new Intl.NumberFormat("fr-FR", { style: "currency", currency: code }));
-  return moneyBy.get(code)!.format(cents / 100);
-};
+export const fmtIn = (cents: number, code: string) => `${numbers.format(cents / 100)}\u00a0${symbolOf(code)}`;
 
 /** "1 234,5" or "1234.50" to cents; NaN when not a number. */
 export function parseCents(text: string): number {

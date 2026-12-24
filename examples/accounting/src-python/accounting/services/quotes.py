@@ -25,7 +25,7 @@ def create_quote(
     date: str,
     valid_until: str,
     lines: list[QuoteLineIn],
-    currency: str = "EUR",
+    currency: str = "",
     rate: float = 1.0,
 ) -> Quote:
     check_date(date)
@@ -37,7 +37,7 @@ def create_quote(
         raise LedgerError("choose a customer")
     if not lines:
         raise LedgerError("a quote needs at least one line")
-    currency, rate = check_currency(currency, rate)
+    currency, rate = check_currency(s, currency, rate)
     ht_fx, vat_fx = invoice_totals(
         [
             InvoiceLineIn(x.description, x.quantity, x.unit_price, x.vat_rate)

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Contact } from "../api";
-import { Button, Card, Empty, Field, Notice, useLoad, usePaging } from "../ui";
+import { Button, Card, Empty, Field, Notice, useLoad, usePaging, notify } from "../ui";
 
 const blank = (): Partial<Contact> & { name: string } => ({ name: "", is_customer: true, is_supplier: false, email: "", tax_id: "" });
 
@@ -22,6 +22,7 @@ export function Contacts() {
     setError(null);
     try {
       await api.contactSave(form);
+      notify("Tiers enregistré.");
       setForm(null);
       contacts.reload();
     } catch (err) {

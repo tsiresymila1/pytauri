@@ -25,7 +25,7 @@ class QuoteIn(BaseModel):
     date: str
     valid_until: str
     lines: list[QuoteLineModel]
-    currency: str = "EUR"
+    currency: str = ""
     rate: float = 1.0
 
 

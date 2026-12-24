@@ -25,7 +25,7 @@ class PurchaseIn(BaseModel):
     account_code: str
     ht: int
     vat_rate: int = 20
-    currency: str = "EUR"
+    currency: str = ""
     rate: float = 1.0
 
 

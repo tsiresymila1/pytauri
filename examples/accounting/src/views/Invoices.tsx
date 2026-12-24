@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, PAYMENT_MODES, today, type Contact, type Invoice, type Product } from "../api";
+import { addDays, api, CURRENCIES, fmt, fmtIn, parseCents, PAYMENT_MODES, today, type Contact, type Invoice, type Product, bookCurrency, symbolOf } from "../api";
 import { Icon } from "../Icon";
-import { Button, Card, Dialog, Empty, Field, gridKeys, Notice, ProductPick, useLoad, usePagedLoad } from "../ui";
+import { Button, Card, Dialog, Empty, Field, gridKeys, Notice, ProductPick, useLoad, usePagedLoad, notify } from "../ui";
 import { printDocument } from "../printer";
+import { useTableRate } from "../rates";
 
 const VAT_RATES = [0, 5.5, 10, 20];
 type Row = { description: string; quantity: string; price: string; vat: number };
@@ -56,7 +57,7 @@ export function Invoices({ year }: { year: string }) {
                   <td>{inv.contact}</td>
                   <td>{inv.due}</td>
                   <td className="num">{fmt(inv.total_ht)}</td>
-                  <td className="num">{fmt(inv.total_ttc)}{inv.currency !== "EUR" && <span className="muted"><br />{fmtIn(inv.total_ttc_fx, inv.currency)}</span>}</td>
+                  <td className="num">{fmt(inv.total_ttc)}{inv.currency !== bookCurrency() && <span className="muted"><br />{fmtIn(inv.total_ttc_fx, inv.currency)}</span>}</td>
                   <td>{inv.kind === "credit"
                     ? <span className="pill open">Avoir</span>
                     : <span className={`pill ${inv.credited ? "open" : inv.paid ? "paid" : inv.due < today() ? "late" : "open"}`}>
@@ -85,9 +86,10 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
   const [date, setDate] = useState(year === new Date().getFullYear().toString() ? today() : `${year}-01-01`);
   const [due, setDue] = useState(addDays(date, 30));
   const [rows, setRows] = useState<Row[]>([{ description: "", quantity: "1", price: "", vat: 20 }]);
-  const [currency, setCurrency] = useState("EUR");
+  const [currency, setCurrency] = useState(bookCurrency());
   const [rateText, setRateText] = useState("1");
-  const rate = currency === "EUR" ? 1 : Number(rateText.replace(",", ".")) || 0;
+  const rateSource = useTableRate(currency, date, setRateText);
+  const rate = currency === bookCurrency() ? 1 : Number(rateText.replace(",", ".")) || 0;
   const products = useLoad(() => api.products(), []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,6 +120,7 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
           unit_price: parseCents(r.price) || 0, vat_rate: Math.round(r.vat),
         })),
       });
+      notify("Facture émise.");
       onDone();
     } catch (err) {
       setError(String(err));
@@ -141,14 +144,14 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
           <Field label="Échéance" help="Date limite de paiement. Par défaut 30 jours après la date d’émission."><input type="date" value={due} onChange={(e) => setDue(e.target.value)} required /></Field>
         </div>
         <div className="grid-3">
-          <Field label="Devise" help="Devise de la facture. EUR par défaut. Une devise étrangère (USD, MGA) demande un taux.">
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <Field label="Devise" help="Devise de la facture. Par défaut la devise de la société. Une autre devise demande un taux.">
+            <select value={currency} onChange={(e) => { setCurrency(e.target.value); rateSource.reset(); }}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
-          {currency !== "EUR" && (
-            <Field label={`Taux (1 ${currency} en €)`} help="Valeur en euros d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
-              <input inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} required />
+          {currency !== bookCurrency() && (
+            <Field label={`Taux (1 ${currency} en ${symbolOf(bookCurrency())})${rateSource.fromTable ? " · table des taux" : ""}`} help="Valeur, en devise de la société, d’une unité de la devise à la date de la facture. Exemple : 0,92 si 1 USD vaut 0,92 €.">
+              <input inputMode="decimal" value={rateText} onChange={(e) => { setRateText(e.target.value); rateSource.typed(); }} required />
             </Field>
           )}
         </div>
@@ -174,8 +177,8 @@ function NewInvoice({ customers, year, onDone, onCancel }: {
             <tr><td colSpan={4} className="num muted">Total HT</td><td className="num">{fmtIn(totals.ht, currency)}</td><td /></tr>
             <tr><td colSpan={4} className="num muted">TVA</td><td className="num">{fmtIn(totals.vat, currency)}</td><td /></tr>
             <tr className="sum"><td colSpan={4} className="num">Total TTC</td><td className="num">{fmtIn(totals.ttc, currency)}</td><td /></tr>
-            {currency !== "EUR" && (
-              <tr><td colSpan={4} className="num muted">Contre-valeur en EUR</td><td className="num muted">{fmt(Math.round(totals.ttc * rate))}</td><td /></tr>
+            {currency !== bookCurrency() && (
+              <tr><td colSpan={4} className="num muted">{`Contre-valeur en ${bookCurrency()}`}</td><td className="num muted">{fmt(Math.round(totals.ttc * rate))}</td><td /></tr>
             )}
           </tfoot>
         </table>
@@ -309,6 +312,7 @@ function PayDialog({ invoice, onClose, onDone, onError }: {
     setBusy(true);
     try {
       await api.invoicePay(invoice.id, date, mode);
+      notify(`Encaissement de la facture ${invoice.number} enregistré.`);
       onDone();
     } catch (err) {
       onError(String(err));

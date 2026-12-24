@@ -36,7 +36,7 @@ class InvoiceIn(BaseModel):
     date: str
     due: str
     lines: list[InvoiceLineModel]
-    currency: str = "EUR"
+    currency: str = ""
     rate: float = 1.0
 
 
@@ -50,6 +50,8 @@ class PayIn(BaseModel):
     id: int
     date: str
     mode: str = "virement"
+    payment_rate: Optional[float] = None
+    """EUR per unit of the invoice currency on the payment day (foreign invoices only)."""
 
 
 @command(perm="read")
@@ -114,7 +116,7 @@ def invoice_issue(body: InvoiceIn) -> dict[str, Any]:
 def invoice_pay(body: PayIn) -> dict[str, Any]:
     try:
         with db.write_lock, db.session() as s:
-            inv = service.pay_invoice(s, body.id, body.date, body.mode)
+            inv = service.pay_invoice(s, body.id, body.date, body.mode, payment_rate=body.payment_rate)
             return {"id": inv.id, "number": inv.number}
     except LedgerError as e:
         raise fail(e) from e

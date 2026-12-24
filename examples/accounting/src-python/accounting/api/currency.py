@@ -44,3 +44,16 @@ def revalue_currency(body: RevalueIn) -> Optional[int]:
 def exchange_rates() -> list[dict[str, Any]]:
     with db.session() as s:
         return cur.list_rates(s)
+
+
+class ReverseIn(BaseModel):
+    year: str
+
+
+@command(perm="write")
+def reverse_revaluations(body: ReverseIn) -> int:
+    try:
+        with db.write_lock, db.session() as s:
+            return cur.reverse_revaluations(s, body.year)
+    except LedgerError as e:
+        raise fail(e) from e
