@@ -41,7 +41,12 @@ src-python/scene_viewer/
 ├── services/demo.py    # the procedural city
 ├── services/video.py   # JPEG frames -> MP4 (ffmpeg)
 └── errors.py
-src/main.ts             # three.js scene, camera path, frame capture
+src/
+├── main.ts             # open a scene
+├── viewer.ts           # three.js: light, camera, model
+├── cameraPath.ts       # viewpoints and flythrough
+├── videoExport.ts      # frames -> Python
+└── pathPanel.ts        # the panel
 ```
 
 ## Test
