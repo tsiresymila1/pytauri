@@ -15,7 +15,7 @@ dependencies = [
 accounting = "accounting:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli"]
+dev = ["pytauri-next-cli >= 0.9.8"]
 
 [tool.pytauri-next]
 app = "accounting:main"

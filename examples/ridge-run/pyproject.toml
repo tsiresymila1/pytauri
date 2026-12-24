@@ -14,7 +14,7 @@ dependencies = [
 ridge-run = "ridge_run:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
+dev = ["pytauri-next-cli >= 0.9.8", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
 
 [tool.pytauri-next]
 app = "ridge_run:main"

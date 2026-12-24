@@ -15,7 +15,7 @@ dependencies = [
 video-downloader = "video_downloader:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.3"]
+dev = ["pytauri-next-cli >= 0.9.8"]
 
 [tool.pytauri-next]
 app = "video_downloader:main"
