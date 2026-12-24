@@ -1,6 +1,6 @@
 // The cuts: what is beyond a height, or beyond a vertical plane, is not drawn.
 import * as THREE from "three/webgpu";
-import { positionWorld, uniform } from "three/tsl";
+import { float, positionWorld, uniform } from "three/tsl";
 
 export const AXES = ["height", "eastWest", "northSouth"] as const;
 export type Axis = (typeof AXES)[number];
@@ -25,6 +25,8 @@ export class Section {
     return x <= value.x && y <= value.y && z <= value.z;
   }
 
-  /** For the shaders. */
+  /** For the shaders: is this point drawn? */
   readonly kept = positionWorld.lessThanEqual(this.limits).all();
+  /** For the shaders: is anything cut? */
+  readonly cutting = this.limits.lessThan(float(FAR)).any();
 }

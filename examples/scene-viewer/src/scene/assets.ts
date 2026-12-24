@@ -13,7 +13,7 @@ import wood from "../assets/wood_color.webp";
  * Anisotropic filtering, for floors seen at an angle. Not on Linux: without a graphics
  * driver, Mesa takes minutes to compile it.
  */
-const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 4;
+export const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 4;
 
 export type Photo = {
   map: THREE.Texture;

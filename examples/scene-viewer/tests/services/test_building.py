@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import trimesh
 from scene_viewer.errors import SceneError
-from scene_viewer.services import building, convert, quantities
+from scene_viewer.services import convert, ifc_data, quantities, solids
 from scene_viewer.services.building import Building, Element
 
 HOUSE = Path(convert.__file__).parents[1] / "data/house.ifc"
@@ -122,22 +122,22 @@ def _box(x0: float, x1: float, size: float = 1.0) -> trimesh.Trimesh:
 def test_layers_are_not_counted_twice() -> None:
     wall = trimesh.util.concatenate([_box(0, 0.1), _box(0.1, 0.3), _box(0.3, 0.32)])
     assert quantities.area("Wall", wall.vertices, wall.faces) == pytest.approx(1)
-    assert quantities.volume(wall.vertices, wall.faces) == pytest.approx(0.32)
+    assert solids.volume(wall.vertices, wall.faces) == pytest.approx(0.32)
     floor = trimesh.Trimesh(wall.vertices[:, [1, 2, 0]], wall.faces)
     assert quantities.area("Slab", floor.vertices, floor.faces) == pytest.approx(1)
 
 
 def test_an_open_shape_has_no_volume() -> None:
     box = _box(0, 2)
-    assert quantities.volume(box.vertices, box.faces[1:]) is None
+    assert solids.volume(box.vertices, box.faces[1:]) is None
 
 
 def test_properties(house: Building) -> None:
     groups = {
         g.name: g.values
-        for g in building.properties(HOUSE, _find(house, "South wall").guid)
+        for g in ifc_data.properties(HOUSE, _find(house, "South wall").guid)
     }
     assert groups["Pset_WallCommon"]["ThermalTransmittance"] == "0.18"
     assert groups["Pset_WallCommon"]["LoadBearing"] == "Yes"
     with pytest.raises(SceneError):
-        building.properties(HOUSE, "nobody")
+        ifc_data.properties(HOUSE, "nobody")

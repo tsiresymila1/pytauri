@@ -2,8 +2,9 @@
 import * as THREE from "three/webgpu";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { type Building, envelope } from "../building";
 import type { Assets } from "./assets";
-import { ElementStates } from "./elementStates";
+import { elementOf, ElementStates } from "./elementStates";
 import { Environment } from "./environment";
 import { realMaterial } from "./materials";
 import { picture } from "./picture";
@@ -17,6 +18,7 @@ export class Viewer {
   readonly environment: Environment;
   states = new ElementStates(1);
   model = new THREE.Group();
+  /** Around the building, without its land. */
   readonly box = new THREE.Box3();
   /** Called after each frame that is drawn. */
   readonly onDraw: (() => void)[] = [];
@@ -53,19 +55,20 @@ export class Viewer {
     return isWebGPUBackend ? "WebGPU" : "WebGL 2";
   }
 
-  /** Load a .glb in place of the current model. `elements`: how many, 0 when it is not a building. */
-  async load(url: string, elements: number, ground: number | null) {
+  /** Load a .glb in place of the current model. */
+  async load(url: string, building: Building | null, ground: number | null) {
     const { scene } = await new GLTFLoader().loadAsync(url);
-    this.states = new ElementStates(Math.max(1, elements));
+    this.states = new ElementStates(building?.elements.length ?? 1);
     this.section.clear();
     this.replace(scene);
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      if (elements) o.material = realMaterial(o.material, this.assets, this.states, this.section);
+      if (building) o.material = realMaterial(o.material, this.assets, this.states, this.section);
       o.castShadow = !o.material.transparent;
       o.receiveShadow = true;
     });
-    this.box.setFromObject(scene);
+    if (building) this.box.copy(boxOf(scene, envelope(building)));
+    else this.box.setFromObject(scene);
     this.environment.surround(this.box, ground ?? this.box.min.y - 0.01);
     this.lookAtModel();
   }
@@ -151,4 +154,19 @@ export class Viewer {
     this.model = model;
     this.scene.add(model);
   }
+}
+
+/** The box around some elements only. */
+function boxOf(model: THREE.Object3D, elements: Set<number>) {
+  const box = new THREE.Box3();
+  const point = new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const { position } = o.geometry.attributes;
+    for (let i = 0; i < position.count; i++)
+      if (elements.has(elementOf(o, i)!))
+        box.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld));
+  });
+  return box;
 }

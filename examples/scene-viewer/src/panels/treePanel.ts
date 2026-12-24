@@ -5,8 +5,9 @@ import { byId, h } from "../ui/dom";
 
 const PLURALS: Record<string, string> = {
   Covering: "Coverings and floors",
-  Stair: "Stairs",
-  Roof: "Roofs",
+  BuildingElementProxy: "Other elements",
+  FurnishingElement: "Furniture",
+  ColumnSegment: "Columns",
 };
 
 export class TreePanel {
@@ -25,7 +26,11 @@ export class TreePanel {
     const tree = byId("tree");
     if (!building) {
       tree.replaceChildren(
-        h("p", { className: "hint" }, "Open an IFC file to see its storeys and its elements."),
+        h(
+          "p",
+          { className: "hint" },
+          "Open an IFC or a Datasmith file to see its storeys and its elements.",
+        ),
       );
       return;
     }

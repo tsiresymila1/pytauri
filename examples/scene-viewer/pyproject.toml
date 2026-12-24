@@ -11,7 +11,12 @@ dependencies = [
     "fast-simplification>=0.2.0",
     "imageio-ffmpeg>=0.8.2",
     "ifcopenshell >= 0.8",  # IFC (BIM) files; ~150 MB once installed
+    "pillow >= 10",
 ]
+
+[project.optional-dependencies]
+# reads .udatasmith (ArchiCAD, Twinmotion). GPLv3: an app distributed with it must be too
+datasmith = ["pyooz >= 0.0.8"]
 
 [project.gui-scripts]
 scene-viewer = "scene_viewer:main"

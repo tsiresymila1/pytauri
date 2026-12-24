@@ -8,12 +8,12 @@ from pytauri_wheel import InvokeException
 
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
-from scene_viewer.services import building, quantities, sun
+from scene_viewer.services import convert, quantities, sun
 from scene_viewer.services.building import Building, Element, PropertyGroup
 
 
 class ElementIn(BaseModel):
-    source: str  # the IFC file
+    source: str  # the IFC or Datasmith file
     guid: str
 
 
@@ -30,7 +30,7 @@ class SunIn(BaseModel):
 @commands.command()
 def element_properties(body: ElementIn) -> list[PropertyGroup]:
     try:
-        return building.properties(Path(body.source), body.guid)
+        return convert.properties(Path(body.source), body.guid)
     except SceneError as e:
         raise InvokeException(str(e)) from None
 

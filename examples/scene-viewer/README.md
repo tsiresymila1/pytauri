@@ -7,7 +7,8 @@
 A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for architects.
 **Python** opens the building and measures it, **WebGPU** shows it.
 
-- **Open an IFC file** (BIM: ArchiCAD, Revit, Allplan...), or glTF, OBJ, STL, PLY, OFF
+- **Open an IFC file** (BIM: ArchiCAD, Revit, Allplan...), a **Datasmith export**
+  (`.udatasmith`: ArchiCAD), or glTF, OBJ, STL, PLY, OFF
 - **Find and select** by storey and kind of element, or by a click; read the properties
   written in the file
 - **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
@@ -18,11 +19,35 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 
 The house that opens at the start is a real IFC file, written by `tools/sample_house.py`.
 
+## From ArchiCAD
+
+Only ArchiCAD can read its own `.pln` and `.bpn` files. There, use *File > Save as...*:
+
+| | IFC (`.ifc`) | Datasmith (`.udatasmith`) |
+|---|---|---|
+| storeys, rooms | written in the file | no rooms; storeys are the heights where many walls start |
+| materials | colours, with a photo chosen by their name | the textures of the project |
+| properties | all | ID, layer, classification, some IFC attributes |
+
+Keep the `_Assets` folder beside the `.udatasmith` file: the shapes are in it. Reading them
+needs a decompressor, which is an extra:
+
+```bash
+uv sync --extra datasmith
+```
+
+It is [pyooz](https://pypi.org/project/pyooz/), under the **GPLv3**, and `pytauri-next build`
+does not put extras in the app. To distribute an app that reads Datasmith, move `pyooz` to
+`dependencies`; the app is then under the terms of the GPLv3 too.
+
+Datasmith was tried with exports of ArchiCAD 28, not with those of other programs.
+
 ## Why Python
 
 | What | With |
 |---|---|
 | read IFC files, their properties and their shapes | `ifcopenshell` |
+| read Datasmith exports | the standard library, `numpy`, `pyooz` (optional) |
 | areas, volumes, closed shapes or not | `numpy` |
 | other 3D files, and lighter meshes | `trimesh`, `fast-simplification` |
 | the video | `ffmpeg` |
@@ -63,9 +88,14 @@ On Linux ARM, `ifcopenshell` needs glibc 2.38 (Ubuntu 24.04 or later).
 src-python/scene_viewer/
 ├── api/                    # commands: scene, building, export
 ├── services/
-│   ├── ifc.py              # shapes, merged by material
-│   ├── building.py         # storeys, rooms, properties, place
-│   ├── quantities.py       # areas, volumes, schedule, CSV
+│   ├── building.py         # a building, whatever file it comes from
+│   ├── ifc.py, ifc_data.py # IFC: the shapes; storeys, properties, place
+│   ├── datasmith.py        # Datasmith: elements, storeys, properties
+│   ├── datasmith_xml.py    #   the scene file: places, materials
+│   ├── udsmesh.py          #   the shapes, in the format of Unreal
+│   ├── merged.py           # one mesh per material
+│   ├── quantities.py       # areas, schedule, CSV
+│   ├── solids.py           # volumes: is a shape closed?
 │   ├── sun.py              # position of the sun
 │   ├── convert.py, demo.py # other files, the sample city
 │   └── video.py            # JPEG frames -> MP4

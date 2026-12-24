@@ -21,7 +21,20 @@ import { listenToPointer } from "./ui/pointer";
 import { Tabs } from "./ui/tabs";
 
 const MAX_FACES = 300_000;
-const FORMATS = ["ifc", "glb", "gltf", "obj", "stl", "ply", "off"];
+// .pln and .bpn cannot be read: choosing one tells how to export it from ArchiCAD
+const FORMATS = [
+  "ifc",
+  "udatasmith",
+  "pln",
+  "bpn",
+  "pla",
+  "glb",
+  "gltf",
+  "obj",
+  "stl",
+  "ply",
+  "off",
+];
 const STEP = 0.2; // metres from the ground up to the floor
 
 async function start() {
@@ -49,11 +62,7 @@ async function start() {
   async function show(scene: OpenScene) {
     status("Loading…");
     const building = scene.building ?? null;
-    await viewer.load(
-      convertFileSrc(scene.path),
-      building?.elements.length ?? 0,
-      building && groundLevel(building),
-    );
+    await viewer.load(convertFileSrc(scene.path), building, building && groundLevel(building));
     pointer.reset();
     details.open(scene);
     selection.reset(building?.elements ?? []);

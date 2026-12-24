@@ -7,11 +7,16 @@ import trimesh
 from pydantic import BaseModel
 
 from scene_viewer.errors import SceneError
-from scene_viewer.services import ifc
-from scene_viewer.services.building import Building
+from scene_viewer.services import datasmith, ifc, ifc_data
+from scene_viewer.services.building import Building, PropertyGroup
 
-FORMATS = ("glb", "gltf", "obj", "stl", "ply", "off", "ifc")
-CACHE_VERSION = 2
+FORMATS = ("glb", "gltf", "obj", "stl", "ply", "off", "ifc", "udatasmith")
+ARCHICAD = ("pln", "pla", "bpn", "mod", "tpl")
+ARCHICAD_HELP = (
+    "only ArchiCAD can read {name}: open it there, then File > Save as… and choose "
+    "IFC (.ifc) or Datasmith (.udatasmith), and open that file here"
+)
+CACHE_VERSION = 3
 """To change with what is written in the .glb: older files are then made again."""
 MAX_FACES = 300_000
 """Above this, meshes are simplified: a laptop GPU stays smooth."""
@@ -24,7 +29,7 @@ class SceneInfo(BaseModel):
     faces_before: int
     faces: int
     building: Building | None = None
-    """What an IFC file adds to its shapes."""
+    """What an IFC or a Datasmith file adds to its shapes."""
 
 
 def _faces(scene: trimesh.Scene) -> int:
@@ -35,6 +40,8 @@ def _load(src: Path) -> tuple[trimesh.Scene, Building | None]:
     try:
         if src.suffix.lower() == ".ifc":
             return ifc.load(src)
+        if src.suffix.lower() == ".udatasmith":
+            return datasmith.load(src)
         return trimesh.load(src, force="scene"), None
     except SceneError:
         raise
@@ -44,7 +51,10 @@ def _load(src: Path) -> tuple[trimesh.Scene, Building | None]:
 
 def to_glb(src: Path, out_dir: Path, max_faces: int = MAX_FACES) -> SceneInfo:
     """Convert `src` into `out_dir/<hash>.glb`; reused while the source is unchanged."""
-    if src.suffix.lower().lstrip(".") not in FORMATS:
+    suffix = src.suffix.lower().lstrip(".")
+    if suffix in ARCHICAD:
+        raise SceneError(ARCHICAD_HELP.format(name=src.name))
+    if suffix not in FORMATS:
         raise SceneError(f"unsupported format {src.suffix!r}: use {', '.join(FORMATS)}")
     if not src.is_file():
         raise SceneError(f"file not found: {src}")
@@ -57,7 +67,7 @@ def to_glb(src: Path, out_dir: Path, max_faces: int = MAX_FACES) -> SceneInfo:
     before = _faces(scene)
     if before == 0:
         raise SceneError(f"{src.name} has no mesh")
-    # an IFC file is not simplified: its flat walls are light, and their edges matter
+    # a building is not simplified: its flat walls are light, and their edges matter
     if before > max_faces and building is None:
         ratio = max_faces / before
         for name, g in list(scene.geometry.items()):
@@ -76,3 +86,9 @@ def to_glb(src: Path, out_dir: Path, max_faces: int = MAX_FACES) -> SceneInfo:
         faces=_faces(scene),
         building=building,
     )
+
+
+def properties(src: Path, guid: str) -> list[PropertyGroup]:
+    """Everything the file says about one of its elements."""
+    reader = datasmith if src.suffix.lower() == ".udatasmith" else ifc_data
+    return reader.properties(src, guid)

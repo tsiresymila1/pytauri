@@ -5,6 +5,14 @@ export type OpenScene = Awaited<ReturnType<typeof api.sceneSample>>;
 export type Building = NonNullable<OpenScene["building"]>;
 export type Element = Building["elements"][number];
 
+const ENCLOSING = ["Wall", "CurtainWall", "Roof", "Window", "Door"];
+
+/** What the building itself is made of: its land may be ten times larger. */
+export function envelope({ elements }: Building): Set<number> {
+  const walls = elements.filter((e) => ENCLOSING.includes(e.kind));
+  return new Set((walls.length ? walls : elements).map((e) => e.id));
+}
+
 type Listener = (element: Element | null) => void;
 
 /** One element at most. Whoever changes it, the view and the panels follow. */

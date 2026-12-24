@@ -18,7 +18,7 @@ export class SchedulePanel {
     const content = byId("schedule-content");
     if (!building) {
       content.replaceChildren(
-        h("p", { className: "hint" }, "Only buildings (IFC files) have a schedule."),
+        h("p", { className: "hint" }, "Only buildings (IFC or Datasmith files) have a schedule."),
       );
       return;
     }

@@ -37,25 +37,6 @@ class ScheduleRow(BaseModel):
     volume: float | None  # None: not all of its shapes are closed
 
 
-def signed_volume(vertices: Array, faces: NDArray[np.integer]) -> float:
-    """Negative when the faces look inside."""
-    a, b, c = (vertices[faces[:, i]] - vertices.mean(0) for i in range(3))
-    return float(np.einsum("ij,ij->", a, np.cross(b, c)) / 6)
-
-
-def volume(vertices: Array, faces: NDArray[np.integer]) -> float | None:
-    """`None` when the shape is not closed: many ceilings and pieces of furniture are not,
-    and a number would mean nothing."""
-    _, corners = np.unique(vertices.round(5), axis=0, return_inverse=True)
-    welded = corners.ravel()[faces]
-    edges = np.sort(
-        np.vstack([welded[:, [0, 1]], welded[:, [1, 2]], welded[:, [2, 0]]]), axis=1
-    )
-    edges = edges[edges[:, 0] != edges[:, 1]]
-    _, uses = np.unique(edges, axis=0, return_counts=True)
-    return abs(signed_volume(vertices, faces)) if (uses % 2 == 0).all() else None
-
-
 def area(kind: str, vertices: Array, faces: NDArray[np.integer]) -> float:
     """The one that is priced: a side of a wall, the top of a floor, the slopes of a roof."""
     a, b, c = (vertices[faces[:, i]] for i in range(3))

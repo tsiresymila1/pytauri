@@ -22,8 +22,9 @@ backgroundThrottling = "disabled"  # an export goes on when the window is hidden
 # files of `convertFileSrc()` (asset:). A script injected into the page (e.g. through
 # displayed HTML) cannot run or send data elsewhere. Add the sites you load, e.g.
 # `img-src 'self' https://i.ytimg.com`. See https://pytauri-next.vercel.app/guide/security
+# `blob:` in connect-src: three.js reads that way the pictures that are inside a .glb.
 [app.security]
-csp = "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+csp = "default-src 'self'; connect-src 'self' blob: ipc: http://ipc.localhost asset: http://asset.localhost; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
 
 # the page loads the .glb files Python writes in the app cache, and nothing else
 [app.security.assetProtocol]

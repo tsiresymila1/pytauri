@@ -12,7 +12,7 @@ import {
   vec2,
   vec3,
 } from "three/tsl";
-import type { Assets, Photo } from "./assets";
+import { type Assets, type Photo, SHARPNESS } from "./assets";
 import type { ElementStates } from "./elementStates";
 import type { Section } from "./section";
 
@@ -27,7 +27,7 @@ const ROUGHNESS: Record<string, number> = {
   paint: 0.7,
 };
 
-/** `original`: from the .glb, named "look|name" by services/ifc.py. */
+/** `original`: from the .glb, named "look|name" by services/merged.py. */
 export function realMaterial(
   original: THREE.MeshStandardMaterial,
   { photos }: Assets,
@@ -35,12 +35,11 @@ export function realMaterial(
   section: Section,
 ): THREE.Material {
   const [look] = original.name.split("|");
-  const own = original.color.clone().convertSRGBToLinear(); // IFC writes the colours of a screen
+  const own = original.color.clone().convertSRGBToLinear(); // the file has the colours of a screen
   const photo = photos[look as keyof typeof photos];
   const { shown, selected } = states.nodes();
-  const albedo = photo
-    ? photograph(photo).mul(vec3(own.r, own.g, own.b))
-    : vec3(own.r, own.g, own.b);
+  const picture = original.map ? architectsPicture(original.map) : photo && photograph(photo);
+  const albedo = picture ? picture.mul(vec3(own.r, own.g, own.b)) : vec3(own.r, own.g, own.b);
 
   const material = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide });
   material.maskNode = shown.and(section.kept);
@@ -53,7 +52,7 @@ export function realMaterial(
     return material;
   }
   // a solid is closed: seeing the back of a face means looking into a cut
-  const outside = frontFacing.select(float(1), 0);
+  const outside = frontFacing.or(section.cutting.not()).select(float(1), 0);
   material.colorNode = mix(albedo, color(SELECTION), selected.mul(0.65)).mul(outside);
   material.emissiveNode = color(CUT)
     .mul(outside.oneMinus())
@@ -61,6 +60,12 @@ export function realMaterial(
   material.roughness = ROUGHNESS[look] ?? 0.8;
   material.metalness = look === "metal" ? 0.6 : 0;
   return material;
+}
+
+/** The one chosen by the architect, which came in the file with its place on each face. */
+function architectsPicture(map: THREE.Texture) {
+  map.anisotropy = SHARPNESS;
+  return texture(map).rgb;
 }
 
 /**
