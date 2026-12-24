@@ -1,0 +1,34 @@
+[project]
+name = "ridge-run"
+version = "0.1.0"
+description = "A mountain time trial: WebGPU rendering, tracks and records in Python (pytauri-next example)"
+requires-python = ">=3.11"
+dependencies = [
+    "pytauri-next-wheel >= 0.9.14",  # brings pytauri-next
+    "pydantic >= 2",
+    "anyio >= 4",
+    "numpy>=2.2.6",
+]
+
+[project.gui-scripts]
+ridge-run = "ridge_run:main"
+
+[dependency-groups]
+dev = ["pytauri-next-cli", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
+
+[tool.pytauri-next]
+app = "ridge_run:main"
+python = "3.12"
+# the typed TypeScript client of the commands, updated by `dev` and `build`
+ts-client = "src/client"
+
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src-python/ridge_run"]
+
+[tool.hatch.build]
+# the built frontend is not tracked by git, include it explicitly
+artifacts = ["src-python/ridge_run/frontend/"]

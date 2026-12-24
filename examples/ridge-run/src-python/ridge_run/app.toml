@@ -1,0 +1,29 @@
+# App config, shipped inside the Python package.
+productName = "Ridge Run"
+version = "0.1.0"
+identifier = "com.example.ridge-run"
+
+[build]
+# relative to this file: the built frontend ships inside the Python package
+frontendDist = "./frontend"
+devUrl = "http://localhost:1420"
+beforeDevCommand = "npm run dev -- --port 1420 --strictPort"
+beforeBuildCommand = "npm run build -- --outDir src-python/ridge_run/frontend --emptyOutDir"
+
+[[app.windows]]
+title = "Ridge Run"
+width = 1280
+height = 760
+minWidth = 800
+minHeight = 500
+backgroundThrottling = "disabled"  # the e2e test also runs on a locked screen (macOS 14+)
+
+# What the built page may load: its own files, the calls to Python (ipc:) and the
+# files of `convertFileSrc()` (asset:). A script injected into the page (e.g. through
+# displayed HTML) cannot run or send data elsewhere. Add the sites you load, e.g.
+# `img-src 'self' https://i.ytimg.com`. See https://pytauri-next.vercel.app/guide/security
+[app.security]
+csp = "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+
+[bundle]
+icon = ["icons/icon.png", "icons/icon.ico"]
