@@ -1,5 +1,6 @@
 // The menu: choose a road, start.
 import { byId } from "./dom";
+import { toggleFullscreen } from "./fullscreen";
 
 const LAST_SEED = 999_999; // same limit as in api/track.py
 
@@ -12,6 +13,7 @@ export class Menu {
       e.preventDefault();
       onDrive(this.seed.valueAsNumber);
     };
+    byId("fullscreen").onclick = () => toggleFullscreen();
     byId("random").onclick = () => {
       this.seed.value = String(Math.floor(Math.random() * (LAST_SEED + 1)));
       onRoad(this.seed.valueAsNumber);

@@ -13,6 +13,14 @@ export type Track = {
   distance: Float32Array; // metres to the road, same grid
   trees: Float32Array; // x, y, z, scale
   treeCount: number;
+  town: Town;
+};
+
+export type Town = {
+  start: number; // first point of the road in the town
+  points: number;
+  houses: Float32Array; // x, y, z, yaw, width, height, depth, tint
+  houseCount: number;
 };
 
 export const ROAD = 6; // half width of the asphalt
@@ -20,9 +28,9 @@ export const RAIL = 8.4; // distance of the guard rails
 
 /** The layout written by `pack()` in services/track.py. */
 export function parseTrack(buffer: ArrayBuffer): Track {
-  const [n, grid, treeCount] = new Uint32Array(buffer, 0, 3);
-  const cell = new Float32Array(buffer, 12, 1)[0];
-  let at = 16;
+  const [n, grid, treeCount, start, points, houseCount] = new Uint32Array(buffer, 0, 6);
+  const cell = new Float32Array(buffer, 24, 1)[0];
+  let at = 28;
   const floats = (count: number) => {
     const view = new Float32Array(buffer, at, count);
     at += view.byteLength;
@@ -32,6 +40,7 @@ export function parseTrack(buffer: ArrayBuffer): Track {
   const heights = floats(grid * grid);
   const distance = floats(grid * grid);
   const trees = floats(treeCount * 4);
+  const town = { start, points, houses: floats(houseCount * 8), houseCount };
   const { tangent, length } = tangents(road, n);
   const step = length / n;
   const curvature = curvatures(tangent, n, step);
@@ -48,6 +57,7 @@ export function parseTrack(buffer: ArrayBuffer): Track {
     distance,
     trees,
     treeCount,
+    town,
   };
 }
 
@@ -89,4 +99,13 @@ function curvatures(tangent: Float32Array, n: number, step: number) {
     curvature[i] = Math.asin(Math.max(-1, Math.min(1, cross))) / (2 * step);
   }
   return curvature;
+}
+
+/** Is this point of the road in the town? */
+export const inTown = ({ town }: Track, index: number) =>
+  index >= town.start && index < town.start + town.points;
+
+/** Metres from `from` to `to` going forward, in [0, length). */
+export function ahead({ length }: Track, from: number, to: number) {
+  return (((to - from) % length) + length) % length;
 }

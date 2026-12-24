@@ -27,11 +27,22 @@ RECORDS = Path(tempfile.mkdtemp()) / "records.sqlite"
 real_init = db.init
 db.init = lambda _path: real_init(RECORDS)
 
-# how to look at the car: seconds to drive first, then the place of the camera
-VIEWS = [[2], [9], [9, [1.9, 1.2, 3.1]], [6, [2.4, 1.3, 0.7]]]
+TOWN = 566  # its first point on this road
+# what to photograph; see `Shot` in src/e2e.ts
+VIEWS = [
+    {"seconds": 2},
+    {"at": TOWN + 4, "seconds": 3},
+    {"at": TOWN + 24, "seconds": 2, "view": "far"},
+    {"at": TOWN + 60, "seconds": 2, "view": "bonnet"},
+    {"at": TOWN + 10, "seconds": 2, "view": "driver"},
+    {"at": TOWN + 40, "seconds": 2, "view": "roadside"},
+    {"at": TOWN + 20, "seconds": 2, "moment": "dusk"},
+    {"at": TOWN + 50, "seconds": 2, "moment": "night"},
+    {"at": 200, "seconds": 2, "moment": "night", "view": "far"},
+]
 QUICK = bool(os.environ.get("E2E_QUICK"))  # no GPU: one picture, no benchmark
 PATIENCE = 420 if QUICK else 120  # seconds: the first frame is slow without a GPU
-SETUP = f"const VIEWS = {json.dumps([[1]] if QUICK else VIEWS)}, QUICK = {json.dumps(QUICK)};"
+SETUP = f"const VIEWS = {json.dumps([{'at': TOWN + 4}] if QUICK else VIEWS)}, QUICK = {json.dumps(QUICK)};"
 
 JS = (
     SETUP
@@ -40,10 +51,13 @@ JS = (
   const report = (payload) =>
     window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload });
   try {
-    const { lap, shot, bench, backend } = window.ridgeRun;
+    const { lap, shot, traffic, rules, bench, backend } = window.ridgeRun;
     const result = await lap();
+    await traffic("heavy");
+    const rulesOf = rules();
+    await traffic("heavy");
     const frame_ms = QUICK ? null : { "1280x720": await bench(1280, 720), "2560x1440": await bench(2560, 1440) };
-    await report(JSON.stringify({ backend, ...result, frame_ms, shots: VIEWS.map((v) => shot(...v)) }));
+    await report(JSON.stringify({ backend, ...result, rules: rulesOf, frame_ms, shots: VIEWS.map(shot) }));
   } catch (e) {
     await report(JSON.stringify({ error: String(e) + " " + e.stack }));
   }
@@ -125,9 +139,12 @@ for i, shot in enumerate(shots):
         Path(sys.argv[2], f"shot{i}.jpg").write_bytes(jpeg)
 records = importlib.import_module(f"{package}.services.records")
 saved = records.get(7)
+rules = result.get("rules", {})
 checks = {
     "lap driven": bool(result.get("time_ms")),
     "lap saved by Python": saved is not None and saved.time_ms == result.get("time_ms"),
+    "cars collide": rules.get("shock", 0) > 1 and rules.get("closest", 0) > 3,
+    "a red light costs 5 s": round(rules.get("penalty", 0)) == 5,
     # a flat colour compresses to a few kB
     "pictures drawn": bool(shots) and all(s["jpeg_kb"] > 30 for s in shots),
 }

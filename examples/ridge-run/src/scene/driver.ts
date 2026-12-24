@@ -50,6 +50,10 @@ export class Driver {
     this.steer(0);
   }
 
+  showHead(visible: boolean) {
+    this.head.visible = visible;
+  }
+
   /** -1 to 1, positive to the left. */
   steer(amount: number) {
     this.wheel.quaternion.copy(this.straight);

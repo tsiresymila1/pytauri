@@ -9,6 +9,16 @@ import { pyInvoke, type InvokeOptions } from "pytauri-next";
 
 import type { Commands } from "./_apiTypes.d.ts";
 
+/**
+ * Returns where the picture is.
+ */
+export async function photoSave(
+    body: Commands["photo_save"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["photo_save"]["output"]> {
+    return await pyInvoke("photo_save", body, options);
+}
+
 export async function recordGet(
     body: Commands["record_get"]["input"],
     options?: InvokeOptions

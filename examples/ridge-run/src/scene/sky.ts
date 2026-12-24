@@ -1,7 +1,19 @@
 // Sky, sunlight and haze. The photographed sky lights the scene and shows in the paint.
 import * as THREE from "three/webgpu";
-import { cameraPosition, color, densityFogFactor, fog, mix, positionWorld, vec3 } from "three/tsl";
+import {
+  cameraPosition,
+  color,
+  densityFogFactor,
+  fog,
+  mix,
+  positionWorld,
+  vec3,
+  equirectUV,
+  positionWorldDirection,
+  texture,
+} from "three/tsl";
 import type { Assets } from "./assets";
+import { hazeTint, skyTint } from "./daylight";
 
 /** Where the sun is in the picture, raised a little so that it reaches the road. */
 const SUN = new THREE.Vector3(0.81, 0.46, 0.59).normalize();
@@ -9,15 +21,13 @@ const SHADOW_RANGE = 60; // metres around the car
 
 export function addSky(scene: THREE.Scene, { sky, light }: Assets): THREE.DirectionalLight {
   sky.mapping = THREE.EquirectangularReflectionMapping;
-  scene.background = sky;
-  scene.backgroundIntensity = 1.15;
+  scene.backgroundNode = texture(sky, equirectUV(positionWorldDirection)).rgb.mul(skyTint);
   light.mapping = THREE.EquirectangularReflectionMapping;
   paintGround(light);
   scene.environment = light;
-  scene.environmentIntensity = 0.95;
   scene.fogNode = haze();
 
-  const sun = new THREE.DirectionalLight(0xffdcb0, 4.2);
+  const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const r = SHADOW_RANGE;
@@ -41,7 +51,10 @@ function haze() {
     .dot(vec3(SUN.x, SUN.y, SUN.z))
     .max(0)
     .pow(5);
-  return fog(mix(color(0x8fa6bf), color(0xf0d9b8), towardsSun), densityFogFactor(0.00105));
+  return fog(
+    mix(color(0x8fa6bf), color(0xf0d9b8), towardsSun).mul(hazeTint),
+    densityFogFactor(0.00105),
+  );
 }
 
 /** The photo has a mirror of the sky below the horizon: put earth there instead. */

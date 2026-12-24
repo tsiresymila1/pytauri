@@ -1,0 +1,52 @@
+// The time of day: one set of numbers per moment, read by the sky, the lamps and the houses.
+import * as THREE from "three/webgpu";
+import { uniform } from "three/tsl";
+
+export type Moment = "morning" | "dusk" | "night";
+
+type Look = {
+  sky: [number, number, number]; // multiplies the photo
+  ambient: number;
+  sun: [color: number, intensity: number];
+  haze: [number, number, number];
+  lamps: number; // 0: off, 1: full
+};
+
+const LOOKS: Record<Moment, Look> = {
+  morning: {
+    sky: [1.15, 1.15, 1.15],
+    ambient: 0.95,
+    sun: [0xffdcb0, 4.2],
+    haze: [1, 1, 1],
+    lamps: 0,
+  },
+  dusk: {
+    sky: [0.62, 0.42, 0.4],
+    ambient: 0.36,
+    sun: [0xff9a55, 1.9],
+    haze: [0.5, 0.36, 0.34],
+    lamps: 0.8,
+  },
+  night: {
+    sky: [0.03, 0.042, 0.08],
+    ambient: 0.1,
+    sun: [0x8fb0ff, 0.5],
+    haze: [0.03, 0.042, 0.075],
+    lamps: 1,
+  },
+};
+
+export const skyTint = uniform(new THREE.Vector3(1, 1, 1));
+export const hazeTint = uniform(new THREE.Vector3(1, 1, 1));
+/** How much the lamps of the town, the windows and the headlights shine. */
+export const lamps = uniform(0);
+
+export function setMoment(moment: Moment, scene: THREE.Scene, sun: THREE.DirectionalLight) {
+  const look = LOOKS[moment];
+  skyTint.value.set(...look.sky);
+  hazeTint.value.set(...look.haze);
+  lamps.value = look.lamps;
+  scene.environmentIntensity = look.ambient;
+  sun.color.setHex(look.sun[0]);
+  sun.intensity = look.sun[1];
+}

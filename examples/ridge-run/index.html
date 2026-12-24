@@ -10,7 +10,8 @@
     <canvas id="view"></canvas>
     <div id="hud" hidden>
       <div id="times"><b id="time">0:00.00</b><span id="best"></span></div>
-      <div id="speed"><b id="kmh">0</b> km/h</div>
+      <div id="limit" role="img" aria-label="Speed limit" hidden></div>
+      <div id="speed"><b id="kmh">0</b> <span id="units">km/h</span></div>
       <p id="message" role="status"></p>
     </div>
     <section id="menu">
@@ -18,15 +19,89 @@
       <p id="record">Loading the road…</p>
       <form id="form">
         <button id="drive" type="submit" disabled>Drive</button>
-        <label>Road <input id="seed" type="number" min="0" max="999999" value="7" required /></label>
+        <label
+          >Road <input id="seed" type="number" min="0" max="999999" value="7" required
+        /></label>
         <button id="random" type="button">Another road</button>
       </form>
+      <form id="options" aria-label="Options">
+        <label
+          >Traffic
+          <select name="traffic">
+            <option value="none">None: time trial</option>
+            <option value="light">Light</option>
+            <option value="heavy">Heavy</option>
+          </select>
+        </label>
+        <label
+          >Time of day
+          <select name="moment">
+            <option value="morning">Morning</option>
+            <option value="dusk">Dusk</option>
+            <option value="night">Night</option>
+          </select>
+        </label>
+        <label
+          >Camera
+          <select name="view">
+            <option value="chase">Behind</option>
+            <option value="far">Far behind</option>
+            <option value="bonnet">Bonnet</option>
+            <option value="driver">Driver</option>
+            <option value="roadside">Roadside</option>
+          </select>
+        </label>
+        <label
+          >Picture
+          <select name="quality">
+            <option value="auto">Automatic</option>
+            <option value="high">Sharp</option>
+            <option value="low">Fast</option>
+          </select>
+        </label>
+        <label
+          >Speed in
+          <select name="units">
+            <option value="km/h">km/h</option>
+            <option value="mph">mph</option>
+          </select>
+        </label>
+        <label>Sound <input name="volume" type="range" min="0" max="100" step="10" /></label>
+      </form>
+      <button id="fullscreen" type="button">Full screen</button>
       <dl>
-        <div><dt>W A S D / arrows</dt><dd>drive</dd></div>
-        <div><dt>Space</dt><dd>handbrake</dd></div>
-        <div><dt>R</dt><dd>restart</dd></div>
-        <div><dt>M</dt><dd>sound</dd></div>
-        <div><dt>Esc</dt><dd>menu</dd></div>
+        <div>
+          <dt>W A S D / arrows</dt>
+          <dd>drive</dd>
+        </div>
+        <div>
+          <dt>Space</dt>
+          <dd>handbrake</dd>
+        </div>
+        <div>
+          <dt>C</dt>
+          <dd>camera</dd>
+        </div>
+        <div>
+          <dt>F</dt>
+          <dd>full screen</dd>
+        </div>
+        <div>
+          <dt>P</dt>
+          <dd>photo</dd>
+        </div>
+        <div>
+          <dt>R</dt>
+          <dd>restart</dd>
+        </div>
+        <div>
+          <dt>M</dt>
+          <dd>sound</dd>
+        </div>
+        <div>
+          <dt>Esc</dt>
+          <dd>menu</dd>
+        </div>
       </dl>
     </section>
     <output id="perf"></output>

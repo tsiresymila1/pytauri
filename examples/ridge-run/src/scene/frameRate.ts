@@ -3,17 +3,27 @@
 import type { View } from "./view";
 
 const MIN_SCALE = 0.5;
+const FIXED = { high: 1, low: 0.6 }; // shares of the full resolution
+
+export type Quality = "auto" | keyof typeof FIXED;
 
 export class FrameRate {
   private readonly view: View;
   private readonly show: (text: string) => void;
   private frames = 0;
   private since = performance.now();
+  private quality: Quality = "auto";
   private trend = 0; // seconds in a row: positive too slow, negative with margin
 
   constructor(view: View, show: (text: string) => void) {
     this.view = view;
     this.show = show;
+  }
+
+  /** "auto" follows the GPU, the others do not move. */
+  setQuality(quality: Quality) {
+    this.quality = quality;
+    this.setScale(quality === "auto" ? 1 : FIXED[quality]);
   }
 
   tick(now: number) {
@@ -25,7 +35,7 @@ export class FrameRate {
     this.show(
       `${Math.round(fps)} fps, ${this.view.backend}, ${Math.round(this.view.scale * 100)}%`,
     );
-    if (!document.hidden) this.adapt(fps);
+    if (!document.hidden && this.quality === "auto") this.adapt(fps);
   }
 
   private adapt(fps: number) {

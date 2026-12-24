@@ -1,14 +1,24 @@
 // What the player reads while driving.
 import { byId, clock } from "./dom";
 
+const PER_UNIT = { "km/h": 3.6, mph: 2.23694 };
+
 export const hud = {
+  units: "km/h" as keyof typeof PER_UNIT,
+
   show(visible: boolean) {
     byId("hud").hidden = !visible;
   },
 
-  update(speed: number, lapTime: number) {
-    byId("kmh").textContent = String(Math.round(speed * 3.6));
+  /** `limit`: in m/s, in the town; `null` elsewhere. */
+  update(speed: number, lapTime: number, limit: number | null) {
+    const show = (metresPerSecond: number) => Math.round(metresPerSecond * PER_UNIT[this.units]);
+    byId("kmh").textContent = String(show(speed));
+    byId("units").textContent = this.units;
     byId("time").textContent = clock(lapTime * 1000);
+    const sign = byId("limit");
+    sign.hidden = limit === null;
+    if (limit !== null) sign.textContent = String(show(limit));
   },
 
   best(text: string) {

@@ -11,7 +11,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { bloom } from "three/addons/tsl/display/BloomNode.js";
+import { glow } from "./glow";
 
 export function postProcessing(
   renderer: THREE.WebGPURenderer,
@@ -19,8 +19,7 @@ export function postProcessing(
   camera: THREE.Camera,
 ) {
   const picture = pass(scene, camera, { samples: 4 }).getTextureNode();
-  const glow = bloom(picture, 0.22, 0.6, 1.1);
-  const film = renderOutput(picture.add(glow)); // tone mapping, then grading
+  const film = renderOutput(picture.add(vec4(glow(picture, 0.2), 0))); // tone mapping, then grading
   const vivid = mix(vec3(luminance(film.rgb)), film.rgb, 1.12);
   const vignette = smoothstep(0.95, 0.35, screenUV.sub(0.5).length()).mul(0.28).add(0.72);
   const pipeline = new THREE.RenderPipeline(renderer);

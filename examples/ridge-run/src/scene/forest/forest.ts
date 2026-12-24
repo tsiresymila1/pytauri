@@ -1,43 +1,62 @@
-// The firs, instanced by tile, with fewer branches in the distance.
+// The firs, instanced by tile. The further a tile, the simpler its trees.
 import * as THREE from "three/webgpu";
 import {
+  attribute,
+  float,
   hash,
   instanceIndex,
   mix,
   normalLocal,
+  positionLocal,
   positionView,
+  step,
   texture,
   transformNormalToView,
+  uniform,
   uv,
 } from "three/tsl";
 import type { Track } from "../../sim/track";
 import type { Assets } from "../assets";
 import { firGeometry } from "./firGeometry";
+import { impostorGeometry, photographFir } from "./impostor";
 
-const TILE = 96; // metres
-const NEAR = 130; // metres: closer than this, the detailed tree
+const TILE = 64; // metres
+const DETAILED = 62; // metres from the camera to the middle of the tile
+const PICTURES = 120; // metres from the camera to a tree: further, its picture
+const SHADOWS = 85;
+
+/** The camera of the player: in the shadow map, `cameraPosition` is the one of the sun. */
+const eye = uniform(new THREE.Vector2());
+
+type Tile = { center: THREE.Vector3; levels: THREE.InstancedMesh[] };
 
 export class Forest {
   readonly group = new THREE.Group();
-  private readonly tiles: { center: THREE.Vector3; near: THREE.Object3D; far: THREE.Object3D }[];
+  private readonly tiles: Tile[];
 
-  constructor(track: Track, assets: Assets) {
-    const detailed = firGeometry(24, 9);
-    const simple = firGeometry(13, 6);
-    const material = firMaterial(assets);
+  constructor(track: Track, assets: Assets, renderer: THREE.WebGPURenderer) {
+    const branches = firMaterial(assets.firTwigs, "near");
+    const levels = [firGeometry(22, 8), firGeometry(14, 6)];
     this.tiles = groupByTile(track).map((ids) => {
-      const near = plant(track.trees, ids, detailed, material);
-      const far = plant(track.trees, ids, simple, material);
-      this.group.add(near, far);
-      return { center: near.boundingSphere!.center, near, far };
+      const meshes = levels.map((geometry) => plant(track.trees, ids, geometry, branches));
+      this.group.add(...meshes);
+      return { center: meshes[0].boundingSphere!.center, levels: meshes };
     });
+    // all the pictures in one draw call: the shader hides the ones that are close
+    const all = Array.from({ length: track.treeCount }, (_, id) => id);
+    const pictures = firMaterial(photographFir(renderer, assets), "far");
+    this.group.add(plant(track.trees, all, impostorGeometry(), pictures));
   }
 
   /** Choose the detail of each tile for this camera. */
   update(camera: THREE.Vector3) {
-    for (const { center, near, far } of this.tiles) {
-      near.visible = center.distanceTo(camera) < NEAR;
-      far.visible = !near.visible;
+    eye.value.set(camera.x, camera.z);
+    for (const { center, levels } of this.tiles) {
+      const distance = center.distanceTo(camera);
+      const level = distance < DETAILED ? 0 : 1;
+      const visible = distance < PICTURES + TILE;
+      levels.forEach((mesh, i) => (mesh.visible = visible && i === level));
+      levels[level].castShadow = distance < SHADOWS;
     }
   }
 }
@@ -59,33 +78,41 @@ function plant(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
 ) {
-  const mesh = new THREE.InstancedMesh(geometry, material, ids.length);
+  const mesh = new THREE.InstancedMesh(geometry.clone(), material, ids.length);
   const place = new THREE.Object3D();
+  const places = new Float32Array(ids.length * 3);
   ids.forEach((id, slot) => {
     const [x, y, z, scale] = trees.subarray(id * 4, id * 4 + 4);
+    places.set([x, y, z], slot * 3);
     place.position.set(x, y, z);
     place.rotation.y = id; // any angle: no two neighbours look the same
     place.scale.set(scale * 0.9, scale, scale * 0.9);
     place.updateMatrix();
     mesh.setMatrixAt(slot, place.matrix);
   });
+  mesh.geometry.setAttribute("place", new THREE.InstancedBufferAttribute(places, 3));
   mesh.computeBoundingSphere();
-  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.receiveShadow = true;
   return mesh;
 }
 
-function firMaterial({ firTwigs }: Assets) {
+function firMaterial(picture: THREE.Texture, range: "near" | "far") {
   const material = new THREE.MeshStandardNodeMaterial({
     side: THREE.DoubleSide,
     roughness: 0.8,
     alphaTest: 0.3,
   });
-  const twig = texture(firTwigs, uv());
-  const shade = mix(0.75, 1.35, hash(instanceIndex));
-  material.colorNode = twig.rgb.mul(shade);
+  const twig = texture(picture, uv());
+  material.colorNode = twig.rgb.mul(mix(0.75, 1.35, hash(instanceIndex)));
   // needles thinner than a pixel average out to nothing far away: thicken them
-  material.opacityNode = twig.a.mul(positionView.z.negate().div(45).add(1).min(4));
+  const thicker = range === "near" ? positionView.z.negate().div(45).add(1).min(4) : float(1.4);
+  material.opacityNode = twig.a.mul(thicker);
   // the back of a branch is lit like its front
   material.normalNode = transformNormalToView(normalLocal);
+  // a tree is either a model or a picture: the other one shrinks to nothing
+  const place = attribute<"vec3">("place", "vec3");
+  const far = step(PICTURES, place.xz.sub(eye).length());
+  const shown = range === "near" ? far.oneMinus() : far;
+  material.positionNode = mix(place, positionLocal, shown);
   return material;
 }

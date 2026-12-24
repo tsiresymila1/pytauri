@@ -5,11 +5,14 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+export type RootModelStr = string;
 export type Seed = number;
+export type Traffic = boolean;
 export type RootModelUnionBestNoneType = Best | null;
 export type TimeMs = number;
 export type Ghost = number[];
 export type Seed1 = number;
+export type Traffic1 = boolean;
 export type TimeMs1 = number;
 export type Ghost1 = number[];
 export type RootModelBool = boolean;
@@ -19,6 +22,10 @@ export type Seed2 = number;
  * Commands Input and Output Schemas
  */
 export interface Commands {
+  photo_save: {
+    input: ArrayBuffer;
+    output: RootModelStr;
+  };
   record_get: {
     input: SeedIn;
     output: RootModelUnionBestNoneType;
@@ -34,6 +41,7 @@ export interface Commands {
 }
 export interface SeedIn {
   seed: Seed;
+  traffic?: Traffic;
   [k: string]: unknown;
 }
 export interface Best {
@@ -43,6 +51,7 @@ export interface Best {
 }
 export interface LapIn {
   seed: Seed1;
+  traffic?: Traffic1;
   time_ms: TimeMs1;
   ghost: Ghost1;
   [k: string]: unknown;

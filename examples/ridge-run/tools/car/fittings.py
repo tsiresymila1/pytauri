@@ -109,18 +109,18 @@ def _arch(z: float) -> Mesh:
     well = placed(
         lathe([(0.0, 0.50), (0.392, 0.50), (0.392, 0.86)]), (0, AXLE_HEIGHT, z)
     )
-    return keep(well, well.vertices[:, 1] - 0.25)
+    # behind the rear wheel it stops higher, like the body
+    v = well.vertices
+    behind = np.clip((AXLES[1] - v[:, 2]) / 0.2, 0, 1)
+    return keep(well, v[:, 1] - 0.25 - 0.22 * behind)
 
 
 def _grille() -> Iterator[Mesh]:
     """Slats in the mouth, following the curve of the nose."""
     x = np.linspace(-0.54, 0.54, 13)
-    z = 2.10 - 0.33 * np.abs(x) ** 2.2
+    z = 2.12 - 0.33 * np.abs(x) ** 2.2
     for y in (0.315, 0.345, 0.375, 0.405):
-        for i in range(len(x) - 1):
-            yield beam(
-                (x[i], y, z[i]), (x[i + 1], y, z[i + 1]), (0.008, 0.03), soft=0.002
-            )
+        yield blade(np.stack([x, np.full_like(x, y), z], 1), 0.03, 0.008, soft=0)
 
 
 def _exhaust() -> Mesh:
@@ -132,5 +132,5 @@ def _exhaust() -> Mesh:
     backwards = [1, 1, -1]  # from the x axis to the tail of the car
     return placed(
         Mesh(v[:, [2, 1, 0]] * backwards, n[:, [2, 1, 0]] * backwards, pipe.faces),
-        (0.44, 0.285, -1.93),
+        (0.40, 0.335, -1.95),
     )

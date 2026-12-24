@@ -33,7 +33,7 @@ export class Car {
   forward = 0; // m/s along the car
   lateral = 0; // m/s to the left: the slide
   offset = 0; // metres left of the centre line
-  hit = 0; // speed of the last contact with a rail, cleared by the reader
+  hit = 0; // speed of the last contact, with a rail or a car; cleared by the reader
   index = 0; // nearest point of the centre line
   progress = 0; // metres since the start line; a lap is `track.length`
 

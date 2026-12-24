@@ -3,6 +3,9 @@
 import sqlite3
 from pathlib import Path
 
+TABLES = {False: "best", True: "best_traffic"}
+"""The records, without and with traffic."""
+
 _path: Path | None = None
 
 
@@ -11,10 +14,11 @@ def init(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     _path = path
     with connect() as c:
-        c.execute(
-            "CREATE TABLE IF NOT EXISTS best"
-            " (seed INTEGER PRIMARY KEY, time_ms INTEGER NOT NULL, ghost TEXT NOT NULL)"
-        )
+        for table in TABLES.values():
+            c.execute(
+                f"CREATE TABLE IF NOT EXISTS {table}"
+                " (seed INTEGER PRIMARY KEY, time_ms INTEGER NOT NULL, ghost TEXT NOT NULL)"
+            )
     c.close()
 
 

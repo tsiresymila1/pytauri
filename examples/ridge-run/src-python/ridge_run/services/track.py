@@ -1,9 +1,11 @@
-"""A mountain road from a seed: a closed centre line, the terrain around it, the trees."""
+"""A mountain road from a seed: a closed centre line, a town, the terrain, the trees."""
 
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
+
+from ridge_run.services import town
 
 Floats = NDArray[np.float32]
 
@@ -23,29 +25,51 @@ class Track:
     heights: Floats  # (GRID, GRID), rows along z
     distance: Floats  # same grid: metres to the road
     trees: Floats  # (m, 4): x, y, z, scale
+    town: town.Town
 
 
 def generate(seed: int) -> Track:
     rng = np.random.default_rng(seed)
     road = _road(rng)
-    heights, distance = _terrain(rng, road)
-    return Track(road, heights, distance, _trees(rng, heights, distance))
+    place = town.build(
+        np.random.default_rng([seed, 1]), road, _curvature(road), SPACING
+    )
+    built = town.presence(place, len(road), SPACING)
+    heights, distance, built_up = _terrain(rng, road, built)
+    return Track(
+        road, heights, distance, _trees(rng, heights, distance, built_up), place
+    )
 
 
 def pack(track: Track) -> bytes:
-    """Little endian: uint32 [road points, grid, trees], float32 cell, then the arrays."""
-    head = np.array([len(track.road), GRID, len(track.trees)], "<u4").tobytes()
+    """Little endian: uint32 [road points, grid, trees, first point of the town, its
+    points, houses], float32 cell, then the arrays."""
+    place = track.town
+    counts = [
+        len(track.road),
+        GRID,
+        len(track.trees),
+        place.start,
+        place.points,
+        len(place.houses),
+    ]
+    head = np.array(counts, "<u4").tobytes()
     cell = np.array([CELL], "<f4").tobytes()
-    arrays = (track.road, track.heights, track.distance, track.trees)
+    arrays = (track.road, track.heights, track.distance, track.trees, place.houses)
     return head + cell + b"".join(a.astype("<f4").tobytes() for a in arrays)
 
 
 def radius_of_curvature(road: NDArray[np.floating]) -> NDArray[np.floating]:
+    return 1 / np.maximum(np.abs(_curvature(road)), 1e-9)
+
+
+def _curvature(road: NDArray[np.floating]) -> NDArray[np.floating]:
+    """In 1 / m, positive when the road turns left."""
     p = road[:, [0, 2]].astype(float)
     a, b = p - np.roll(p, 1, 0), np.roll(p, -1, 0) - p
     turn = np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1))
     step = (np.linalg.norm(a, axis=1) + np.linalg.norm(b, axis=1)) / 2
-    return step / np.maximum(np.abs(turn), 1e-9)
+    return -turn / step
 
 
 def _road(rng: np.random.Generator) -> Floats:
@@ -82,7 +106,10 @@ def _resample(p: NDArray[np.floating]) -> NDArray[np.floating]:
     return np.stack([np.interp(at, along, closed[:, i]) for i in range(3)], 1)
 
 
-def _terrain(rng: np.random.Generator, road: Floats) -> tuple[Floats, Floats]:
+def _terrain(
+    rng: np.random.Generator, road: Floats, built: NDArray[np.floating]
+) -> tuple[Floats, Floats, Floats]:
+    """Heights, distance to the road, and how much each point is in the town."""
     axis = (np.arange(GRID) - (GRID - 1) / 2) * CELL
     x, z = np.meshgrid(axis, axis)
     hills = np.zeros_like(x)
@@ -94,24 +121,34 @@ def _terrain(rng: np.random.Generator, road: Floats) -> tuple[Floats, Floats]:
     hills += 60 + 0.00022 * (x**2 + z**2)  # a ring of summits closes the horizon
     distance = np.empty_like(x)
     level = np.empty_like(x)
+    built_up = np.empty_like(x)
     for row in range(GRID):  # row by row: keeps the memory small
         d2 = (x[row][:, None] - road[:, 0]) ** 2 + (z[row][:, None] - road[:, 2]) ** 2
         nearest = d2.argmin(1)
         distance[row] = np.sqrt(d2[np.arange(GRID), nearest])
         level[row] = road[nearest, 1]
-    blend = np.clip((distance - 14) / 90, 0, 1)
+        built_up[row] = built[nearest]
+    blend = np.clip((distance - 14 - 34 * built_up) / 90, 0, 1)
     blend = blend * blend * (3 - 2 * blend)
     heights = (level - 0.8) * (1 - blend) + hills * blend
-    return heights.astype(np.float32), distance.astype(np.float32)
+    return (
+        heights.astype(np.float32),
+        distance.astype(np.float32),
+        built_up.astype(np.float32),
+    )
 
 
-def _trees(rng: np.random.Generator, heights: Floats, distance: Floats) -> Floats:
+def _trees(
+    rng: np.random.Generator, heights: Floats, distance: Floats, built_up: Floats
+) -> Floats:
     cell = rng.uniform(1, GRID - 2, (TREES * 3, 2))
     i, j = cell.astype(int).T
     u, v = (cell - np.floor(cell)).T
     near = distance[i, j]
     # dense by the road, sparse far away: that is where the player looks
-    keep = (near > 17) & (rng.uniform(0, 1, len(cell)) < np.exp(-near / 160))
+    keep = (near > 17 + 36 * built_up[i, j]) & (
+        rng.uniform(0, 1, len(cell)) < np.exp(-near / 160)
+    )
     i, j, u, v, cell = i[keep], j[keep], u[keep], v[keep], cell[keep]
     y = (
         heights[i, j] * (1 - u) * (1 - v)

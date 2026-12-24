@@ -21,11 +21,12 @@ import materials  # noqa: E402
 import preview  # noqa: E402
 import shading  # noqa: E402
 import shape  # noqa: E402
+import traffic  # noqa: E402
 import wheel  # noqa: E402
 from mesh import Mesh, join, place, to_blender  # noqa: E402
 
-OUT = HERE.parents[1] / "src/assets/car.glb"
-CLEAR = ("glass", "lens")  # no contact shadow on them
+ASSETS = HERE.parents[1] / "src/assets"
+CLEAR = ("glass", "lens", "plate")  # no contact shadow on them
 
 
 def group(
@@ -56,7 +57,33 @@ def body_parts() -> Iterable[tuple[str, Mesh]]:
     yield from driver.body()
 
 
+def export(name: str) -> None:
+    path = ASSETS / name
+    bpy.ops.export_scene.gltf(
+        filepath=str(path),
+        export_animations=False,
+        export_vertex_color="ACTIVE",
+        export_texcoords=False,
+    )
+    print(path.name, path.stat().st_size // 1000, "kB")
+
+
+def build_traffic() -> None:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    looks = materials.create()
+    vehicles = [
+        group("saloon", traffic.parts(traffic.SALOON), looks),
+        group("van", traffic.parts(traffic.VAN), looks),
+    ]
+    group("wheel", traffic.wheel(), looks)
+    shading.bake(
+        [p for v in vehicles for p in v.children if not p.name.endswith(CLEAR)]
+    )
+    export("traffic.glb")
+
+
 def main() -> None:
+    build_traffic()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     looks = materials.create()
     car = group("body", body_parts(), looks)
@@ -66,6 +93,7 @@ def main() -> None:
         group(joint, [], looks, car)
     group("upper_arm", driver.arm(driver.UPPER_ARM, 0.115, 0.095), looks, car)
     group("forearm", driver.arm(driver.FOREARM, 0.09, 0.07), looks, car)
+    group("shadow", [("plastic", shape.skin(subdivisions=1).moved(-0.09))], looks)
     wheels = [
         group("wheel", wheel.parts(), looks),
         group("caliper", [("caliper", wheel.caliper())], looks),
@@ -74,13 +102,7 @@ def main() -> None:
     shading.bake(
         [o for o in car.children if o.type == "MESH" and not o.name.endswith(CLEAR)]
     )
-    bpy.ops.export_scene.gltf(
-        filepath=str(OUT),
-        export_animations=False,
-        export_vertex_color="ACTIVE",
-        export_texcoords=False,
-    )
-    print(OUT.name, OUT.stat().st_size // 1000, "kB")
+    export("car.glb")
     if "--" in sys.argv:
         preview.render(Path(sys.argv[sys.argv.index("--") + 1]), wheels, body.AXLES)
 

@@ -5,8 +5,10 @@ import { positionLocal, smoothstep, vec2 } from "three/tsl";
 
 // same as RADIUS and AXLES in tools/car
 export const WHEEL_RADIUS = 0.33;
-const AXLES = [1.32, -1.32];
-const TRACK = 0.8; // from the middle of the car to a wheel
+const AXLES = [
+  { z: 1.32, track: 0.8 }, // from the middle of the car to a wheel
+  { z: -1.32, track: 0.83 },
+];
 
 export type CarModel = {
   group: THREE.Group;
@@ -19,11 +21,13 @@ export type CarModel = {
 export function buildCar(model: THREE.Group): CarModel {
   const body = part(model, "body");
   const driver = new Driver(body);
-  const wheels = AXLES.flatMap((z) => [1, -1].map((side) => mountWheel(model, side, z)));
+  const wheels = AXLES.flatMap(({ z, track }) =>
+    [1, -1].map((side) => mountWheel(model, side * track, z)),
+  );
   const group = new THREE.Group();
   group.add(body, ...wheels);
-  group.traverse((o) => (o.castShadow = o.receiveShadow = true));
-  group.add(shadeUnder());
+  group.traverse((o) => (o.receiveShadow = true));
+  group.add(shadeUnder(), shadowCaster(model));
 
   const lamps = material(body, "taillight");
   const glow = lamps.emissiveIntensity;
@@ -46,17 +50,26 @@ export function buildGhost(model: THREE.Group): THREE.Group {
     roughness: 0.3,
   });
   const ghost = new THREE.Group();
-  for (const name of ["paint", "glass"])
+  for (const name of ["merged", "glass"])
     ghost.add(new THREE.Mesh(mesh(model, name).geometry, light));
   return ghost;
 }
 
-function mountWheel(model: THREE.Group, side: number, z: number) {
+function mountWheel(model: THREE.Group, x: number, z: number) {
   const mount = new THREE.Group();
   mount.add(part(model, "wheel"), part(model, "caliper"));
-  mount.scale.x = side; // the face looks outwards
-  mount.position.set(side * TRACK, WHEEL_RADIUS, z);
+  mount.scale.x = Math.sign(x); // the face looks outwards
+  mount.position.set(x, WHEEL_RADIUS, z);
   return mount;
+}
+
+/** A simple outline of the car, only there to be seen by the sun. */
+function shadowCaster(model: THREE.Group) {
+  const outline = model.getObjectByName("shadow")!.children[0] as THREE.Mesh;
+  const unseen = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
+  const caster = new THREE.Mesh(outline.geometry, unseen);
+  caster.castShadow = true;
+  return caster;
 }
 
 /** The road just under the car gets no light from the sky. */
@@ -67,7 +80,7 @@ function shadeUnder() {
     depthWrite: false,
   });
   const edge = positionLocal.xz.abs().sub(vec2(0.72, 1.85)).max(0).length();
-  shade.opacityNode = smoothstep(0.5, 0, edge).mul(0.72);
+  shade.opacityNode = smoothstep(0.5, 0, edge).mul(0.42);
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5).rotateX(-Math.PI / 2), shade);
   plane.position.y = 0.015;
   return plane;

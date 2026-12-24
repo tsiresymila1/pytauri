@@ -33,8 +33,10 @@ canvas {
 #menu {
   position: fixed;
   left: 40px;
-  bottom: 40px;
-  width: 350px;
+  bottom: 24px;
+  width: 390px;
+  max-height: calc(100vh - 48px);
+  overflow: auto;
   padding: 24px;
   background: var(--paper);
   border-radius: 4px;
@@ -49,7 +51,7 @@ h1 {
 #record {
   margin: 10px 0 18px;
 }
-form {
+#form {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
@@ -157,4 +159,56 @@ dt {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+}
+
+#options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 18px 0 12px;
+}
+#options label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#options select {
+  font: inherit;
+  font-weight: 400;
+  padding: 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+}
+#options input[type="range"] {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  accent-color: var(--accent);
+}
+#fullscreen {
+  width: 100%;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+}
+#limit {
+  position: fixed;
+  right: 24px;
+  bottom: 112px;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  border: 8px solid #c8102e;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 26px;
+  font-weight: 700;
 }

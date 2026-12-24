@@ -1,8 +1,11 @@
-// The rules: countdown, laps, record. No rendering and no page here.
+// The rules: countdown, laps, record, red lights. No rendering and no page here.
 import { autopilot } from "../sim/autopilot";
 import { Car, DT, type Input } from "../sim/car";
+import { collide } from "../sim/collisions";
+import { Lights } from "../sim/lights";
 import { blend, type Pose } from "../sim/pose";
 import type { Track } from "../sim/track";
+import { LANE, Traffic } from "../sim/traffic";
 import { record, replay } from "./ghost";
 
 export type Best = { time_ms: number; ghost: number[] };
@@ -10,12 +13,16 @@ export type Best = { time_ms: number; ghost: number[] };
 export type RaceEvents = {
   countdown(seconds: number): void; // 3, 2, 1, then 0: go
   lap(time_ms: number, isRecord: boolean): void;
+  redLight(penalty: number): void; // seconds added to the lap
 };
 
 const START = -4; // points before the line
+const RED_LIGHT = 5; // seconds
 
 export class Race {
   readonly car: Car;
+  readonly lights: Lights;
+  readonly traffic: Traffic;
   readonly input: Input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   best: Best | null;
   running = false; // false: the autopilot drives behind the menu
@@ -25,8 +32,12 @@ export class Race {
   private previous: Pose;
   private readonly events: RaceEvents;
 
-  constructor(track: Track, best: Best | null, events: RaceEvents) {
+  /** `vehicles`: how many others are on the road; 0 is a time trial. */
+  constructor(track: Track, best: Best | null, vehicles: number, events: RaceEvents) {
     this.car = new Car(track);
+    this.lights = new Lights(track);
+    this.lights.working = vehicles > 0;
+    this.traffic = new Traffic(track, this.lights, vehicles);
     this.best = best;
     this.events = events;
     this.previous = pose(this.car);
@@ -34,6 +45,8 @@ export class Race {
 
   start() {
     this.car.reset(START);
+    this.lights.reset();
+    this.traffic.reset();
     this.previous = pose(this.car);
     this.running = true;
     this.lapTime = 0;
@@ -50,9 +63,18 @@ export class Race {
   step(bot = !this.running) {
     this.previous = pose(this.car);
     if (this.running && this.wait > 0) return this.countDown();
-    if (bot) autopilot(this.car, this.input);
+    const before = this.car.progress;
+    if (bot) this.drive();
+    this.lights.step(DT);
+    this.traffic.step(DT, this.car);
     this.car.step(this.input);
-    if (this.running) this.time();
+    collide(this.car, this.traffic.vehicles);
+    if (!this.running) return;
+    if (this.lights.passedRed(before, this.car.progress)) {
+      this.lapTime += RED_LIGHT;
+      this.events.redLight(RED_LIGHT);
+    }
+    this.time();
   }
 
   /** The car between the last two steps, `t` in [0, 1]. */
@@ -62,6 +84,14 @@ export class Race {
 
   ghostPose(): Pose | null {
     return this.running && this.best ? replay(this.best.ghost, this.lapTime) : null;
+  }
+
+  private drive() {
+    const alone = this.traffic.vehicles.length === 0;
+    autopilot(this.car, this.input, {
+      offset: alone ? 0 : -LANE,
+      limit: alone ? Infinity : this.traffic.safeSpeed(this.car),
+    });
   }
 
   private countDown() {

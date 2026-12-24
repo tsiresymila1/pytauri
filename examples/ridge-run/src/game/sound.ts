@@ -9,13 +9,13 @@ export class Sound {
   private engineGain!: GainNode;
   private tyres!: GainNode;
   private master!: GainNode;
-  muted = false;
+  private volume = 0.5;
 
   /** Browsers only allow sound after a key or a click. */
   start() {
     if (this.ctx) return;
     const ctx = (this.ctx = new AudioContext());
-    this.master = new GainNode(ctx, { gain: this.muted ? 0 : 0.5 });
+    this.master = new GainNode(ctx, { gain: this.volume });
     this.master.connect(ctx.destination);
     this.startEngine(ctx);
     this.startTyres(ctx);
@@ -60,9 +60,23 @@ export class Sound {
     set(this.tyres.gain, running ? Math.min(0.35, Math.max(0, slide - 2.5) * 0.06) : 0);
   }
 
-  toggle() {
-    this.muted = !this.muted;
-    this.master?.gain.setValueAtTime(this.muted ? 0 : 0.5, this.ctx!.currentTime);
+  /** 0 to 1. */
+  setVolume(volume: number) {
+    this.volume = volume;
+    if (this.ctx) this.master.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.02);
+  }
+
+  /** A shock at `speed` m/s: a short, dull noise. */
+  crash(speed: number) {
+    if (!this.ctx || speed < 1) return;
+    const { currentTime: now } = this.ctx;
+    const thud = new OscillatorNode(this.ctx, { type: "triangle", frequency: 110 });
+    thud.frequency.exponentialRampToValueAtTime(35, now + 0.25);
+    const fade = new GainNode(this.ctx, { gain: Math.min(0.9, speed * 0.09) });
+    fade.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    thud.connect(fade).connect(this.master);
+    thud.start();
+    thud.stop(now + 0.32);
   }
 }
 

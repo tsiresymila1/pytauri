@@ -99,7 +99,10 @@ def lathe(
 
 
 def ellipsoid(size: Vector, at: Vector) -> Mesh:
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16)
+    fine = max(size) > 0.12
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=28 if fine else 12, ring_count=14 if fine else 7
+    )
     obj = bpy.context.object
     mesh = from_blender(obj)
     bpy.data.objects.remove(obj)
@@ -142,7 +145,7 @@ def _finished(
     obj = to_blender("solid", Mesh(vertices, np.zeros_like(vertices), faces))
     if soft:
         bevel = obj.modifiers.new("soft", "BEVEL")
-        bevel.width, bevel.segments = soft, 3
+        bevel.width, bevel.segments = soft, 2 if soft > 0.012 else 1
         bevel.harden_normals = True
     if sharp < 180:
         split = obj.modifiers.new("sharp", "EDGE_SPLIT")

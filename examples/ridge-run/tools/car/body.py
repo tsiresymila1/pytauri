@@ -19,6 +19,7 @@ from panels import (
     MOUTH,
     PLATE,
     REAR_BUMPER,
+    REAR_CORNER,
     REAR_WINDOW,
     SIDE_WINDOW,
     SIDES,
@@ -50,6 +51,7 @@ def outside_windows(points: np.ndarray) -> np.ndarray:
 def parts(skin: Mesh) -> Iterator[Part]:
     for z in AXLES:
         skin = split(skin, circle(z, AXLE_HEIGHT, 0.385, SIDES))[1]
+    skin = split(skin, REAR_CORNER)[1]
     skin, under = split(skin, skirt)
     yield "plastic", join(under, rim(under, 0.02))
 
@@ -98,7 +100,7 @@ def _windows(skin: Mesh) -> tuple[Mesh, list[Part]]:
 
 def _lamps(skin: Mesh) -> tuple[Mesh, list[Part]]:
     front, skin = split(skin, HEADLAMP, 0.003)
-    strip, housing = split(refined(refined(front.moved(-0.035))), HEADLINE)
+    strip, housing = split(refined(front.moved(-0.035)), HEADLINE)
     rear, skin = split(skin, TAILLAMP, 0.003)
     band = refined(rear.moved(-0.012))
     line, around = split(band, lambda p: TAILLAMP(p) + 0.024)

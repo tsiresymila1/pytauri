@@ -4,6 +4,8 @@ import type { Assets } from "./assets";
 import { postProcessing } from "./postProcessing";
 import { addSky } from "./sky";
 
+const SHARPEST = 1.5; // pixels drawn per pixel of the page, on a dense screen
+
 export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1600);
@@ -32,7 +34,7 @@ export class View {
 
   /** Fill the window. */
   fit() {
-    this.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * this.scale);
+    this.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, SHARPEST) * this.scale);
   }
 
   resize(width: number, height: number, pixelRatio: number) {

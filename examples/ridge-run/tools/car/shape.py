@@ -36,6 +36,10 @@ SHOULDER = 5  # the line that is folded along the sides
 FOLD = 0.62  # 0: round, 1: sharp
 
 
+Sections = list[tuple[float, ...]]
+Ends = list[tuple[float, float]]
+
+
 def _ring(section: tuple[float, ...], width: float = 1.0) -> list[tuple[float, float]]:
     _, bottom, sill, *pairs, top = section
     side = list(zip(pairs[::2], pairs[1::2], strict=True))
@@ -49,10 +53,10 @@ def _ring(section: tuple[float, ...], width: float = 1.0) -> list[tuple[float, f
     return [(x * width, y) for x, y in ring]
 
 
-def _cage() -> Mesh:
-    rows = [(z, _ring(SECTIONS[0], w)) for z, w in TAIL]
-    rows += [(s[0], _ring(s)) for s in SECTIONS]
-    rows += [(z, _ring(SECTIONS[-1], w)) for z, w in NOSE]
+def _cage(sections: Sections, tail: Ends, nose: Ends) -> Mesh:
+    rows = [(z, _ring(sections[0], w)) for z, w in tail]
+    rows += [(s[0], _ring(s)) for s in sections]
+    rows += [(z, _ring(sections[-1], w)) for z, w in nose]
     cols = len(rows[0][1])
     vertices = np.array([(x, y, z) for z, ring in rows for x, y in ring])
     quads = [
@@ -63,10 +67,9 @@ def _cage() -> Mesh:
     return Mesh(vertices, np.zeros_like(vertices), quads)
 
 
-def _fold(obj: bpy.types.Object) -> None:
+def _fold(obj: bpy.types.Object, first: int, last: int) -> None:
     """Mark the shoulder line, except on the closed ends."""
     cols = len(_ring(SECTIONS[0]))
-    first, last = len(TAIL), len(TAIL) + len(SECTIONS) - 1
     crease = obj.data.attributes.new("crease_edge", "FLOAT", "EDGE")
     for edge in obj.data.edges:
         a, b = sorted(edge.vertices)
@@ -78,10 +81,16 @@ def _fold(obj: bpy.types.Object) -> None:
             crease.data[edge.index].value = FOLD
 
 
-def skin(subdivisions: int = SUBDIVISIONS) -> Mesh:
-    """The whole car, both sides, smooth."""
-    obj = to_blender("skin", _cage())
-    _fold(obj)
+def skin(
+    subdivisions: int = SUBDIVISIONS,
+    sections: Sections = SECTIONS,
+    tail: Ends = TAIL,
+    nose: Ends = NOSE,
+    relief: bool = True,
+) -> Mesh:
+    """The whole car, both sides, smooth. `relief`: the raised middle of the bonnet."""
+    obj = to_blender("skin", _cage(sections, tail, nose))
+    _fold(obj, len(tail), len(tail) + len(sections) - 1)
     mirror = obj.modifiers.new("mirror", "MIRROR")
     mirror.use_axis = (True, False, False)
     mirror.merge_threshold = 1e-4
@@ -89,7 +98,8 @@ def skin(subdivisions: int = SUBDIVISIONS) -> Mesh:
     smooth.levels = smooth.render_levels = subdivisions
     mesh = from_blender(obj)
     bpy.data.objects.remove(obj)
-    mesh.vertices[:, 1] += _bonnet_relief(mesh.vertices)
+    if relief:
+        mesh.vertices[:, 1] += _bonnet_relief(mesh.vertices)
     return Mesh(mesh.vertices, smooth_normals(mesh.vertices, mesh.faces), mesh.faces)
 
 

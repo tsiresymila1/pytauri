@@ -10,6 +10,7 @@ from ridge_run.services import records
 
 class SeedIn(BaseModel):
     seed: int = Field(ge=0, le=999_999)
+    traffic: bool = False
 
 
 class LapIn(SeedIn):
@@ -19,13 +20,13 @@ class LapIn(SeedIn):
 
 @commands.command()
 def record_get(body: SeedIn) -> records.Best | None:
-    return records.get(body.seed)
+    return records.get(body.seed, body.traffic)
 
 
 @commands.command()
 def record_save(body: LapIn) -> bool:
     """Keep the lap if it beats the record; tells whether it did."""
     try:
-        return records.save(body.seed, body.time_ms, body.ghost)
+        return records.save(body.seed, body.time_ms, body.ghost, body.traffic)
     except GameError as e:
         raise InvokeException(str(e)) from None

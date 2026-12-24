@@ -1,5 +1,5 @@
-// The files: photographed materials and sky (CC0, polyhaven.com), and the car, modelled by
-// tools/car.
+// The files: photographed materials and sky (CC0, polyhaven.com), and the vehicles, modelled
+// by tools/car.
 import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
@@ -12,10 +12,21 @@ import grassColor from "../assets/grass_color.webp";
 import grassNormal from "../assets/grass_normal.webp";
 import gravelColor from "../assets/gravel_color.webp";
 import gravelNormal from "../assets/gravel_normal.webp";
+import pavementColor from "../assets/pavement_color.webp";
+import pavementNormal from "../assets/pavement_normal.webp";
+import plasterColor from "../assets/plaster_color.webp";
 import rockColor from "../assets/rock_color.webp";
 import rockNormal from "../assets/rock_normal.webp";
+import { mergeParts } from "./finish";
 import skyLight from "../assets/sky.hdr?url";
 import skyPicture from "../assets/sky.jpg";
+import tilesColor from "../assets/tiles_color.webp";
+import traffic from "../assets/traffic.glb?url";
+
+function mergeAll(group: THREE.Object3D) {
+  for (const child of group.children) if (!(child instanceof THREE.Mesh)) mergeAll(child);
+  mergeParts(group, /glass|-lens|taillight/);
+}
 
 /**
  * Anisotropic filtering: a sharp road in the distance. Not on Linux: without a graphics
@@ -39,7 +50,21 @@ export async function loadAssets() {
     color: await load(color, THREE.SRGBColorSpace),
     normal: await load(normal, THREE.NoColorSpace),
   });
-  const [asphalt, grass, gravel, rock, dryGrass, firTwigs, sky, light, model] = await Promise.all([
+  const [
+    asphalt,
+    grass,
+    gravel,
+    rock,
+    dryGrass,
+    firTwigs,
+    sky,
+    light,
+    model,
+    vehicles,
+    pavement,
+    plaster,
+    tiles,
+  ] = await Promise.all([
     material(asphaltColor, asphaltNormal),
     material(grassColor, grassNormal),
     material(gravelColor, gravelNormal),
@@ -49,6 +74,27 @@ export async function loadAssets() {
     load(skyPicture, THREE.SRGBColorSpace),
     new HDRLoader().loadAsync(skyLight),
     new GLTFLoader().loadAsync(car),
+    new GLTFLoader().loadAsync(traffic),
+    material(pavementColor, pavementNormal),
+    load(plasterColor, THREE.SRGBColorSpace),
+    load(tilesColor, THREE.SRGBColorSpace),
   ]);
-  return { asphalt, grass, gravel, rock, dryGrass, firTwigs, sky, light, car: model.scene };
+  // the glass is transparent, the lamps change: they stay on their own
+  for (const root of model.scene.children) mergeAll(root);
+  for (const group of vehicles.scene.children) mergeParts(group, /paint|light/);
+  return {
+    asphalt,
+    grass,
+    gravel,
+    rock,
+    dryGrass,
+    firTwigs,
+    sky,
+    light,
+    car: model.scene,
+    traffic: vehicles.scene,
+    pavement,
+    plaster: { color: plaster },
+    tiles: { color: tiles },
+  };
 }

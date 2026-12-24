@@ -2,11 +2,24 @@
 import { Vector3 } from "three/webgpu";
 import type { Game } from "./game/game";
 import type { Best } from "./game/race";
+import { VEHICLES } from "./game/settings";
+import type { ViewName } from "./scene/cameras";
+import { type Moment, setMoment } from "./scene/daylight";
 import type { View } from "./scene/view";
+import { autopilot } from "./sim/autopilot";
 import { DT } from "./sim/car";
+import { LANE } from "./sim/traffic";
 
 const SIZE = { width: 1280, height: 720 };
 const FRAME = 1 / 60;
+
+type Shot = {
+  seconds?: number;
+  at?: number; // point of the road to start from
+  from?: [number, number, number]; // look at the car from there, metres, in its own axes
+  view?: ViewName;
+  moment?: Moment;
+};
 
 export function exposeForTests(game: Game, view: View) {
   const { renderer } = view;
@@ -14,6 +27,8 @@ export function exposeForTests(game: Game, view: View) {
   /** One full lap. The game loop is stopped from then on. */
   async function lap() {
     renderer.setAnimationLoop(null);
+    game.settings.traffic = "none";
+    await game.prepare();
     game.start();
     const { race } = game;
     const { car } = race;
@@ -31,12 +46,12 @@ export function exposeForTests(game: Game, view: View) {
     return { time_ms: best?.time_ms, ghost: best?.ghost.length, hits, top: Math.round(top * 3.6) };
   }
 
-  /**
-   * Drive on for `seconds`, then a JPEG (data URL) and the cost of its frame.
-   * `from`: look at the car from there (metres, in its own axes) instead of behind.
-   */
-  function shot(seconds: number, from?: [number, number, number]) {
+  /** Drive on, then a JPEG (data URL) and the cost of its frame. */
+  function shot({ seconds = 1, at, from, view: name, moment }: Shot) {
     view.resize(SIZE.width, SIZE.height, 1);
+    if (moment) setMoment(moment, view.scene, view.sun);
+    if (at !== undefined) game.race.car.reset(at);
+    game.stage.look(name ?? "chase");
     for (let i = 0; i < seconds * 60; i++) {
       game.race.step(true);
       game.race.step(true);
@@ -54,6 +69,14 @@ export function exposeForTests(game: Game, view: View) {
     return { jpeg: copy.toDataURL("image/jpeg", 0.9), cpu_ms, drawCalls, triangles };
   }
 
+  /** Another number of vehicles, already on their way. */
+  async function traffic(level: keyof typeof VEHICLES) {
+    game.settings.traffic = level; // not saved: only for this run
+    await game.prepare();
+    game.start();
+    for (let t = 0; t < 4; t += DT) game.race.step(true);
+  }
+
   function lookAtCar(from: [number, number, number]) {
     const { x, y, z, yaw } = game.race.pose(1);
     const up = new Vector3(0, 1, 0);
@@ -64,6 +87,35 @@ export function exposeForTests(game: Game, view: View) {
     view.camera.lookAt(x, y + 0.6, z);
     nextFrame(view);
     view.render();
+  }
+
+  /** Ram the vehicle ahead, then go through a red light: what happened? */
+  function rules() {
+    const { race } = game;
+    const { car, lights } = race;
+    const other = race.traffic.vehicles.find((v) => v.way > 0)!;
+    car.reset(Math.floor(other.s / car.track.step) - 8);
+    const full = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+    let shock = 0;
+    let closest = Infinity;
+    for (let t = 0; t < 8 && !shock; t += DT) {
+      autopilot(car, race.input, { offset: -LANE, limit: Infinity }); // sees no one
+      race.step(false);
+      const distance = Math.hypot(other.x - car.x, other.z - car.z);
+      if (car.hit > 0 && distance < 6) shock = car.hit; // not the rail
+      car.hit = 0;
+      closest = Math.min(closest, distance);
+    }
+    const [crossing] = lights.crossings;
+    while (lights.color(0) !== "red") lights.step(1);
+    car.reset(Math.floor((crossing - 20) / car.track.step));
+    const before = race.lapTime;
+    let seconds = 0;
+    for (; seconds < 4; seconds += DT) {
+      Object.assign(race.input, full);
+      race.step(false);
+    }
+    return { shock, closest, penalty: race.lapTime - before - seconds };
   }
 
   /** Milliseconds per frame at this size, the work of the GPU included. */
@@ -85,7 +137,9 @@ export function exposeForTests(game: Game, view: View) {
     return (performance.now() - start) / frames;
   }
 
-  Object.assign(window, { ridgeRun: { backend: view.backend, lap, shot, bench } });
+  Object.assign(window, {
+    ridgeRun: { backend: view.backend, lap, shot, traffic, rules, bench },
+  });
 }
 
 /** three.js draws the scene and its shadows once per tick of its own loop, which `lap` stopped. */

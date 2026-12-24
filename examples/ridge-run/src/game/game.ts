@@ -1,30 +1,34 @@
 // Ties the parts together: the race, the picture, the sound, the page.
-import * as api from "../client/apiClient";
 import type { Assets } from "../scene/assets";
-import { Cars } from "../scene/cars";
-import { ChaseCamera } from "../scene/chaseCamera";
+import { VIEWS } from "../scene/cameras";
+import { setMoment } from "../scene/daylight";
 import { FrameRate } from "../scene/frameRate";
-import { aimSun } from "../scene/sky";
+import { Stage } from "../scene/stage";
 import type { View } from "../scene/view";
-import { World } from "../scene/world";
 import { DT } from "../sim/car";
-import { parseTrack } from "../sim/track";
+import { inTown, type Track } from "../sim/track";
+import { TOWN_LIMIT } from "../sim/traffic";
 import { clock } from "../ui/dom";
+import { leaveFullscreen, toggleFullscreen } from "../ui/fullscreen";
 import { hud } from "../ui/hud";
 import { Menu } from "../ui/menu";
+import { Options } from "../ui/options";
 import { Controls } from "./controls";
+import { PhotoMode } from "./photoMode";
 import { Race } from "./race";
+import { fetchBest, fetchTrack, saveBest } from "./records";
+import { loadSettings, saveSettings, type Settings, VEHICLES } from "./settings";
 import { Sound } from "./sound";
 
 export class Game {
   race!: Race; // set by the first `load`
   /** Settles when Python has the last record. */
   saved: Promise<void> = Promise.resolve();
+  readonly settings = loadSettings();
   private readonly view: View;
-  private readonly assets: Assets;
-  private readonly cars: Cars;
-  private readonly camera: ChaseCamera;
+  readonly stage: Stage;
   private readonly frameRate: FrameRate;
+  private readonly photo: PhotoMode;
   private readonly sound = new Sound();
   private readonly controls = new Controls(
     () => this.race.running,
@@ -34,31 +38,28 @@ export class Game {
     (seed) => this.drive(seed),
     (seed) => this.load(seed),
   );
-  private world: World | null = null;
+  private readonly options = new Options(this.settings, (name) => this.apply(name));
+  private track!: Track;
   private seed = -1;
   private last = performance.now();
   private debt = 0; // seconds the physics is behind the screen
 
   constructor(view: View, assets: Assets) {
     this.view = view;
-    this.assets = assets;
-    this.cars = new Cars(view.scene, assets);
-    this.camera = new ChaseCamera(view.camera);
+    this.stage = new Stage(view, assets);
     this.frameRate = new FrameRate(view, hud.performance);
+    this.photo = new PhotoMode(view);
+    for (const name of ["view", "moment", "units", "quality", "volume"] as const) this.apply(name);
   }
 
   /** Fetch a road and show it behind the menu. Tells whether it worked. */
   async load(seed: number): Promise<boolean> {
     this.menu.busy(true);
     try {
-      const [buffer, best] = await Promise.all([api.trackLoad({ seed }), api.recordGet({ seed })]);
-      const track = parseTrack(buffer);
-      this.race = new Race(track, best, {
-        countdown: (seconds) => hud.say(seconds ? String(seconds) : "Go", seconds ? 0 : 1600),
-        lap: (time_ms, isRecord) => this.onLap(time_ms, isRecord),
-      });
+      this.track = await fetchTrack(seed);
       this.seed = seed;
-      this.replaceWorld(new World(track, this.assets));
+      this.stage.setRoad(this.track);
+      await this.prepare();
       await this.view.warmUp();
       this.showMenu();
       this.menu.busy(false);
@@ -72,7 +73,8 @@ export class Game {
 
   start() {
     this.race.start();
-    this.camera.snap();
+    this.photo.leave();
+    this.stage.snapCamera();
     this.menu.show(false);
     hud.show(true);
   }
@@ -81,29 +83,52 @@ export class Game {
   tick(now: number) {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
+    this.frameRate.tick(now);
+    if (this.photo.active) {
+      this.photo.update();
+      this.view.render();
+      return;
+    }
     if (this.race.running) this.controls.read(this.race.input);
     for (this.debt += dt; this.debt >= DT; this.debt -= DT) this.race.step();
     this.draw(this.debt / DT, dt);
-    this.frameRate.tick(now);
   }
 
   /** `t`: how far between the last two steps of physics. */
   draw(t: number, dt: number) {
     const { car, input, running, lapTime } = this.race;
-    const pose = this.race.pose(t);
-    this.cars.movePlayer(car, pose, input, dt);
-    this.cars.moveGhost(this.race.ghostPose());
-    this.camera.follow(car, pose, dt);
-    aimSun(
-      this.view.sun,
-      pose.x + Math.sin(pose.yaw) * 25,
-      pose.y,
-      pose.z + Math.cos(pose.yaw) * 25,
-    );
-    this.world?.update(this.view.camera);
-    if (running) hud.update(Math.abs(car.forward), lapTime);
+    this.stage.draw(this.race, t, dt);
+    const limit = inTown(this.track, car.index) ? TOWN_LIMIT : null;
+    if (running) {
+      this.sound.crash(car.hit);
+      hud.update(Math.abs(car.forward), lapTime, limit);
+    }
+    car.hit = 0;
     this.sound.update(car, input.throttle, running);
-    this.view.render();
+  }
+
+  /** A setting changed. */
+  private apply(name: keyof Settings) {
+    const { settings } = this;
+    saveSettings(settings);
+    if (name === "view") this.stage.look(settings.view);
+    if (name === "moment") setMoment(settings.moment, this.view.scene, this.view.sun);
+    if (name === "units") hud.units = settings.units;
+    if (name === "quality") this.frameRate.setQuality(settings.quality);
+    if (name === "volume") this.sound.setVolume(Number(settings.volume) / 100);
+    if (name === "traffic" && this.track) void this.prepare().then(() => this.showBest());
+  }
+
+  /** A new race on the same road: the record depends on the traffic. */
+  async prepare() {
+    const vehicles = VEHICLES[this.settings.traffic];
+    const best = await fetchBest(this.seed, vehicles > 0);
+    this.race = new Race(this.track, best, vehicles, {
+      countdown: (seconds) => hud.say(seconds ? String(seconds) : "Go", seconds ? 0 : 1600),
+      lap: (time_ms, isRecord) => this.onLap(time_ms, isRecord),
+      redLight: (penalty) => hud.say(`Red light: +${penalty} s`, 2500),
+    });
+    this.stage.setRace(this.race);
   }
 
   private async drive(seed: number) {
@@ -113,6 +138,7 @@ export class Game {
 
   private showMenu() {
     this.race.stop();
+    this.photo.leave();
     this.menu.show(true);
     hud.show(false);
     hud.say("");
@@ -120,41 +146,60 @@ export class Game {
   }
 
   private onKey(code: string) {
+    if (this.photo.active) return this.onPhotoKey(code);
     if (code === "KeyR") this.start();
-    if (code === "KeyM") this.sound.toggle();
-    if (code === "Escape") this.showMenu();
+    if (code === "KeyC") this.nextView();
+    if (code === "KeyM") this.mute();
+    if (code === "KeyP") this.takePhotos();
+    if (code === "KeyF" || code === "F11") void toggleFullscreen();
+    if (code === "Escape") void leaveFullscreen().then((left) => left || this.showMenu());
+  }
+
+  private onPhotoKey(code: string) {
+    if (code === "KeyP" || code === "Escape") {
+      this.photo.leave();
+      this.stage.look(this.settings.view);
+    }
+    if (code === "Enter")
+      this.photo.save().then(
+        (path) => hud.say(`Saved in ${path}`, 4000),
+        (e) => hud.say(`Not saved: ${e}`, 5000),
+      );
+  }
+
+  private takePhotos() {
+    this.stage.showDriver();
+    this.photo.enter(this.race.pose(1));
+    this.sound.update(this.race.car, 0, false);
+    hud.say("Drag to turn, Enter to save, P to go on", 4000);
+  }
+
+  private nextView() {
+    this.settings.view = VIEWS[(VIEWS.indexOf(this.settings.view) + 1) % VIEWS.length];
+    this.options.show(this.settings);
+    this.apply("view");
+  }
+
+  private mute() {
+    this.settings.volume = this.settings.volume === "0" ? "50" : "0";
+    this.options.show(this.settings);
+    this.apply("volume");
   }
 
   private onLap(time_ms: number, isRecord: boolean) {
     hud.say(isRecord ? `New best ${clock(time_ms)}` : clock(time_ms), 3000);
     this.showBest();
-    if (isRecord) this.saved = this.save();
-  }
-
-  private async save() {
-    const { best } = this.race;
-    if (!best) return;
-    try {
-      await api.recordSave({ seed: this.seed, ...best });
-    } catch (e) {
-      hud.say(`Lap not saved: ${e}`, 5000);
-    }
+    const { best, traffic } = this.race;
+    if (!isRecord || !best) return;
+    this.saved = saveBest(this.seed, traffic.vehicles.length > 0, best).catch((e) =>
+      hud.say(`Lap not saved: ${e}`, 5000),
+    );
   }
 
   private showBest() {
-    const { best, car } = this.race;
+    const { best } = this.race;
     const text = best ? `Best ${clock(best.time_ms)}` : "No lap yet";
     hud.best(text);
-    this.menu.describe(`${(car.track.length / 1000).toFixed(1)} km. ${text}.`);
-  }
-
-  private replaceWorld(world: World) {
-    if (this.world) {
-      this.view.scene.remove(this.world.group);
-      this.world.dispose();
-    }
-    this.world = world;
-    this.view.scene.add(world.group);
-    this.camera.snap();
+    this.menu.describe(`${(this.track.length / 1000).toFixed(1)} km. ${text}.`);
   }
 }

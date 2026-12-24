@@ -7,9 +7,15 @@
 A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a mountain time trial
 rendered with **WebGPU**, where **Python** builds the roads and keeps the records.
 
-- **A million roads**: each number gives its own closed road, terrain and trees, made with
-  numpy in under 0.1 s and sent as 250 kB of binary
-- **Your ghost**: the best lap of each road is saved in SQLite and drives against you
+- **A million roads**: each number gives its own closed road, mountain, forest and town, made
+  with numpy in about 0.3 s and sent as 1.3 MB of binary
+- **A town** to cross at 50 km/h, with houses, street lamps and pedestrian crossings
+- **Traffic**: cars and vans that keep their distance and stop at the red lights. Touch one
+  and both feel it; go through a red light and it costs 5 s. Or none, for a time trial
+- Five cameras, morning, dusk or night, full screen, and a photo mode (`P`) whose pictures
+  Python writes in the Pictures folder
+- **Your ghost**: the best lap of each road, with and without traffic, is saved in SQLite and
+  drives against you
 - Keyboard (by position, so ZQSD works too) or gamepad; engine and tyres are synthesised
 - The firs and the mountain are modelled in code, the car by a Python script in Blender
   (`tools/car`); the materials and the sky are
@@ -33,36 +39,43 @@ uv run pytauri-next dev
 - the road shader draws the lines, their wear and the darker tracks of the tyres; the
   ground blends grass, rock and gravel by slope and distance to the road
 - firs made of cards that show real branches
-- 45 000 tufts of grass placed, sized and bent by the vertex shader: no work for the CPU
-- 4x antialiasing, bloom, tone mapping and grading in one WebGPU pipeline
+- grass bent by the wind in the vertex shader
+- 4x antialiasing, a halo around the lights, tone mapping and grading in one WebGPU pipeline
 
 ## What keeps it fast
 
-About 5 ms a frame at 1280x720 and 8 ms at 2560x1440 on an M1 Pro, GPU included
-(`e2e/drive.py` measures it).
+What costs in a webview is the number of objects drawn, more than triangles or pixels: about
+70 to 100 draw calls a frame, for 700 000 triangles.
 
-- terrain and firs are cut in tiles, so the ones out of view cost nothing; far tiles use
-  firs with fewer branches; everything that repeats is instanced (120 to 210 draw calls)
-- one 2048 px shadow map that follows the car
+- the parts of the car are merged: colour, metal, roughness and varnish are in the vertices
+  (`scene/finish.ts`)
+- far firs are pictures, taken once at the start and drawn in a single call
+- grass, firs and terrain are cut in tiles: what is far or out of view is not drawn
+- the halo of the lamps takes one small pass instead of the dozen of a usual bloom
 - physics at a fixed 120 Hz with interpolated rendering: same car on every screen
-- shaders compiled before the start
 - the resolution drops when the GPU is late and comes back when it can (top right corner)
+
+In a 1280x732 window on an M1 Pro (dense screen, other applications running), it runs at 45 to
+60 frames a second with the automatic quality.
 
 ## Layout
 
 ```text
 src-python/ridge_run/
 ├── services/track.py    # seed -> road, terrain, trees (numpy)
+├── services/town.py     # where the town is, its houses
 ├── services/records.py  # best lap and ghost
 ├── api/                 # track_load (bytes), record_get, record_save
 └── app.py, registry.py, db.py, errors.py
 src/
 ├── main.ts              # entry point
-├── sim/                 # track, car, autopilot: numbers only, no 3D
-├── game/                # rules, ghost, controls, sound; game.ts ties it all
+├── sim/                 # track, car, traffic, lights, shocks: numbers only, no 3D
+├── game/                # rules, settings, controls, sound, photos; game.ts ties it all
 ├── scene/               # the picture
 │   ├── ground/          # terrain, road, grass
 │   ├── forest/          # the firs
+│   ├── town/            # houses, street lamps, traffic lights, signs
+│   ├── traffic/         # the other vehicles
 │   └── view, sky, rails, carModel, chaseCamera, driver, postProcessing...
 ├── ui/                  # menu, HUD
 └── e2e.ts               # hooks of e2e/drive.py
@@ -85,6 +98,7 @@ tools/car/
 ├── body.py        # cuts the skin along them: gaps, folds, recesses
 ├── livery.py      # the PyTauri logo on the bonnet, the doors and the boot
 ├── wheel.py, fittings.py, interior.py
+├── traffic.py     # the saloon and the van
 ├── driver.py      # the driver; src/scene/driver.ts moves his arms with the wheel
 ├── materials.py
 ├── shading.py     # contact shadows, baked in the vertices
