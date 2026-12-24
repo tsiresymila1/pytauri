@@ -73,8 +73,11 @@ export class Viewer {
   lookAtModel() {
     const size = this.box.getSize(new THREE.Vector3()).length() || 1;
     const center = this.box.getCenter(new THREE.Vector3());
+    const back = Math.max(1, 1.15 / this.camera.aspect); // further in a narrow window
     this.controls.target.copy(center);
-    this.camera.position.copy(center).add(new THREE.Vector3(0.62, 0.2, 0.92).multiplyScalar(size));
+    this.camera.position
+      .copy(center)
+      .add(new THREE.Vector3(0.62, 0.2, 0.92).multiplyScalar(size * back));
     this.camera.near = size / 500;
     this.camera.far = size * 40;
     this.camera.updateProjectionMatrix();
