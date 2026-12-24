@@ -98,7 +98,11 @@ export type SectionReport = { axis: string; sections: { code: string; name: stri
 export type ExchangeRate = { currency: string; day: string; rate: number };
 export type Ca3FrResult = { start: string; end: string; lines: Record<string, number>; unconfirmed: string[] };
 
+export type ExportKind = "trial-balance" | "entries" | "invoices" | "purchases" | "contacts" | "accounts";
+export type Hit = { screen: string; kind: string; title: string; position: number; subtitle: string; date: string; amount: number | null };
+
 export const api = {
+  search: (text: string) => pyInvoke<Hit[]>("search", { text }),
   authState: () => pyInvoke<AuthState>("auth_state"),
   setup: (body: { username: string; full_name: string; password: string }) => pyInvoke<User>("auth_setup", body),
   login: (username: string, password: string) => pyInvoke<User>("auth_login", { username, password }),
@@ -186,7 +190,7 @@ export const api = {
   income: (year?: string) => pyInvoke<Income>("income_statement", { year: year ?? null }),
   balance: (year?: string) => pyInvoke<Balance>("balance_sheet", { year: year ?? null }),
   ledger: (code: string, year?: string) => pyInvoke<{ code: string; name: string; rows: LedgerRow[]; balance: number }>("ledger_of", { code, year: year ?? null }),
-  exportCsv: (report: "trial-balance" | "entries", year?: string) => pyInvoke<string>("export_csv", { report, year: year ?? null }),
+  exportCsv: (report: ExportKind, year?: string) => pyInvoke<string>("export_csv", { report, year: year ?? null }),
   // --- parameters, modules --------------------------------------------------------
   settings: () => pyInvoke<Settings>("get_settings"),
   settingsSave: (values: Partial<Settings>) => pyInvoke<Settings>("save_settings", values),

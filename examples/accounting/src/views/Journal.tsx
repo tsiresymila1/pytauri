@@ -31,11 +31,7 @@ export function Journal({ year, canWrite = true }: { year: string; canWrite?: bo
         <SplitLine entry={splitting.entry} line={splitting.line} axes={axes.data ?? []}
           onDone={() => { setSplitting(null); entries.reload(); }} onCancel={() => setSplitting(null)} />
       )}
-      <Card title={`Journal ${year}`} icon="journal" actions={
-        <>
-          <Button onClick={() => api.exportCsv("entries", year)}><Icon name="download" size={16} />Exporter CSV</Button>
-        </>
-      }>
+      <Card title={`Journal ${year}`} icon="journal">
         {entries.error && <Notice>{entries.error}</Notice>}
         {entries.data?.length === 0 && <Empty icon="journal">Aucune écriture pour {year}.</Empty>}
         <Hint>

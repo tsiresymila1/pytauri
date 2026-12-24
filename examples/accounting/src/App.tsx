@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { focusRow } from "./focus";
+import { Search } from "./Search";
 import appIcon from "./assets/app-icon.png";
-import { api, currentYear, setBookCurrency, type AuthState, type Settings as SettingsValues, type User } from "./api";
+import { api, currentYear, setBookCurrency, type ExportKind, type AuthState, type Settings as SettingsValues, type User } from "./api";
 import { Icon, type IconName } from "./Icon";
 import { Bank } from "./views/Bank";
 import { Accounts } from "./views/Accounts";
@@ -28,11 +30,16 @@ import { Ca3 } from "./views/Ca3";
 import { Login } from "./views/Login";
 import { getTheme, setTheme, type Theme } from "./theme";
 import { readDataUrl } from "./files";
-import { Notice, Toaster } from "./ui";
+import { Notice, notify, Toaster } from "./ui";
 
 type ViewProps = { year: string; isAdmin: boolean; canWrite: boolean };
 type View = React.ComponentType<ViewProps>;
 /** `module`: the screen is shown only when this parameter is on (see views/Parameters.tsx). */
+/** The screens with a CSV export of their whole list. */
+const EXPORTS: Record<string, ExportKind> = {
+  invoices: "invoices", purchases: "purchases", contacts: "contacts", accounts: "accounts", journal: "entries",
+};
+
 type Section = { id: string; label: string; icon: IconName; view: View; create?: string; module?: "budget" | "analytics" | "multi_currency" };
 
 const GROUPS: { title: string; items: Section[] }[] = [
@@ -129,7 +136,21 @@ function Workspace({ user, onSignOut, onPhoto }: { user: User; onSignOut: () => 
   const thisYear = Number(currentYear());
   const [year, setYear] = useState(String(thisYear));
   const years = [thisYear, thisYear - 1, thisYear - 2].map(String);
+  const [found, setFound] = useState(0); // a search result remounts the view, even the one already shown
   const current = SECTIONS.find((s) => s.id === section)!;
+  // the badge on "Factures": overdue invoices, counted again at each screen change
+  const [overdue, setOverdue] = useState(0);
+  useEffect(() => {
+    api.dashboard(currentYear()).then((d) => setOverdue(d.overdue_invoices), () => setOverdue(0));
+  }, [section]);
+  const exportScreen = async () => {
+    try {
+      const path = await api.exportCsv(EXPORTS[section], year);
+      notify(`Exporté : ${path}`);
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  };
   const View = current.view;
 
   // the toolbar's primary action and Cmd/Ctrl+N both send "app:new" to the current view
@@ -168,54 +189,67 @@ function Workspace({ user, onSignOut, onPhoto }: { user: User; onSignOut: () => 
   return (
     <div className="window">
       <Toaster />
-      <header className="appbar" data-tauri-drag-region>
-        <div className="appbar-brand" data-tauri-drag-region>
-          <img src={appIcon} alt="" width={22} height={22} />
-          <strong>Comptabilité</strong>
+      <nav className="sidebar" aria-label="Sections">
+        <div className="brand" data-tauri-drag-region>
+          <img src={appIcon} alt="" width={28} height={28} data-tauri-drag-region />
+          <strong data-tauri-drag-region>Comptabilité</strong>
         </div>
-        <div className="appbar-actions">
-          <AccountMenu user={user} theme={theme} onTheme={toggleTheme} onSettings={() => setSection("settings")} onSignOut={onSignOut} onPhoto={onPhoto} />
+        <div className="sidebar-scroll">
+          {visibleGroups.map((g) => (
+            <div className="nav-group" key={g.title}>
+              <h3>{g.title}</h3>
+              {g.items.map((s) => (
+                <button key={s.id} className={`nav-item ${section === s.id ? "on" : ""}`} title={s.label}
+                  aria-current={section === s.id ? "page" : undefined} onClick={() => setSection(s.id)}>
+                  <Icon name={s.icon} />
+                  <span>{s.label}</span>
+                  {s.id === "invoices" && overdue > 0 && (
+                    <em className="badge" title={`${overdue} facture(s) en retard`}>{overdue}</em>
+                  )}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+        <AccountMenu user={user} theme={theme} onTheme={toggleTheme} onSettings={() => setSection("settings")} onSignOut={onSignOut} onPhoto={onPhoto} />
+      </nav>
+      <header className="appbar" data-tauri-drag-region>
+        <h1 className="appbar-title" data-tauri-drag-region>{current.label}</h1>
+        <div className="page-actions">
+          <Search onPick={(hit) => {
+            if (years.includes(hit.date.slice(0, 4))) setYear(hit.date.slice(0, 4));
+            setSection(hit.screen);
+            focusRow(hit.position, hit.title, hit.date);
+            setFound((n) => n + 1);
+          }} />
+          <label className="year">
+            <Icon name="calendar" size={15} />
+            <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Exercice">
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </label>
+          {EXPORTS[section] && (
+            <button type="button" className="btn" onClick={exportScreen} title="Exporter en CSV">
+              <Icon name="download" size={15} />
+              <span>Exporter</span>
+            </button>
+          )}
+          {current.create && canWrite && (
+            <button type="button" className="btn btn-primary" onClick={create} title={current.create}>
+              <Icon name="plus" size={15} />
+              <span>{current.create}</span>
+            </button>
+          )}
         </div>
       </header>
-      <nav className="sidebar" aria-label="Sections">
-        {visibleGroups.map((g) => (
-          <div className="nav-group" key={g.title}>
-            <h3>{g.title}</h3>
-            {g.items.map((s) => (
-              <button key={s.id} className={`nav-item ${section === s.id ? "on" : ""}`} title={s.label}
-                aria-current={section === s.id ? "page" : undefined} onClick={() => setSection(s.id)}>
-                <Icon name={s.icon} />
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </nav>
       <main className="content">
-        <div className="page-head">
-          <h1>{current.label}</h1>
-          <div className="page-actions">
-            <label className="year">
-              <Icon name="calendar" size={15} />
-              <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Exercice">
-                {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-            </label>
-            {current.create && canWrite && (
-              <button type="button" className="btn btn-primary" onClick={create} title={current.create}>
-                <Icon name="plus" size={15} />
-                <span>{current.create}</span>
-              </button>
-            )}
-          </div>
-        </div>
-        <View year={year} isAdmin={isAdmin} canWrite={canWrite} />
+        <View key={found} year={year} isAdmin={isAdmin} canWrite={canWrite} />
       </main>
     </div>
   );
 }
 
-/** The signed-in user: avatar in the app bar, a popup with the account and its actions. */
+/** The signed-in user: avatar at the foot of the sidebar, a popup with the account and its actions. */
 function AccountMenu({ user, theme, onTheme, onSettings, onSignOut, onPhoto }: {
   user: User; theme: Theme; onTheme: () => void; onSettings: () => void; onSignOut: () => void; onPhoto: (photo: string) => void;
 }) {
@@ -249,6 +283,7 @@ function AccountMenu({ user, theme, onTheme, onSettings, onSignOut, onPhoto }: {
       <button type="button" className="avatar-button" onClick={() => setOpen(!open)} aria-haspopup="menu"
         aria-expanded={open} aria-label={`Compte : ${name}`}>
         {user.photo ? <img className="avatar" src={user.photo} alt="" /> : <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>}
+        <span className="account-name"><strong>{name}</strong><small>{user.role_label}</small></span>
       </button>
       <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={(e) => changePhoto(e.target.files?.[0])} />
       {open && (

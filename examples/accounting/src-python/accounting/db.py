@@ -1,5 +1,6 @@
 """The SQLite file in the app data directory, the chart of accounts and its seed."""
 
+import os
 import threading
 from pathlib import Path
 
@@ -21,10 +22,16 @@ PENDING_RESTORE = "pending-restore.sqlite"
 """A restored copy waiting for the next start: it replaces the database before it is opened."""
 
 
+# the database path, kept in the process environment: a hot reload re-imports this module
+# (its globals start empty), but the process and its environment stay
+DB_PATH_ENV = "ACCOUNTING_DB_PATH"
+
+
 def init(path: Path) -> None:
     """Open (or create) the database at `path`; fast SQLite settings; seed the chart."""
     global _engine, _path
     _path = path
+    os.environ[DB_PATH_ENV] = str(path)
     pending = path.with_name(PENDING_RESTORE)
     if pending.is_file():
         # a restore was asked while the app ran: apply it now, keep the previous file aside
@@ -62,7 +69,11 @@ def init(path: Path) -> None:
 
 
 def session() -> Session:
-    assert _engine is not None, "database not initialised"
+    if _engine is None:
+        # after a hot reload the module starts again without its engine: reopen the same file
+        path = os.environ.get(DB_PATH_ENV)
+        assert path, "database not initialised"
+        init(Path(path))
     return Session(_engine, expire_on_commit=False)
 
 
@@ -73,7 +84,11 @@ def _migrate(engine: Engine) -> None:
     inspector = inspect(engine)
     wanted = {
         "entry": {"journal": "VARCHAR(3) NOT NULL DEFAULT 'OD'"},
-        "line": {"letter": "VARCHAR(4)"},
+        "line": {
+            "letter": "VARCHAR(4)",
+            "currency": "VARCHAR(3) NOT NULL DEFAULT ''",
+            "fx_amount": "INTEGER NOT NULL DEFAULT 0",
+        },
         "quote": {
             "currency": "VARCHAR(3) NOT NULL DEFAULT 'EUR'",
             "rate": "FLOAT NOT NULL DEFAULT 1.0",

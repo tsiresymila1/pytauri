@@ -11,7 +11,15 @@ from sqlmodel import select
 from accounting import db
 from accounting.api.common import command, fail
 from accounting.errors import LedgerError
-from accounting.models import Account, Company, Entry, Line
+from accounting.models import (
+    Account,
+    Company,
+    Contact,
+    Entry,
+    Invoice,
+    Line,
+    PurchaseInvoice,
+)
 from accounting.services import closing, reports, statements_pcg, tax
 
 
@@ -155,6 +163,23 @@ def export_csv(body: ExportIn) -> str:
                         amount_csv(line.credit),
                     ]
                 )
+        elif body.report in ("invoices", "purchases"):
+            model = Invoice if body.report == "invoices" else PurchaseInvoice
+            names = {c.id: c.name for c in s.exec(select(Contact))}
+            w.writerow(["Number", "Date", "Due", "Contact", "Excl. tax", "VAT", "Total", "Paid"])
+            for i in s.exec(select(model).order_by(model.date, model.id)):
+                if body.year and not i.date.startswith(body.year):
+                    continue
+                amounts = [amount_csv(v) for v in (i.total_ht, i.total_vat, i.total_ttc)]
+                w.writerow([i.number, i.date, i.due, names[i.contact_id], *amounts, "yes" if i.paid else "no"])
+        elif body.report == "contacts":
+            w.writerow(["Name", "Email", "Tax id", "Customer", "Supplier"])
+            for c in s.exec(select(Contact).order_by(Contact.name)):
+                w.writerow([c.name, c.email, c.tax_id, c.is_customer, c.is_supplier])
+        elif body.report == "accounts":
+            w.writerow(["Code", "Name", "Kind"])
+            for a in s.exec(select(Account).order_by(Account.code)):
+                w.writerow([a.code, a.name, a.kind])
         else:
             raise fail(LedgerError(f"unknown report {body.report!r}"))
     return str(path)

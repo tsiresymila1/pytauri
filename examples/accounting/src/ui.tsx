@@ -1,7 +1,8 @@
 import { HelpPopover } from "./help";
-import { useCallback, useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
+import { focusPage } from "./focus";
 import { getPageSize } from "./prefs";
 
 /** A list loaded one page at a time from the backend: `load(page, size)` gives {rows, total, ...}.
@@ -10,17 +11,23 @@ export function usePagedLoad<T, X = object>(
   load: (page: number, size: number) => Promise<{ rows: T[]; total: number } & X>,
   deps: unknown[] = [],
 ) {
-  const [page, setPage] = useState(0);
   const size = getPageSize();
-  // a new year or filter starts on the first page
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => setPage(0), deps);
+  const [page, setPage] = useState(() => focusPage(size));
+  // a new year or filter starts on the first page (not the first render: a search opens its own page)
+  const key = JSON.stringify(deps);
+  const last = useRef(key);
+  useEffect(() => {
+    if (last.current !== key) {
+      last.current = key;
+      setPage(0);
+    }
+  }, [key]);
   const res = useLoad(() => load(page, size), [...deps, page]);
   const total = res.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / size));
   useEffect(() => {
-    if (page >= pages) setPage(pages - 1);
-  }, [page, pages]);
+    if (res.data && page >= pages) setPage(pages - 1); // not before the total is known
+  }, [res.data, page, pages]);
   const pager = total > size ? (
     <nav className="pager" aria-label="Pages">
       <span className="muted">{total} lignes · page {page + 1} / {pages}</span>
@@ -40,7 +47,7 @@ export function usePagedLoad<T, X = object>(
 
 /** Pages a list: `rows` is the current page, `pager` the controls (none when one page). */
 export function usePaging<T>(items: T[] | null | undefined, size = getPageSize()) {
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(() => focusPage(size));
   const all = items ?? [];
   const pages = Math.max(1, Math.ceil(all.length / size));
   const current = Math.min(page, pages - 1);
