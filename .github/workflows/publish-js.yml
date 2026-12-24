@@ -93,6 +93,8 @@ jobs:
 
       - name: release
         env:
+          # for the packages without a trusted publisher on npmjs
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
           # issue: <https://github.com/pnpm/pnpm/issues/6607#issuecomment-2075092418>
           NPM_CONFIG_PROVENANCE: true
         run: python ./release.py --no-dry-run ${{ env.RELEASE_TAG }}
