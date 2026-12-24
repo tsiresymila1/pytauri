@@ -134,8 +134,7 @@ checks = {
     and 0.2 < result.get("gap", 0) < 0.6,
     "full screen": result.get("presenting") is True,
     # as long as the clock says, whatever the speed of the computer
-    "view filmed": film_brightness > 30
-    and abs(film_count / 30 - film_seconds) < 0.5 + 0.3 * film_seconds,
+    "view filmed": film_brightness > 30 and abs(film_count / 30 - film_seconds) < 0.5,
 }
 report = {
     "exit": code,

@@ -120,15 +120,15 @@
     shot();
     viewer.play();
     seen.presenting = getComputedStyle(document.querySelector("aside")).display === "none";
-    const start = performance.now();
     await record.start("FILM");
+    const start = performance.now();
     for (let i = 0; i < 20; i++) {
       camera.position.x += 0.1;
       viewer.redraw();
       await sleep(100);
     }
-    await record.stop();
     seen.filmed = (performance.now() - start) / 1000;
+    await record.stop();
     await presentation.set(false);
     byId("white").click();
   } catch (e) {

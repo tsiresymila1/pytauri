@@ -11,7 +11,7 @@ export class LiveRecorder {
   private readonly viewer: Viewer;
   private readonly copy = document.createElement("canvas");
   private filming: Promise<void> | null = null;
-  private stopping = false;
+  private end = Infinity; // when it was stopped, on the clock of the page
 
   constructor(viewer: Viewer) {
     this.viewer = viewer;
@@ -28,7 +28,7 @@ export class LiveRecorder {
     const scale = Math.min(1, WIDEST / width);
     Object.assign(this.copy, { width: even(width * scale), height: even(height * scale) });
     await api.exportBegin({ path, fps: FPS });
-    this.stopping = false;
+    this.end = Infinity;
     this.viewer.redraw(); // a still view must be drawn once to be filmed
     this.filming = this.film(onTime);
     this.filming.catch((error) => {
@@ -39,7 +39,7 @@ export class LiveRecorder {
 
   /** Returns the path of the film. */
   async stop(): Promise<string> {
-    this.stopping = true;
+    this.end = performance.now();
     await this.filming;
     this.filming = null;
     return api.exportFinish();
@@ -51,9 +51,11 @@ export class LiveRecorder {
    */
   private async film(onTime: (seconds: number) => void) {
     const start = performance.now();
-    const now = () => (performance.now() - start) / 1000;
+    const now = () => (Math.min(performance.now(), this.end) - start) / 1000;
     let written = 0;
-    while (!this.stopping || written === 0) {
+    // one more turn after the end: the last picture stays until then
+    for (let last = false; !last; ) {
+      last = this.end < Infinity;
       const picture = await encode(this.copy);
       const due = Math.max(written + 1, Math.floor(now() * FPS));
       for (; written < due; written++) await api.exportFrame(picture);
