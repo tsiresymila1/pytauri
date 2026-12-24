@@ -5286,7 +5286,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-pytauri-next"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
