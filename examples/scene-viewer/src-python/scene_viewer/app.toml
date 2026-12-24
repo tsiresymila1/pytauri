@@ -1,0 +1,39 @@
+# App config, shipped inside the Python package.
+productName = "Scene Viewer"
+version = "0.1.0"
+identifier = "com.example.scene-viewer"
+
+[build]
+# relative to this file: the built frontend ships inside the Python package
+frontendDist = "./frontend"
+devUrl = "http://localhost:1420"
+beforeDevCommand = "npm run dev -- --port 1420 --strictPort"
+beforeBuildCommand = "npm run build -- --outDir src-python/scene_viewer/frontend --emptyOutDir"
+
+[[app.windows]]
+title = "Scene Viewer"
+width = 1280
+height = 800
+minWidth = 900
+minHeight = 600
+
+# What the built page may load: its own files, the calls to Python (ipc:) and the
+# files of `convertFileSrc()` (asset:). A script injected into the page (e.g. through
+# displayed HTML) cannot run or send data elsewhere. Add the sites you load, e.g.
+# `img-src 'self' https://i.ytimg.com`. See https://pytauri-next.vercel.app/guide/security
+[app.security]
+csp = "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+
+# the page loads the .glb files Python writes in the app cache, and nothing else
+[app.security.assetProtocol]
+enable = true
+scope = ["$APPCACHE/scenes/**"]
+
+[bundle]
+icon = ["icons/icon.png", "icons/icon.ico"]
+
+# open a model, choose where to save the video
+[plugins.dialog]
+
+# show the exported video in its folder
+[plugins.opener]
