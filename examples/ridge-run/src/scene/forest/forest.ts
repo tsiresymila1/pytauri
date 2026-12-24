@@ -14,6 +14,7 @@ import {
   transformNormalToView,
   uniform,
   uv,
+  vec3,
 } from "three/tsl";
 import type { Track } from "../../sim/track";
 import type { Assets } from "../assets";
@@ -103,7 +104,9 @@ function firMaterial(picture: THREE.Texture, range: "near" | "far") {
     alphaTest: 0.3,
   });
   const twig = texture(picture, uv());
-  material.colorNode = twig.rgb.mul(mix(0.75, 1.35, hash(instanceIndex)));
+  // a flat picture has no shade between its branches: darker, above all at the bottom
+  const depth = range === "near" ? vec3(1) : vec3(0.3, 0.42, 0.26).mul(uv().y.oneMinus().add(0.55));
+  material.colorNode = twig.rgb.mul(mix(0.75, 1.35, hash(instanceIndex))).mul(depth);
   // needles thinner than a pixel average out to nothing far away: thicken them
   const thicker = range === "near" ? positionView.z.negate().div(45).add(1).min(4) : float(1.4);
   material.opacityNode = twig.a.mul(thicker);

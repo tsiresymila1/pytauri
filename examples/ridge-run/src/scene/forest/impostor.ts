@@ -6,7 +6,7 @@ import type { Assets } from "../assets";
 import { firGeometry, HEIGHT } from "./firGeometry";
 
 const WIDTH = 8.4; // metres around the trunk
-const PIXELS = 256; // across
+const PIXELS = 384; // across
 
 /** The branches and their holes, without any light: the far trees are lit like the others. */
 export function photographFir(renderer: THREE.WebGPURenderer, { firTwigs }: Assets): THREE.Texture {
