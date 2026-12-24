@@ -14,6 +14,7 @@ import {
 } from "three/tsl";
 import { type Assets, type Photo, SHARPNESS } from "./assets";
 import type { ElementStates } from "./elementStates";
+import { styled } from "./look";
 import type { Section } from "./section";
 
 const SELECTION = 0x2f8cff;
@@ -53,7 +54,7 @@ export function realMaterial(
   }
   // a solid is closed: seeing the back of a face means looking into a cut
   const outside = frontFacing.or(section.cutting.not()).select(float(1), 0);
-  material.colorNode = mix(albedo, color(SELECTION), selected.mul(0.65)).mul(outside);
+  material.colorNode = mix(styled(albedo), color(SELECTION), selected.mul(0.65)).mul(outside);
   material.emissiveNode = color(CUT)
     .mul(outside.oneMinus())
     .add(color(SELECTION).mul(selected).mul(0.12).mul(outside));

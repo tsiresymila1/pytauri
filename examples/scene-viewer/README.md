@@ -15,7 +15,19 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 - **Sections and floor plans**, with the cut walls filled
 - **Distances** between two points; corners attract the pointer
 - **Sun study**: the real sun of any day at the place of the building
-- **Video**: a flight through viewpoints, saved as MP4
+- **Visit on foot**: up the stairs, through the doors, not through the walls
+- **Full screen**: only the building, for a presentation
+- **Photos** up to 4K, whatever the size of the window
+- **Films**: record what you do in the view, or fly through viewpoints, up to 4K, while the
+  sun goes from one hour to another
+- **Look**: lens, exposure, white model
+
+| Key | |
+|---|---|
+| V | visit on foot: arrows or W A S D, Shift to run, drag to look, double-click to go there |
+| F | full screen |
+| P, R | photo, record |
+| Escape | leave |
 
 The house that opens at the start is a real IFC file, written by `tools/sample_house.py`.
 
@@ -98,13 +110,13 @@ src-python/scene_viewer/
 │   ├── solids.py           # volumes: is a shape closed?
 │   ├── sun.py              # position of the sun
 │   ├── convert.py, demo.py # other files, the sample city
-│   └── video.py            # JPEG frames -> MP4
+│   └── photo.py, video.py  # a picture to a file, JPEG frames -> MP4
 ├── data/house.ifc          # made by tools/sample_house.py
 └── app.py, registry.py, errors.py
 src/
 ├── main.ts                 # connects everything
-├── scene/                  # the 3D: viewer, materials, section, picker, measures...
-├── panels/                 # tree, element, schedule, section, sun, video
+├── scene/                  # the 3D: viewer, materials, section, walk, recorder...
+├── panels/                 # tree, element, schedule, section, sun, look, media
 └── ui/                     # small helpers for the page
 ```
 
@@ -113,7 +125,7 @@ src/
 ```bash
 uv run pytauri-next test                         # quantities, sun, conversion, video
 npm run build -- --outDir src-python/scene_viewer/frontend --emptyOutDir
-uv run python e2e/drive.py scene_viewer          # the real app: select, measure, cut, export
+uv run python e2e/drive.py scene_viewer          # the real app: select, measure, cut, walk, film
 uv run pytauri-next build --smoke e2e/drive.py   # the same on the bundled app (macOS)
 ```
 

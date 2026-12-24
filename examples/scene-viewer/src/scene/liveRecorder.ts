@@ -1,0 +1,76 @@
+// Films the view while it is used: what is on the screen, without the panels.
+import * as api from "../client/apiClient";
+import { encode } from "./capture";
+import type { Viewer } from "./viewer";
+
+const FPS = 30;
+const WIDEST = 1920;
+const even = (n: number) => 2 * Math.round(n / 2); // H.264 wants it
+
+export class LiveRecorder {
+  private readonly viewer: Viewer;
+  private readonly copy = document.createElement("canvas");
+  private filming: Promise<void> | null = null;
+  private stopping = false;
+
+  constructor(viewer: Viewer) {
+    this.viewer = viewer;
+    viewer.onDraw.push(() => this.filming && this.grab());
+  }
+
+  get recording() {
+    return this.filming !== null;
+  }
+
+  /** `onTime` gets the seconds of film. `onStop` is called if it stops by itself. */
+  async start(path: string, onTime: (seconds: number) => void, onStop: (error: unknown) => void) {
+    const { width, height } = this.viewer.canvas;
+    const scale = Math.min(1, WIDEST / width);
+    Object.assign(this.copy, { width: even(width * scale), height: even(height * scale) });
+    await api.exportBegin({ path, fps: FPS });
+    this.stopping = false;
+    this.viewer.redraw(); // a still view must be drawn once to be filmed
+    this.filming = this.film(onTime);
+    this.filming.catch((error) => {
+      this.filming = null;
+      onStop(error);
+    });
+  }
+
+  /** Returns the path of the film. */
+  async stop(): Promise<string> {
+    this.stopping = true;
+    await this.filming;
+    this.filming = null;
+    return api.exportFinish();
+  }
+
+  /**
+   * The film keeps the time of the clock: when a picture took too long, it is there several
+   * times, as a slow screen would show it.
+   */
+  private async film(onTime: (seconds: number) => void) {
+    const start = performance.now();
+    const now = () => (performance.now() - start) / 1000;
+    let written = 0;
+    while (!this.stopping || written === 0) {
+      const picture = await encode(this.copy);
+      const due = Math.max(written + 1, Math.floor(now() * FPS));
+      for (; written < due; written++) await api.exportFrame(picture);
+      onTime(written / FPS);
+      const early = written / FPS - now();
+      if (early > 0) await new Promise((ok) => setTimeout(ok, early * 1000));
+    }
+  }
+
+  /** Right after a frame is drawn: later, WebGPU has cleared it. */
+  private grab() {
+    const { width, height } = this.copy;
+    const { canvas } = this.viewer;
+    const scale = Math.min(width / canvas.width, height / canvas.height);
+    const [w, h] = [canvas.width * scale, canvas.height * scale];
+    const context = this.copy.getContext("2d")!;
+    context.fillRect(0, 0, width, height); // black bars, if the window changed its shape
+    context.drawImage(canvas, (width - w) / 2, (height - h) / 2, w, h);
+  }
+}

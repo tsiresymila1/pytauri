@@ -14,7 +14,7 @@ type Day = Awaited<ReturnType<typeof api.sunDay>>;
 export class SunPanel {
   private readonly viewer: Viewer;
   private readonly date = byId<HTMLInputElement>("sun-date");
-  private readonly hour = byId<HTMLInputElement>("sun-hour");
+  private readonly slider = byId<HTMLInputElement>("sun-hour");
   private site: { name: string; latitude: number; north: number } = PARIS;
   private day: Day | null = null;
   private playing = false;
@@ -22,9 +22,9 @@ export class SunPanel {
   constructor(viewer: Viewer) {
     this.viewer = viewer;
     this.date.value = `${new Date().getFullYear()}-06-21`;
-    this.hour.value = String(START);
+    this.slider.value = String(START);
     this.date.onchange = () => void this.load();
-    this.hour.oninput = () => this.place();
+    this.slider.oninput = () => this.place();
     byId("sun-play").onclick = () => this.play();
   }
 
@@ -32,6 +32,16 @@ export class SunPanel {
     this.site = building?.site ?? PARIS;
     byId("sun-place").textContent = this.site.name;
     await this.load();
+  }
+
+  /** Solar time. */
+  get hour() {
+    return Number(this.slider.value);
+  }
+
+  set hour(value: number) {
+    this.slider.value = String(value);
+    this.place();
   }
 
   private async load() {
@@ -43,7 +53,7 @@ export class SunPanel {
   private place() {
     if (!this.day) return;
     const { positions, sunrise, sunset } = this.day;
-    const hour = Number(this.hour.value);
+    const { hour } = this;
     const at = (hour / 24) * (positions.length - 1);
     const [a, b] = [
       positions[Math.floor(at)],
@@ -68,8 +78,7 @@ export class SunPanel {
     const start = performance.now();
     const step = () => {
       const t = (performance.now() - start) / 1000 / DAY_SECONDS;
-      this.hour.value = String(from + (to - from) * Math.min(1, t));
-      this.place();
+      this.hour = from + (to - from) * Math.min(1, t);
       if (t < 1) requestAnimationFrame(step);
       else this.playing = false;
     };
@@ -77,7 +86,7 @@ export class SunPanel {
   }
 }
 
-function clock(hour: number) {
+export function clock(hour: number) {
   const minutes = Math.round(hour * 60);
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }

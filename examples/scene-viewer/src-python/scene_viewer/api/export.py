@@ -1,12 +1,15 @@
-"""Video export: the page renders each frame, Python encodes them into an MP4."""
+"""Photos and videos: the page renders each picture, Python writes it, or makes an MP4."""
 
 from pathlib import Path
+from urllib.parse import unquote
 
 from pydantic import BaseModel
+from pytauri.ipc import Headers
 from pytauri_wheel import InvokeException
 
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
+from scene_viewer.services import photo
 from scene_viewer.services.video import Recorder
 
 
@@ -46,5 +49,15 @@ def export_finish() -> str:
     recorder, _recorder = _recorder, None
     try:
         return str(recorder.close())
+    except SceneError as e:
+        raise InvokeException(str(e)) from None
+
+
+@commands.command()
+def photo_save(body: bytes, headers: Headers) -> str:
+    """The picture is the body, raw; `x-path`, percent-encoded, says where to write it."""
+    path = unquote(dict(headers).get(b"x-path", b"").decode())
+    try:
+        return str(photo.save(Path(path), body))
     except SceneError as e:
         raise InvokeException(str(e)) from None

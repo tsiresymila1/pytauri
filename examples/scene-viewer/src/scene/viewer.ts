@@ -4,11 +4,20 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { type Building, envelope } from "../building";
 import type { Assets } from "./assets";
-import { elementOf, ElementStates } from "./elementStates";
+import { boxOf } from "./bounds";
+import { ElementStates } from "./elementStates";
 import { Environment } from "./environment";
 import { realMaterial } from "./materials";
 import { picture } from "./picture";
 import { Section } from "./section";
+
+/** What moves the camera in place of the mouse: a walk, a flight. */
+export interface Driver {
+  /** Before each frame, drawn or not. */
+  step(seconds: number): void;
+  /** Something else takes the camera. */
+  stop(): void;
+}
 
 export class Viewer {
   readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 2000);
@@ -22,8 +31,11 @@ export class Viewer {
   readonly box = new THREE.Box3();
   /** Called after each frame that is drawn. */
   readonly onDraw: (() => void)[] = [];
-  /** Called before each frame, drawn or not, by what moves the camera. */
-  animate: (() => void) | null = null;
+  /** The height of the lawn. */
+  ground = 0;
+  /** Goes up when elements are hidden or shown. */
+  version = 0;
+  private driver: Driver | null = null;
   private readonly assets: Assets;
   private readonly renderer: THREE.WebGPURenderer;
   private readonly scene = new THREE.Scene();
@@ -58,6 +70,7 @@ export class Viewer {
   /** Load a .glb in place of the current model. */
   async load(url: string, building: Building | null, ground: number | null) {
     const { scene } = await new GLTFLoader().loadAsync(url);
+    this.drive(null);
     this.states = new ElementStates(building?.elements.length ?? 1);
     this.section.clear();
     this.replace(scene);
@@ -69,11 +82,13 @@ export class Viewer {
     });
     if (building) this.box.copy(boxOf(scene, envelope(building)));
     else this.box.setFromObject(scene);
-    this.environment.surround(this.box, ground ?? this.box.min.y - 0.01);
+    this.ground = ground ?? this.box.min.y - 0.01;
+    this.environment.surround(this.box, this.ground);
     this.lookAtModel();
   }
 
   lookAtModel() {
+    this.drive(null);
     const size = this.box.getSize(new THREE.Vector3()).length() || 1;
     const center = this.box.getCenter(new THREE.Vector3());
     const back = Math.max(1, 1.15 / this.camera.aspect); // further in a narrow window
@@ -89,11 +104,24 @@ export class Viewer {
 
   /** From above, the north at the top. */
   lookFromAbove() {
+    this.drive(null);
     const size = this.box.getSize(new THREE.Vector3());
     const center = this.box.getCenter(new THREE.Vector3());
     this.controls.target.copy(center);
     const height = Math.max(size.x / this.camera.aspect, size.z) * 1.45;
     this.camera.position.set(center.x, center.y + height, center.z + 0.01);
+    this.redraw();
+  }
+
+  /** Give the camera to this driver; `null`: back to the mouse. */
+  drive(driver: Driver | null) {
+    const before = this.driver;
+    this.driver = driver;
+    before?.stop();
+  }
+
+  set exposure(value: number) {
+    this.renderer.toneMappingExposure = value;
     this.redraw();
   }
 
@@ -104,6 +132,7 @@ export class Viewer {
 
   /** What hides or shows elements changes the shadows too. */
   redrawAll() {
+    this.version++;
     this.environment.refreshShadows();
     this.redraw();
   }
@@ -116,8 +145,12 @@ export class Viewer {
   }
 
   play() {
+    let last = performance.now();
     this.renderer.setAnimationLoop(() => {
-      if (this.animate) this.animate();
+      const now = performance.now();
+      const seconds = Math.min(0.1, (now - last) / 1000); // a pause is not a jump
+      last = now;
+      if (this.driver) this.driver.step(seconds);
       else this.controls.update();
       if (!this.stale) return;
       this.stale = false;
@@ -154,19 +187,4 @@ export class Viewer {
     this.model = model;
     this.scene.add(model);
   }
-}
-
-/** The box around some elements only. */
-function boxOf(model: THREE.Object3D, elements: Set<number>) {
-  const box = new THREE.Box3();
-  const point = new THREE.Vector3();
-  model.updateMatrixWorld(true);
-  model.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const { position } = o.geometry.attributes;
-    for (let i = 0; i < position.count; i++)
-      if (elements.has(elementOf(o, i)!))
-        box.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld));
-  });
-  return box;
 }

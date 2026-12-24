@@ -61,6 +61,16 @@ export async function exportFinish(
     return await pyInvoke("export_finish", body, options);
 }
 
+/**
+ * The picture is the body, raw; `x-path`, percent-encoded, says where to write it.
+ */
+export async function photoSave(
+    body: Commands["photo_save"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["photo_save"]["output"]> {
+    return await pyInvoke("photo_save", body, options);
+}
+
 export async function sceneOpen(
     body: Commands["scene_open"]["input"],
     options?: InvokeOptions

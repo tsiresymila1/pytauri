@@ -2,9 +2,10 @@
 import { save } from "pytauri-next/dialog";
 import { revealItemInDir } from "pytauri-next/opener";
 import type { CameraPath } from "../scene/cameraPath";
-import { byId, status } from "../ui/dom";
+import { button, byId, h, sizeOf, status } from "../ui/dom";
 import { exportVideo } from "../scene/videoExport";
 import type { Viewer } from "../scene/viewer";
+import { clock } from "./sunPanel";
 
 export class PathPanel {
   private readonly viewer: Viewer;
@@ -15,6 +16,10 @@ export class PathPanel {
     this.path = path;
     byId("add").onclick = () => {
       path.add();
+      this.refresh();
+    };
+    byId("around").onclick = () => {
+      path.turnAround();
       this.refresh();
     };
     byId("play").onclick = () => path.play(this.seconds);
@@ -33,7 +38,7 @@ export class PathPanel {
     bar.hidden = false;
     this.enable(false);
     try {
-      const video = { path: file, fps, seconds: this.seconds };
+      const video = { path: file, fps, seconds: this.seconds, size: sizeOf("video-size") };
       const out = await exportVideo(this.viewer, this.path, video, (done, total) => {
         bar.value = done / total;
         status(`Frame ${done} / ${total}`);
@@ -68,18 +73,14 @@ export class PathPanel {
   }
 
   private row(index: number) {
-    const go = button(`Viewpoint ${index + 1}`, () => this.path.goTo(index));
+    const { picture, hour } = this.path.viewpoints[index];
+    const go = button("", () => this.path.goTo(index));
+    go.append(picture, h("span", {}, `Viewpoint ${index + 1}`, h("small", {}, clock(hour))));
     const remove = button("×", () => {
       this.path.remove(index);
       this.refresh();
     });
     remove.setAttribute("aria-label", `Remove viewpoint ${index + 1}`);
-    const row = document.createElement("li");
-    row.append(go, remove);
-    return row;
+    return h("li", {}, go, remove);
   }
-}
-
-function button(text: string, onclick: () => void) {
-  return Object.assign(document.createElement("button"), { textContent: text, onclick });
 }

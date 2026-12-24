@@ -22,6 +22,12 @@
       <div id="stage">
         <canvas id="view"></canvas>
         <svg id="measures" aria-hidden="true"></svg>
+        <div id="bar" role="toolbar" aria-label="View">
+          <button id="walk" type="button" aria-pressed="false" title="Visit on foot (V)">Walk</button>
+          <button id="photo" type="button" title="Photo (P)">Photo</button>
+          <button id="record" type="button" aria-pressed="false" title="Film the view (R)">Record</button>
+          <button id="present" type="button" aria-pressed="false" title="Full screen (F), Escape to leave">Full screen</button>
+        </div>
       </div>
       <aside>
         <div id="tabs" role="tablist" aria-label="Panels">
@@ -29,7 +35,8 @@
           <button role="tab" aria-controls="schedule">Schedule</button>
           <button role="tab" aria-controls="section">Section</button>
           <button role="tab" aria-controls="sun">Sun</button>
-          <button role="tab" aria-controls="video">Video</button>
+          <button role="tab" aria-controls="look">Look</button>
+          <button role="tab" aria-controls="video">Media</button>
         </div>
         <section id="details" role="tabpanel"><div id="details-content"></div></section>
         <section id="schedule" role="tabpanel">
@@ -57,10 +64,38 @@
             </tbody>
           </table>
         </section>
+        <section id="look" role="tabpanel">
+          <label>Lens <output id="lens-value"></output>
+            <input id="lens" type="range" min="14" max="85" step="1" value="29" />
+          </label>
+          <label>Exposure <output id="exposure-value"></output>
+            <input id="exposure" type="range" min="-2" max="2" step="0.1" value="0" />
+          </label>
+          <label>White model <input id="white" type="checkbox" /></label>
+        </section>
         <section id="video" role="tabpanel">
-          <p class="hint">Turn to a viewpoint, then add it. The video flies through them in order.</p>
+          <h2>Photo</h2>
+          <label>Size
+            <select id="photo-size">
+              <option value="1920x1080">Full HD</option>
+              <option value="3840x2160" selected>4K</option>
+              <option value="2160x2160">Square</option>
+              <option value="1080x1920">Portrait</option>
+            </select>
+          </label>
+          <button id="photo-save" type="button">Take a photo…</button>
+          <h2>Video</h2>
+          <p class="hint">Turn to a viewpoint, then add it. The video flies through them in order, and the sun goes from the hour of one to the next.</p>
           <ol id="keys"></ol>
           <button id="add" type="button">Add this viewpoint</button>
+          <button id="around" type="button">Turn around the building</button>
+          <label>Size
+            <select id="video-size">
+              <option value="1280x720">HD</option>
+              <option value="1920x1080" selected>Full HD</option>
+              <option value="3840x2160">4K</option>
+            </select>
+          </label>
           <label>Duration, seconds <input id="duration" type="number" min="1" max="120" value="8" /></label>
           <label>Images per second <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
           <button id="play" type="button">Play</button>

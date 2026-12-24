@@ -91,6 +91,10 @@ export interface Commands {
     input: void | undefined;
     output: RootModelStr;
   };
+  photo_save: {
+    input: ArrayBuffer;
+    output: RootModelStr;
+  };
   scene_open: {
     input: OpenIn;
     output: SceneInfo;

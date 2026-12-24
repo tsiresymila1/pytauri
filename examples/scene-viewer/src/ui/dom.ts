@@ -4,6 +4,12 @@ export const byId = <T extends Element = HTMLElement>(id: string) =>
 /** The line at the bottom of the window. */
 export const status = (text: string) => void (byId("status").textContent = text);
 
+/** The size written in a <select>: "1920x1080". */
+export function sizeOf(select: string) {
+  const [width, height] = byId<HTMLSelectElement>(select).value.split("x").map(Number);
+  return { width, height };
+}
+
 type Child = Node | string;
 
 /** `h("li", { className: "row" }, "text")` */

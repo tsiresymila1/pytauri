@@ -39,11 +39,11 @@ export function listenToPointer(
   viewer.canvas.onpointerup = (e) => {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < STILL) click(e.clientX, e.clientY);
   };
-  addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (measuring) setMeasuring(false);
-    else selection.set(null);
-  });
   viewer.onDraw.push(() => measures.draw());
-  return { reset: () => setMeasuring(false) };
+  return {
+    get on() {
+      return measuring;
+    },
+    set: setMeasuring,
+  };
 }

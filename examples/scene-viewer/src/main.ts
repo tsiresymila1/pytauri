@@ -5,7 +5,10 @@ import { open } from "pytauri-next/dialog";
 import { type Building, type OpenScene, Selection } from "./building";
 import * as api from "./client/apiClient";
 import { DetailsPanel } from "./panels/detailsPanel";
+import { LookPanel } from "./panels/lookPanel";
 import { PathPanel } from "./panels/pathPanel";
+import { PhotoPanel } from "./panels/photoPanel";
+import { RecordButton } from "./panels/recordButton";
 import { SchedulePanel } from "./panels/schedulePanel";
 import { SectionPanel } from "./panels/sectionPanel";
 import { SunPanel } from "./panels/sunPanel";
@@ -18,7 +21,10 @@ import { Viewer } from "./scene/viewer";
 import "./style.css";
 import { byId, status } from "./ui/dom";
 import { listenToPointer } from "./ui/pointer";
+import { Presentation } from "./ui/presentation";
+import { listenToKeys } from "./ui/shortcuts";
 import { Tabs } from "./ui/tabs";
+import { WalkButton } from "./ui/walkButton";
 
 const MAX_FACES = 300_000;
 // .pln and .bpn cannot be read: choosing one tells how to export it from ArchiCAD
@@ -50,8 +56,24 @@ async function start() {
   const schedule = new SchedulePanel();
   const section = new SectionPanel(viewer);
   const sun = new SunPanel(viewer);
-  const path = new CameraPath(viewer);
+  const path = new CameraPath(viewer, sun);
   const video = new PathPanel(viewer, path);
+  const photo = new PhotoPanel(viewer);
+  const record = new RecordButton(viewer);
+  const walk = new WalkButton(viewer, picker);
+  const presentation = new Presentation();
+  new LookPanel(viewer);
+  byId("photo").onclick = () => photo.ask();
+  listenToKeys(
+    {
+      f: () => presentation.set(!presentation.on),
+      v: () => walk.set(!walk.on),
+      p: () => byId("photo").click(),
+      r: () => record.toggle(),
+    },
+    [pointer, walk, presentation],
+    () => selection.set(null),
+  );
 
   selection.onChange((element) => {
     viewer.states.select(element?.id ?? null);
@@ -63,7 +85,8 @@ async function start() {
     status("Loading…");
     const building = scene.building ?? null;
     await viewer.load(convertFileSrc(scene.path), building, building && groundLevel(building));
-    pointer.reset();
+    pointer.set(false);
+    walk.show(building);
     details.open(scene);
     selection.reset(building?.elements ?? []);
     tree.show(building);
@@ -93,7 +116,8 @@ async function start() {
 
   // for e2e/drive.py, which cannot answer the native dialogs
   const exportVideo = (file: string) => video.export(file);
-  Object.assign(window, { sceneViewer: { exportVideo, viewer, picker, selection, section } });
+  const tools = { viewer, picker, selection, section, photo, record, walk, presentation };
+  Object.assign(window, { sceneViewer: { exportVideo, ...tools } });
 }
 
 /** Under the storey that is closest to zero: others are cellars. `null`: under the whole model. */

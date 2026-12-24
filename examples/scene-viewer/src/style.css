@@ -323,5 +323,66 @@ td {
 }
 #keys li button:first-child {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
   text-align: left;
+}
+#keys canvas {
+  width: 80px;
+  border-radius: 3px;
+}
+#keys small {
+  display: block;
+  color: var(--quiet);
+}
+
+#bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  background: var(--panel);
+  border-radius: 9px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.25);
+  transition: opacity 0.3s;
+}
+#bar button {
+  border-color: transparent;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#record[aria-pressed="true"] {
+  background: #c62f2f;
+}
+
+.presenting :is(header, nav, aside, #backend) {
+  display: none;
+}
+.presenting main {
+  grid-template-columns: 1fr;
+}
+.presenting {
+  grid-template-rows: 1fr;
+}
+.presenting footer {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  border: 0;
+  border-radius: 7px;
+  transition: opacity 0.3s;
+}
+.presenting footer:has(#status:empty) {
+  display: none;
+}
+.resting :is(#bar, footer) {
+  opacity: 0;
+}
+.resting #view {
+  cursor: none;
 }
