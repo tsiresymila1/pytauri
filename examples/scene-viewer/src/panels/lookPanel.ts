@@ -4,7 +4,8 @@ import type { Viewer } from "../scene/viewer";
 import { byId } from "../ui/dom";
 
 export class LookPanel {
-  constructor(viewer: Viewer) {
+  /** `onLife`: movement was stopped or started. */
+  constructor(viewer: Viewer, onLife: () => void) {
     slider("lens", (millimetres) => {
       setLens(viewer.camera, millimetres);
       viewer.redraw();
@@ -14,6 +15,11 @@ export class LookPanel {
       viewer.exposure = stops;
       return stops > 0 ? `+${stops}` : String(stops);
     });
+    const life = byId<HTMLInputElement>("life");
+    life.onchange = () => {
+      viewer.life.on = life.checked;
+      onLife();
+    };
     const white = byId<HTMLInputElement>("white");
     white.onchange = () => {
       setWhiteModel(white.checked);

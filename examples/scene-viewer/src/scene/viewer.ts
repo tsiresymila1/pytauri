@@ -10,6 +10,7 @@ import { Framing } from "./framing";
 import { ElementStates } from "./elementStates";
 import { Environment } from "./environment";
 import { FREE, realMaterial } from "./materials";
+import { Life } from "./life";
 import { Pace } from "./pace";
 import { Picture } from "./picture";
 import { Triangles } from "./triangles";
@@ -31,6 +32,7 @@ export class Viewer {
   readonly canvas: HTMLCanvasElement;
   readonly section = new Section();
   readonly environment: Environment;
+  readonly life = new Life();
   readonly framing: Framing;
   states = new ElementStates(1);
   model = new THREE.Group();
@@ -194,8 +196,10 @@ export class Viewer {
       this.framing.slide(seconds);
       this.still += seconds;
       const { weather } = this.environment;
-      if (weather.moving) {
+      if (weather.moving || this.life.moving) {
         weather.step(seconds);
+        this.life.step(seconds);
+        if (this.life.moving) this.environment.refreshShadows();
         this.stale = true;
       }
       if (this.stale) {

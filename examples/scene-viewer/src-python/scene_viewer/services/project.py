@@ -32,6 +32,7 @@ class PlacedObject(BaseModel):
     size: Size = (1, 1, 1)
     power: float = 1  # of a lamp
     warmth: float = 3000
+    way: list[Point] = []  # where it goes, by itself
 
 
 class Paint(BaseModel):

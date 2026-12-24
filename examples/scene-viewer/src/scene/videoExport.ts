@@ -23,6 +23,8 @@ export async function exportVideo(
     for (let i = 0; i < total; i++) {
       cameraPath.seek((i / (total - 1)) * cameraPath.seconds);
       viewer.environment.weather.step(1 / fps);
+      viewer.life.step(1 / fps);
+      if (viewer.life.moving) viewer.environment.refreshShadows();
       const frame = await capture(viewer, copy, "image/jpeg", PICTURES);
       await api.exportFrame(frame); // raw bytes: no JSON, no base64
       onProgress(i + 1, total);

@@ -6,7 +6,7 @@ import { Painting } from "./painting";
 import { DetailsPanel } from "./panels/detailsPanel";
 import { LookPanel } from "./panels/lookPanel";
 import { MaterialsPanel } from "./panels/materialsPanel";
-import { ObjectsPanel } from "./panels/objectsPanel";
+import { type Hand, ObjectsPanel } from "./panels/objectsPanel";
 import { FilmDock } from "./panels/filmDock";
 import { PosePanel } from "./panels/posePanel";
 import { PhotoPanel } from "./panels/photoPanel";
@@ -23,9 +23,12 @@ import { Measures } from "./scene/measure";
 import { Objects } from "./scene/objects";
 import { Painter } from "./scene/painter";
 import { Picker } from "./scene/picker";
+import { placed } from "./scene/placed";
 import { lampPlaces } from "./scene/rooms";
 import { Shaper } from "./scene/shaper";
+import { neighbourhood } from "./scene/streets";
 import type { Viewer } from "./scene/viewer";
+import { BrushTool } from "./tools/brushTool";
 import { Gizmo } from "./tools/gizmo";
 import { Grip } from "./tools/grip";
 import { MeasureTool } from "./tools/measureTool";
@@ -34,6 +37,7 @@ import { PlaceTool } from "./tools/placeTool";
 import { SelectTool } from "./tools/select";
 import { Toolbox } from "./tools/toolbox";
 import { byId, status } from "./ui/dom";
+import { WayTool } from "./tools/wayTool";
 import { Layout } from "./ui/layout";
 import { Presentation } from "./ui/presentation";
 import { Tabs } from "./ui/tabs";
@@ -42,7 +46,8 @@ import { Visibility } from "./visibility";
 
 const FADE = 260; // milliseconds: see `.changing` in layout.css
 
-export type ToolName = "select" | "slide" | "turn" | "zoom" | "measure" | "paint" | "place";
+export type ToolName =
+  "select" | "slide" | "turn" | "zoom" | "measure" | "paint" | "place" | "brush" | "way";
 
 export class App {
   readonly viewer: Viewer;
@@ -68,6 +73,7 @@ export class App {
   building: Building | null = null;
   private readonly parts: Parts;
   private readonly place: PlaceTool;
+  private readonly brush: BrushTool;
   private readonly path: CameraPath;
   private readonly details: DetailsPanel;
   private readonly tree: TreePanel;
@@ -95,7 +101,7 @@ export class App {
     this.photo = new PhotoPanel(viewer);
     this.record = new RecordButton(viewer);
     this.walk = new WalkButton(viewer);
-    new LookPanel(viewer);
+    new LookPanel(viewer, () => this.objects.update());
     new PosePanel(this.editing);
     this.layout = new Layout(viewer, this.tabs);
     const { objects, painter, shaper, visibility, path, weather } = this;
@@ -107,6 +113,9 @@ export class App {
     const measures = new Measures(this.picker, byId<SVGSVGElement>("measures"));
     const paint = new PaintTool(this.picker, this.painter, this.painting);
     this.place = new PlaceTool(this.picker, this.objects, this.editing);
+    this.brush = new BrushTool(viewer, this.picker, this.objects, this.editing);
+    const way = new WayTool(viewer, this.picker, this.editing);
+    way.onDone = () => this.toolbox.set("select");
     this.toolbox = new Toolbox<ToolName>(
       viewer,
       {
@@ -117,14 +126,16 @@ export class App {
         measure: new MeasureTool(this.picker, measures),
         paint,
         place: this.place,
+        brush: this.brush,
+        way,
       },
       "select",
     );
     const materials = new MaterialsPanel(paint, () => this.toolbox.set("paint"));
-    new ObjectsPanel(
-      (kind) => this.take(kind),
-      () => void this.lightRooms(),
-    );
+    new ObjectsPanel((kind, hand) => this.take(kind, hand), this.brush, {
+      lamps: () => void this.lightRooms(),
+      neighbours: () => void this.surround(),
+    });
 
     viewer.onDraw.push(() => measures.draw());
     select.onOpen = (e) => this.approach(e);
@@ -218,13 +229,22 @@ export class App {
     this.editing.choose(null);
   }
 
-  private take(kind: string) {
-    this.toolbox.set("place");
+  private take(kind: string, hand: Hand = "one") {
+    const tool = hand === "one" ? this.place : this.brush;
+    if (hand !== "one") this.brush.stroke = hand;
+    this.toolbox.set(hand === "one" ? "place" : "brush");
     status("Loading the object…");
-    this.place.take(kind).catch((e) => {
+    tool.take(kind).catch((e) => {
       this.toolbox.set("select");
       status(`This object cannot be opened: ${e}`);
     });
+  }
+
+  /** The building in a street. */
+  async surround() {
+    status("Building the street…");
+    await this.editing.addAll(neighbourhood(this.viewer));
+    status("A street, neighbours and passers-by. One undo takes them all away.");
   }
 
   /** A lamp under the ceiling of each room. */
@@ -233,7 +253,7 @@ export class App {
     const { box } = this.viewer;
     const places = lampPlaces(this.viewer, floors.length ? floors : [box.min.y]);
     if (!places.length) return status("No closed room was found.");
-    await this.editing.addAll("lamp:bulb", places);
+    await this.editing.addAll(places.map((position) => placed("lamp:bulb", { position })));
     status(`${places.length} rooms have a lamp. They show at night: see Sky.`);
   }
 

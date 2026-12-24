@@ -86,6 +86,15 @@
         <div id="details-content" class="text"></div>
       </section>
       <section id="objects" role="tabpanel">
+        <div id="hands" class="chips three" role="radiogroup" aria-label="How to put them"></div>
+        <div id="brush" class="stack" hidden>
+          <label>Brush <output id="brush-radius-value"></output>
+            <input id="brush-radius" type="range" min="0.5" max="12" step="0.5" value="2.5" />
+          </label>
+          <label>Apart <output id="brush-spacing-value"></output>
+            <input id="brush-spacing" type="range" min="50" max="400" step="10" value="100" />
+          </label>
+        </div>
         <div id="library" class="stack"></div>
         <button id="object-file" type="button">From a file…</button>
       </section>
@@ -127,6 +136,7 @@
         <label>Exposure <output id="exposure-value"></output>
           <input id="exposure" type="range" min="-2" max="2" step="0.1" value="0" />
         </label>
+        <label class="switch">Movement <input id="life" type="checkbox" checked /></label>
         <label class="switch">White model <input id="white" type="checkbox" /></label>
       </section>
       <section id="section" role="tabpanel">

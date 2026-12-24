@@ -1,13 +1,13 @@
 // Puts objects around the building: one follows the pointer until the click.
 import * as THREE from "three/webgpu";
 import type { Editing } from "../editing";
-import type { Objects, Placed } from "../scene/objects";
+import type { Objects } from "../scene/objects";
+import { type Placed, placed } from "../scene/placed";
 import type { Picker } from "../scene/picker";
 import { isLamp } from "../scene/shapes";
 import { status } from "../ui/dom";
+import { someWay, varied } from "./scatter";
 import type { Tool } from "./tool";
-
-const VARIED = ["tree", "wide-tree"]; // two trees are never the same
 
 export class PlaceTool implements Tool {
   readonly cursor = "copy";
@@ -29,15 +29,10 @@ export class PlaceTool implements Tool {
   async take(kind: string) {
     await this.objects.prepare(kind);
     this.drop();
-    const varied = VARIED.includes(kind);
-    this.ghost = {
-      kind,
+    this.ghost = placed(kind, {
       position: new THREE.Vector3(0, -1000, 0), // out of sight until the pointer comes
-      turn: varied ? Math.random() * 2 * Math.PI : 0,
-      size: new THREE.Vector3(1, 1, 1).multiplyScalar(varied ? 0.85 + Math.random() * 0.3 : 1),
-      power: 1,
-      warmth: 3000,
-    };
+      ...(varied(kind) && someWay()),
+    });
     this.objects.add(this.ghost);
     status("Click where it goes. Hold Shift to put several.");
   }

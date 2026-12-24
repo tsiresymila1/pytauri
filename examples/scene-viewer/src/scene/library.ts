@@ -1,4 +1,6 @@
 // What can be put around a building. The models are in assets/library.
+import { PLANTS } from "./plants";
+import { STREETS } from "./streets";
 import { LAMPS, SHAPES, shapeOf } from "./shapes";
 
 const MODELS = import.meta.glob<string>("../assets/library/*.glb", {
@@ -21,6 +23,7 @@ export const GROUPS: { name: string; kinds: Record<string, string> }[] = [
       hedge: "Hedge",
       "potted-plant": "Potted plant",
       planter: "Planter",
+      ...PLANTS,
     },
   },
   {
@@ -56,7 +59,7 @@ export const GROUPS: { name: string; kinds: Record<string, string> }[] = [
   },
 ];
 
-GROUPS.push({ name: "Shapes", kinds: SHAPES });
+GROUPS.push({ name: "Surroundings", kinds: STREETS }, { name: "Shapes", kinds: SHAPES });
 
 /** The kind of a model of the user: "file:/a/chair.glb". */
 export const FILE = "file:";

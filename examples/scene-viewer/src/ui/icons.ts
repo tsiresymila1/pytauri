@@ -1,6 +1,14 @@
 // The icons, from lucide.dev (ISC licence): `<button data-icon="ruler">`.
 import {
+  Brush,
   createElement,
+  Flower2,
+  Grid2x2,
+  MapPin,
+  Milestone,
+  Route,
+  Rows3,
+  Sprout,
   Aperture,
   Armchair,
   Box,
@@ -51,6 +59,14 @@ import {
 } from "lucide";
 
 const ICONS = {
+  road: Milestone,
+  crossing: Grid2x2,
+  brush: Brush,
+  grass: Sprout,
+  flower: Flower2,
+  row: Rows3,
+  single: MapPin,
+  way: Route,
   add: Plus,
   aperture: Aperture,
   armchair: Armchair,

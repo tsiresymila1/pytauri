@@ -8,6 +8,7 @@ import { App } from "./app";
 import type { OpenScene } from "./building";
 import * as api from "./client/apiClient";
 import { loadAssets } from "./scene/assets";
+import { canMove } from "./scene/life";
 import { Viewer } from "./scene/viewer";
 import { type Command, IS_MAC, keysOf } from "./ui/commands";
 import { byId, status } from "./ui/dom";
@@ -107,6 +108,13 @@ async function start() {
   Object.assign(window, { sceneViewer: app, keepFilm, openFile }); // for e2e/steps.js
 }
 
+/** People and cars go where one draws. */
+function sendOff(app: App) {
+  const { object } = app.editing;
+  if (object && canMove(object.kind)) app.toolbox.set("way");
+  else status("Only people and cars go somewhere.");
+}
+
 /** The buttons and the keys of the commands. */
 function connect(app: App, commands: Command[]) {
   const { history } = app.editing;
@@ -115,6 +123,7 @@ function connect(app: App, commands: Command[]) {
   const context = new ContextBar(editing, app.gizmo, [
     { name: "Change the material (B)", icon: "paint", run: () => app.toolbox.set("paint") },
     { name: "Make a copy (D)", icon: "copy", run: () => editing.duplicate() },
+    { name: "Give it a way to go", icon: "way", run: () => sendOff(app) },
     { name: "Back to the file", icon: "restore", run: () => editing.restore() },
     { name: "Remove (⌫)", icon: "remove", run: () => editing.remove() },
   ]);

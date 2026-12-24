@@ -63,6 +63,9 @@ output {
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
 }
+.chips.three {
+  grid-template-columns: repeat(3, 1fr);
+}
 .chips button {
   flex-direction: column;
   gap: 4px;

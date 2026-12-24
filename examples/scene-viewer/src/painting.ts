@@ -1,7 +1,8 @@
 // Giving other materials to the building and to simple shapes. It can be undone.
 import type { History } from "./history";
 import type { Finish } from "./scene/finishes";
-import type { Objects, Placed } from "./scene/objects";
+import type { Objects } from "./scene/objects";
+import type { Placed } from "./scene/placed";
 import type { Painter, Part } from "./scene/painter";
 import { isShape, withFinish } from "./scene/shapes";
 

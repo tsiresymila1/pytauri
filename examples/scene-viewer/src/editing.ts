@@ -2,7 +2,8 @@
 import * as THREE from "three/webgpu";
 import type { Element } from "./building";
 import { History } from "./history";
-import type { Objects, Placed } from "./scene/objects";
+import type { Objects } from "./scene/objects";
+import { type Placed, placed } from "./scene/placed";
 import { ELEMENT } from "./scene/shapes";
 import { type Change, type Shaper, unchanged } from "./scene/shaper";
 import type { Visibility } from "./visibility";
@@ -128,9 +129,9 @@ export class Editing {
     });
   }
 
-  async add(kind: string, pose: Pose, lamp: Lamp = { power: 1, warmth: 3000 }): Promise<Placed> {
+  async add(kind: string, pose: Pose, lamp: Partial<Lamp> = {}): Promise<Placed> {
     await this.objects.prepare(kind);
-    const object = { kind, ...copyOf(pose), ...lamp };
+    const object = placed(kind, { ...copyOf(pose), ...lamp });
     this.history.do({
       apply: () => this.objects.add(object),
       revert: () => this.forget(object),
@@ -139,21 +140,31 @@ export class Editing {
   }
 
   /** Several at once, undone at once. */
-  async addAll(kind: string, positions: THREE.Vector3[]) {
-    await this.objects.prepare(kind);
-    const size = new THREE.Vector3(1, 1, 1);
-    const added = positions.map((p) => ({
-      kind,
-      position: p,
-      turn: 0,
-      size,
-      power: 1,
-      warmth: 3000,
-    }));
+  async addAll(added: Placed[]) {
+    for (const kind of new Set(added.map((o) => o.kind))) await this.objects.prepare(kind);
+    const mine = new Set(added);
     this.history.do({
       apply: () => this.objects.set([...this.objects.all, ...added]),
-      revert: () => this.objects.set(this.objects.all.filter((o) => !added.includes(o))),
+      revert: () => this.objects.set(this.objects.all.filter((o) => !mine.has(o))),
     });
+  }
+
+  removeAll(objects: Placed[]) {
+    const gone = new Set(objects);
+    this.history.do({
+      apply: () => this.objects.set(this.objects.all.filter((o) => !gone.has(o))),
+      revert: () => this.objects.set([...this.objects.all, ...objects]),
+    });
+  }
+
+  /** Where an object goes, by itself. Less than two points: it stays. */
+  send(object: Placed, way: THREE.Vector3[]) {
+    const before = object.way;
+    const set = (points: THREE.Vector3[]) => {
+      object.way = points;
+      this.objects.update();
+    };
+    this.history.do({ apply: () => set(way), revert: () => set(before) });
   }
 
   /** What is selected goes away: objects for good, elements are hidden. */
@@ -186,7 +197,8 @@ export class Editing {
     const beside = x < z ? [cos, -sin] : [sin, cos];
     const far = Math.min(x, z) + 0.5;
     pose.position.add(new THREE.Vector3(beside[0] * far, 0, beside[1] * far));
-    this.choose(await this.add(kind, pose, chosen ?? undefined));
+    const { power, warmth } = chosen ?? placed(kind);
+    this.choose(await this.add(kind, pose, { power, warmth }));
   }
 
   /** Of a lamp. `done`: the slider was released. */

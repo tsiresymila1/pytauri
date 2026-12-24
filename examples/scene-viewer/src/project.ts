@@ -4,6 +4,7 @@ import * as api from "./client/apiClient";
 import type { CameraPath } from "./scene/cameraPath";
 import type { Objects } from "./scene/objects";
 import type { Painter } from "./scene/painter";
+import { placed } from "./scene/placed";
 import type { Shaper } from "./scene/shaper";
 import type { Kind } from "./scene/weather";
 import type { Visibility } from "./visibility";
@@ -78,13 +79,14 @@ export class Project {
   private content(): Saved {
     const { objects, painter, shaper, visibility, path, weather, guids } = this.parts;
     return {
-      objects: objects.all.map(({ kind, position, turn, size, power, warmth }) => ({
+      objects: objects.all.map(({ kind, position, turn, size, power, warmth, way }) => ({
         kind,
         position: point(position),
         turn,
         size: point(size),
         power,
         warmth,
+        way: way.map(point),
       })),
       paints: painter.paints,
       hidden: [...visibility.hidden].map((id) => guids[id]),
@@ -118,14 +120,16 @@ export class Project {
     parts.objects.set(
       objects
         .filter((o) => !missing.has(o.kind))
-        .map(({ kind, position, turn, size = [1, 1, 1], power = 1, warmth = 3000 }) => ({
-          kind,
-          position: vector(position),
-          turn,
-          size: vector(size),
-          power,
-          warmth,
-        })),
+        .map(({ kind, position, turn, size = [1, 1, 1], power, warmth, way = [] }) =>
+          placed(kind, {
+            position: vector(position),
+            turn,
+            size: vector(size),
+            power: power ?? 1,
+            warmth: warmth ?? 3000,
+            way: way.map(vector),
+          }),
+        ),
     );
     parts.painter.set(new Map(paints.map((p) => [`${p.material}\n${p.guid}`, p.finish])));
     const ids = new Map(parts.guids.map((guid, id) => [guid, id]));

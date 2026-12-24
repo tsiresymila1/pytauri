@@ -73,6 +73,7 @@ export type Turn = number;
 export type Size = [unknown, unknown, unknown];
 export type Power = number;
 export type Warmth = number;
+export type Way = [unknown, unknown, unknown][];
 export type Objects = PlacedObject[];
 export type Material2 = string;
 export type Guid2 = string;
@@ -301,6 +302,7 @@ export interface PlacedObject {
   size?: Size;
   power?: Power;
   warmth?: Warmth;
+  way?: Way;
   [k: string]: unknown;
 }
 export interface Paint {

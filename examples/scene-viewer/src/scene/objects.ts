@@ -7,30 +7,23 @@ import { styled } from "./look";
 import { finishOf } from "./finishes";
 import { type Lamp, roomAround } from "./lamps";
 import { finishMaterial, FREE } from "./materials";
+import { GAIT, type Life, sways, walks } from "./life";
 import { loadModel } from "./model";
+import { matrixOf, type Placed } from "./placed";
 import { ELEMENT, finishIdOf, isLamp, isShape } from "./shapes";
 import type { Viewer } from "./viewer";
 
-export type Placed = {
-  kind: string;
-  position: THREE.Vector3;
-  turn: number;
-  size: THREE.Vector3;
-  /** Of a lamp: see `Lamp`. */
-  power: number;
-  warmth: number;
-};
 type Drawn = { meshes: THREE.InstancedMesh[]; box: THREE.Box3; parts: THREE.Mesh[] };
 
 const FRAME = 0xffc331;
 const STREET = { kind: "street-lamp", height: 3.45, power: 6, warmth: 2900 }; // it lights too
-const UP = new THREE.Vector3(0, 1, 0);
 
 export class Objects {
   private items: Placed[] = [];
   /** What the lamps were last set for. */
   private lit: { lamps: string; triangles: Triangles | null } = { lamps: "", triangles: null };
   private readonly viewer: Viewer;
+  private readonly life: Life;
   private readonly elements: (guid: string) => THREE.Mesh[];
   private readonly kinds = new Map<string, Promise<Drawn>>();
   private readonly ready = new Map<string, Drawn>();
@@ -40,6 +33,8 @@ export class Objects {
   constructor(viewer: Viewer, elements: (guid: string) => THREE.Mesh[]) {
     this.viewer = viewer;
     this.elements = elements;
+    this.life = viewer.life;
+    this.life.onStep = () => this.live();
     this.frame.visible = false;
     viewer.extras.add(this.frame);
   }
@@ -115,8 +110,16 @@ export class Objects {
     this.update();
   }
 
+  /** What is on its way goes on. */
+  private live() {
+    for (const [kind, drawn] of this.ready)
+      if (this.items.some((item) => item.kind === kind && item.way.length))
+        this.arrange(kind, drawn);
+  }
+
   /** After an object was moved. */
   update() {
+    this.life.busy = this.items.some((item) => item.way.length > 1);
     for (const [kind, drawn] of this.ready) this.arrange(kind, drawn);
     this.viewer.redrawAll();
   }
@@ -151,8 +154,15 @@ export class Objects {
     for (const mesh of drawn.meshes) {
       mesh.count = own.length;
       mesh.visible = own.length > 0;
-      own.forEach((item, i) => mesh.setMatrixAt(i, matrixOf(item)));
+      const gait = mesh.geometry.getAttribute(GAIT);
+      own.forEach((item, i) => {
+        const now = this.life.on ? this.life.place(item) : null;
+        const pose = now ? { ...item, ...now } : item;
+        mesh.setMatrixAt(i, matrixOf(pose));
+        gait?.setXYZW(i, ...this.life.gait(pose, now && now.walked));
+      });
       mesh.instanceMatrix.needsUpdate = true;
+      if (gait) gait.needsUpdate = true;
       mesh.boundingSphere = null; // computed again by the next click
     }
   }
@@ -163,7 +173,13 @@ export class Objects {
       mesh.dispose();
     }
     drawn.meshes = drawn.parts.map(({ geometry, material }) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, Math.max(8, own.length * 2));
+      const room = Math.max(8, own.length * 2);
+      const mesh = new THREE.InstancedMesh(geometry, material, room);
+      if (walks(kind))
+        geometry.setAttribute(
+          GAIT,
+          new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4),
+        );
       mesh.castShadow = mesh.receiveShadow = !isLamp(kind);
       mesh.frustumCulled = false;
       mesh.userData.kind = kind;
@@ -176,19 +192,29 @@ export class Objects {
     const copy = kind.startsWith(ELEMENT);
     const parts = copy ? this.elements(kind.slice(ELEMENT.length)) : await loadModel(kind);
     const box = new THREE.Box3();
-    for (const part of parts) {
-      part.geometry.computeBoundingBox();
-      box.union(part.geometry.boundingBox!);
-      if (!copy) part.material = this.dress(kind, part.material as THREE.MeshStandardMaterial);
+    for (const { geometry } of parts) {
+      geometry.computeBoundingBox();
+      box.union(geometry.boundingBox!);
     }
+    for (const part of copy ? [] : parts)
+      part.material = this.dress(kind, box.max.y, part.material as THREE.MeshStandardMaterial);
     const drawn = { meshes: [], box, parts };
     this.ready.set(kind, drawn);
     return drawn;
   }
 
-  private dress(kind: string, material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial) {
+  private dress(
+    kind: string,
+    height: number,
+    material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial,
+  ) {
     if (material instanceof THREE.MeshBasicMaterial) return material; // the glow of a lamp
-    if (!isShape(kind)) return this.material(material);
+    if (!isShape(kind)) {
+      const made = this.material(material);
+      if (walks(kind)) made.positionNode = this.life.walking(height);
+      if (sways(kind)) made.positionNode = this.life.swaying(height);
+      return made;
+    }
     const finish = finishOf(finishIdOf(kind)) ?? finishOf("plaster")!;
     return finishMaterial(finish, { ...FREE, ...this.place }, () => this.viewer.redraw());
   }
@@ -210,12 +236,4 @@ export class Objects {
     material.maskNode = section.kept;
     return material;
   }
-}
-
-function matrixOf({ position, turn, size }: Placed) {
-  return new THREE.Matrix4().compose(
-    position,
-    new THREE.Quaternion().setFromAxisAngle(UP, turn),
-    size,
-  );
 }

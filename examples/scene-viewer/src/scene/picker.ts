@@ -1,7 +1,8 @@
 // What is under the pointer: an element or an object, the point, and the nearest corner.
 import * as THREE from "three/webgpu";
 import { elementOf } from "./elementStates";
-import type { Objects, Placed } from "./objects";
+import type { Objects } from "./objects";
+import type { Placed } from "./placed";
 import type { Viewer } from "./viewer";
 
 const SNAP = 14; // pixels
