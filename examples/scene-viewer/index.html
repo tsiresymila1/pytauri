@@ -8,27 +8,68 @@
   </head>
   <body>
     <header>
-      <strong>Scene Viewer</strong>
-      <button id="demo">Demo scene</button>
-      <button id="open">Open model…</button>
+      <strong id="title">Scene Viewer</strong>
       <span id="stats"></span>
-      <span id="backend" class="badge"></span>
+      <span class="space"></span>
+      <button id="measure" type="button" aria-pressed="false">Measure</button>
+      <button id="whole" type="button">Reset view</button>
+      <button id="house" type="button">Sample house</button>
+      <button id="city" type="button">Sample city</button>
+      <button id="open" type="button" class="primary">Open a file…</button>
     </header>
     <main>
-      <canvas id="view"></canvas>
+      <nav id="tree" aria-label="Elements of the building"></nav>
+      <div id="stage">
+        <canvas id="view"></canvas>
+        <svg id="measures" aria-hidden="true"></svg>
+      </div>
       <aside>
-        <h2>Camera path</h2>
-        <p class="hint">Orbit to a viewpoint, then add it. The video flies through them in order.</p>
-        <ol id="keys"></ol>
-        <button id="add">Add viewpoint</button>
-        <label>Duration <input id="duration" type="number" min="1" max="120" value="8" /> s</label>
-        <label>FPS <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
-        <button id="play">Play</button>
-        <button id="export" class="primary">Export MP4…</button>
-        <progress id="progress" max="1" value="0" hidden></progress>
-        <p id="status" role="status"></p>
+        <div id="tabs" role="tablist" aria-label="Panels">
+          <button role="tab" aria-controls="details">Element</button>
+          <button role="tab" aria-controls="schedule">Schedule</button>
+          <button role="tab" aria-controls="section">Section</button>
+          <button role="tab" aria-controls="sun">Sun</button>
+          <button role="tab" aria-controls="video">Video</button>
+        </div>
+        <section id="details" role="tabpanel"><div id="details-content"></div></section>
+        <section id="schedule" role="tabpanel">
+          <div id="schedule-content"></div>
+          <button id="schedule-export" type="button">Save as CSV…</button>
+        </section>
+        <section id="section" role="tabpanel">
+          <h2>Floor plans</h2>
+          <div id="section-plans" class="stack"></div>
+          <h2>Cut</h2>
+          <div id="section-sliders" class="stack"></div>
+        </section>
+        <section id="sun" role="tabpanel">
+          <h2 id="sun-place"></h2>
+          <label>Day <input id="sun-date" type="date" required /></label>
+          <label>Solar time <output id="sun-time"></output>
+            <input id="sun-hour" type="range" min="0" max="24" step="0.05" />
+          </label>
+          <button id="sun-play" type="button">Play the day</button>
+          <table class="facts">
+            <tbody>
+              <tr><th scope="row">Height of the sun</th><td id="sun-altitude"></td></tr>
+              <tr><th scope="row">Sunrise</th><td id="sun-rise"></td></tr>
+              <tr><th scope="row">Sunset</th><td id="sun-set"></td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section id="video" role="tabpanel">
+          <p class="hint">Turn to a viewpoint, then add it. The video flies through them in order.</p>
+          <ol id="keys"></ol>
+          <button id="add" type="button">Add this viewpoint</button>
+          <label>Duration, seconds <input id="duration" type="number" min="1" max="120" value="8" /></label>
+          <label>Images per second <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
+          <button id="play" type="button">Play</button>
+          <button id="export" type="button" class="primary">Save as MP4…</button>
+          <progress id="progress" max="1" value="0" hidden></progress>
+        </section>
       </aside>
     </main>
+    <footer><span id="status" role="status"></span><span id="backend"></span></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

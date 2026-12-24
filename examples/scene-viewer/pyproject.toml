@@ -1,7 +1,7 @@
 [project]
 name = "scene-viewer"
-version = "0.1.0"
-description = "A 3D model viewer: WebGPU rendering, Python mesh processing and video export (pytauri-next example)"
+version = "0.2.0"
+description = "An architecture viewer: IFC buildings, quantities, sun study and video, with WebGPU and Python (pytauri-next example)"
 requires-python = ">=3.11"
 dependencies = [
     "pytauri-next-wheel >= 0.9.14",  # brings pytauri-next
@@ -10,11 +10,8 @@ dependencies = [
     "trimesh>=5.2.6",
     "fast-simplification>=0.2.0",
     "imageio-ffmpeg>=0.8.2",
+    "ifcopenshell >= 0.8",  # IFC (BIM) files; ~150 MB once installed
 ]
-
-[project.optional-dependencies]
-# IFC (BIM) files: `uv sync --extra ifc`; move it to `dependencies` to ship it (~150 MB)
-ifc = ["ifcopenshell >= 0.8"]
 
 [project.gui-scripts]
 scene-viewer = "scene_viewer:main"

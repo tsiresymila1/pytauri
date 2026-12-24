@@ -61,5 +61,9 @@ def build(out_dir: Path, seed: int = 7) -> SceneInfo:
     faces = _faces(scene)
     assert np.isfinite(scene.bounds).all()
     return SceneInfo(
-        path=str(out), meshes=len(scene.geometry), faces_before=faces, faces=faces
+        source="",
+        path=str(out),
+        meshes=len(scene.geometry),
+        faces_before=faces,
+        faces=faces,
     )

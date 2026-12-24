@@ -1,48 +1,109 @@
-// Entry point: the view, the panel, and the two ways to open a scene. Python prepares
-// the geometry: a .glb in the app cache, loaded by URL (no JSON).
+// Entry point: creates the view and the panels, and opens models. Python reads the files,
+// measures them and prepares the geometry: a .glb in the app cache, loaded by URL (no JSON).
 import { convertFileSrc } from "pytauri-next";
 import { open } from "pytauri-next/dialog";
-import { CameraPath } from "./cameraPath";
+import { type Building, type OpenScene, Selection } from "./building";
 import * as api from "./client/apiClient";
-import { byId, status } from "./dom";
-import { PathPanel } from "./pathPanel";
+import { DetailsPanel } from "./panels/detailsPanel";
+import { PathPanel } from "./panels/pathPanel";
+import { SchedulePanel } from "./panels/schedulePanel";
+import { SectionPanel } from "./panels/sectionPanel";
+import { SunPanel } from "./panels/sunPanel";
+import { TreePanel } from "./panels/treePanel";
+import { loadAssets } from "./scene/assets";
+import { CameraPath } from "./scene/cameraPath";
+import { Measures } from "./scene/measure";
+import { Picker } from "./scene/picker";
+import { Viewer } from "./scene/viewer";
 import "./style.css";
-import { Viewer } from "./viewer";
+import { byId, status } from "./ui/dom";
+import { listenToPointer } from "./ui/pointer";
+import { Tabs } from "./ui/tabs";
 
 const MAX_FACES = 300_000;
-const FORMATS = ["glb", "gltf", "obj", "stl", "ply", "off", "ifc"];
+const FORMATS = ["ifc", "glb", "gltf", "obj", "stl", "ply", "off"];
+const STEP = 0.2; // metres from the ground up to the floor
 
-const viewer = new Viewer(byId<HTMLCanvasElement>("view"));
-byId("backend").textContent = await viewer.start();
-const path = new CameraPath(viewer);
-const panel = new PathPanel(viewer, path);
+async function start() {
+  const viewer = new Viewer(byId<HTMLCanvasElement>("view"), await loadAssets());
+  byId("backend").textContent = await viewer.start();
+  const selection = new Selection();
+  const picker = new Picker(viewer);
+  const measures = new Measures(picker, byId<SVGSVGElement>("measures"));
+  const pointer = listenToPointer(viewer, picker, measures, selection);
+  const tabs = new Tabs(byId("tabs"));
+  const tree = new TreePanel(viewer, selection);
+  const details = new DetailsPanel(selection);
+  const schedule = new SchedulePanel();
+  const section = new SectionPanel(viewer);
+  const sun = new SunPanel(viewer);
+  const path = new CameraPath(viewer);
+  const video = new PathPanel(viewer, path);
 
-async function show(scene: Awaited<ReturnType<typeof api.sceneDemo>>) {
-  status("Loading…");
-  await viewer.load(convertFileSrc(scene.path));
-  path.clear();
-  panel.refresh();
-  const { meshes, faces, faces_before } = scene;
-  const before = faces < faces_before ? ` (simplified from ${faces_before.toLocaleString()})` : "";
-  byId("stats").textContent = `${meshes} meshes · ${faces.toLocaleString()} triangles${before}`;
-  status("");
+  selection.onChange((element) => {
+    viewer.states.select(element?.id ?? null);
+    viewer.redraw();
+    if (element) tabs.open("details");
+  });
+
+  async function show(scene: OpenScene) {
+    status("Loading…");
+    const building = scene.building ?? null;
+    await viewer.load(
+      convertFileSrc(scene.path),
+      building?.elements.length ?? 0,
+      building && groundLevel(building),
+    );
+    pointer.reset();
+    details.open(scene);
+    selection.reset(building?.elements ?? []);
+    tree.show(building);
+    section.show(building);
+    path.clear();
+    video.refresh();
+    byId("title").textContent = building?.name ?? "";
+    byId("stats").textContent = describe(scene);
+    await Promise.all([schedule.show(building), sun.show(building)]);
+    status("");
+  }
+
+  async function openFile() {
+    const file = await open({ filters: [{ name: "Building or 3D model", extensions: FORMATS }] });
+    if (!file) return;
+    status("Reading the file in Python…");
+    await show(await api.sceneOpen({ path: file, max_faces: MAX_FACES }));
+  }
+
+  const run = (task: () => Promise<void>) => task().catch((e) => status(String(e)));
+  const openHouse = () => run(async () => show(await api.sceneSample()));
+  byId("house").onclick = openHouse;
+  byId("city").onclick = () => run(async () => show(await api.sceneDemo()));
+  byId("open").onclick = () => run(openFile);
+  byId("whole").onclick = () => section.reset();
+  await openHouse();
+
+  // for e2e/drive.py, which cannot answer the native dialogs
+  const exportVideo = (file: string) => video.export(file);
+  Object.assign(window, { sceneViewer: { exportVideo, viewer, picker, selection, section } });
 }
 
-async function openDemo() {
-  await show(await api.sceneDemo());
+/** Under the storey that is closest to zero: others are cellars. `null`: under the whole model. */
+function groundLevel({ storeys, elements }: Building): number | null {
+  if (!storeys.length || elements.some((e) => e.kind === "Site")) return null; // it has its own ground
+  const levels = storeys.map((s) => s.elevation);
+  return levels.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) - STEP;
 }
 
-async function openFile() {
-  const file = await open({ filters: [{ name: "3D model", extensions: FORMATS }] });
-  if (!file) return;
-  status("Preparing the model in Python…");
-  await show(await api.sceneOpen({ path: file, max_faces: MAX_FACES }));
+function describe({ building, faces, faces_before }: OpenScene) {
+  const triangles = `${faces.toLocaleString()} triangles`;
+  if (building)
+    return `${building.elements.length} elements, ${building.rooms.length} rooms, ${triangles}`;
+  return faces < faces_before
+    ? `${triangles}, simplified from ${faces_before.toLocaleString()}`
+    : triangles;
 }
 
-const run = (task: () => Promise<void>) => task().catch((e) => status(String(e)));
-byId("demo").onclick = () => run(openDemo);
-byId("open").onclick = () => run(openFile);
-await run(openDemo);
-
-// for e2e/drive.py: a script cannot answer the native save dialog
-Object.assign(window, { sceneViewer: { exportVideo: (file: string) => panel.export(file) } });
+start().catch((e) => {
+  console.error(e);
+  status(`The viewer could not start: ${e instanceof Error ? e.message : e}`);
+});

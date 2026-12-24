@@ -865,20 +865,16 @@ wheels = [
 
 [[package]]
 name = "scene-viewer"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
     { name = "fast-simplification" },
+    { name = "ifcopenshell" },
     { name = "imageio-ffmpeg" },
     { name = "pydantic" },
     { name = "pytauri-next-wheel" },
     { name = "trimesh" },
-]
-
-[package.optional-dependencies]
-ifc = [
-    { name = "ifcopenshell" },
 ]
 
 [package.dev-dependencies]
@@ -891,13 +887,12 @@ dev = [
 requires-dist = [
     { name = "anyio", specifier = ">=4" },
     { name = "fast-simplification", specifier = ">=0.2.0" },
-    { name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" },
+    { name = "ifcopenshell", specifier = ">=0.8" },
     { name = "imageio-ffmpeg", specifier = ">=0.8.2" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pytauri-next-wheel", specifier = ">=0.9.14" },
     { name = "trimesh", specifier = ">=5.2.6" },
 ]
-provides-extras = ["ifc"]
 
 [package.metadata.requires-dev]
 dev = [

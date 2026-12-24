@@ -1,10 +1,10 @@
-// The panel on the right: viewpoints, play, export.
+// The video: viewpoints, play, export.
 import { save } from "pytauri-next/dialog";
 import { revealItemInDir } from "pytauri-next/opener";
-import type { CameraPath } from "./cameraPath";
-import { byId, status } from "./dom";
-import { exportVideo } from "./videoExport";
-import type { Viewer } from "./viewer";
+import type { CameraPath } from "../scene/cameraPath";
+import { byId, status } from "../ui/dom";
+import { exportVideo } from "../scene/videoExport";
+import type { Viewer } from "../scene/viewer";
 
 export class PathPanel {
   private readonly viewer: Viewer;

@@ -4,20 +4,41 @@
 
 📖 Documentation: <https://pytauri-next.vercel.app/guide/3d-webgpu>
 
-A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a 3D model viewer
-rendered with **WebGPU** in the system webview, with the geometry prepared by **Python**.
+A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for architects.
+**Python** opens the building and measures it, **WebGPU** shows it.
 
-- **Open a model** (glTF/GLB, OBJ, STL, PLY, OFF): Python loads it with
-  [trimesh](https://trimesh.org), simplifies meshes above 300 000 triangles and writes a
-  `.glb` in the app cache; the page loads it by URL (asset protocol, no JSON)
-- **IFC (BIM) files** with `uv sync --extra ifc` ([ifcopenshell](https://ifcopenshell.org), ~150 MB:
-  move it to `dependencies` to ship it in the app)
-- **Demo scene**: a procedural city block, built in Python
-- **Camera path**: add viewpoints, play a smooth flythrough
-- **Export MP4**: the page renders each frame (1280×720), sends it as raw JPEG bytes,
-  Python encodes the video with ffmpeg (`imageio-ffmpeg`)
-- three.js `WebGPURenderer`: WebGPU on Windows and macOS 26+, WebGL 2 elsewhere (the
-  badge in the top right says which)
+- **Open an IFC file** (BIM: ArchiCAD, Revit, Allplan...), or glTF, OBJ, STL, PLY, OFF
+- **Find and select** by storey and kind of element, or by a click; read the properties
+  written in the file
+- **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
+- **Sections and floor plans**, with the cut walls filled
+- **Distances** between two points; corners attract the pointer
+- **Sun study**: the real sun of any day at the place of the building
+- **Video**: a flight through viewpoints, saved as MP4
+
+The house that opens at the start is a real IFC file, written by `tools/sample_house.py`.
+
+## Why Python
+
+| What | With |
+|---|---|
+| read IFC files, their properties and their shapes | `ifcopenshell` |
+| areas, volumes, closed shapes or not | `numpy` |
+| other 3D files, and lighter meshes | `trimesh`, `fast-simplification` |
+| the video | `ffmpeg` |
+
+## How far to trust the quantities
+
+They are measured on the shapes, since what files declare is often missing. Compared with the
+quantities that ArchiCAD wrote in the public
+[FZK-Haus](https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples) model:
+
+- volumes of the walls, slabs and beams, areas of the slabs: the same, for every element
+- areas of the walls: 4 % more for half of them, 12 % at most, because the largest side is measured here
+- round windows: the square around them
+
+A volume is left out when a shape is not closed, which is frequent for furniture. Curved walls
+are measured by flat pieces: their area is too small. Check before you order anything.
 
 ## Run it
 
@@ -27,38 +48,41 @@ uv sync
 uv run pytauri-next dev
 ```
 
-## Layout
+## What keeps it fast
 
-Follows the [default architecture](https://pytauri-next.vercel.app/skills/pytauri-next/references/architecture.md):
+- the elements are merged by material: 215 elements are 27 draw calls. Each vertex holds the
+  number of its element, and a small texture says which ones are hidden or selected
+- the page draws only when something changes; a still building costs nothing
+- the shapes are read on all the cores, then kept in the app cache
+
+## Layout
 
 ```text
 src-python/scene_viewer/
-├── app.py              # run(commands)
-├── registry.py         # commands = Commands()
-├── api/scene.py        # scene_open, scene_demo
-├── api/export.py       # export_begin, export_frame (bytes), export_finish
-├── services/convert.py # any mesh -> simplified .glb (trimesh)
-├── services/demo.py    # the procedural city
-├── services/video.py   # JPEG frames -> MP4 (ffmpeg)
-└── errors.py
+├── api/                    # commands: scene, building, export
+├── services/
+│   ├── ifc.py              # shapes, merged by material
+│   ├── building.py         # storeys, rooms, properties, place
+│   ├── quantities.py       # areas, volumes, schedule, CSV
+│   ├── sun.py              # position of the sun
+│   ├── convert.py, demo.py # other files, the sample city
+│   └── video.py            # JPEG frames -> MP4
+├── data/house.ifc          # made by tools/sample_house.py
+└── app.py, registry.py, errors.py
 src/
-├── main.ts             # open a scene
-├── viewer.ts           # three.js: light, camera, model
-├── cameraPath.ts       # viewpoints and flythrough
-├── videoExport.ts      # frames -> Python
-└── pathPanel.ts        # the panel
+├── main.ts                 # connects everything
+├── scene/                  # the 3D: viewer, materials, section, picker, measures...
+├── panels/                 # tree, element, schedule, section, sun, video
+└── ui/                     # small helpers for the page
 ```
 
 ## Test
 
 ```bash
-uv run pytauri-next test                         # conversion, video, commands
+uv run pytauri-next test                         # quantities, sun, conversion, video
 npm run build -- --outDir src-python/scene_viewer/frontend --emptyOutDir
-uv run python e2e/drive.py scene_viewer          # the real app: demo scene + 2 s video
+uv run python e2e/drive.py scene_viewer          # the real app: select, measure, cut, export
 uv run pytauri-next build --smoke e2e/drive.py   # the same on the bundled app (macOS)
 ```
 
-## Going further
-
-- Materials and HDRI lighting: `PMREMGenerator` + an `.hdr` in `public/`
-- Large models: LODs computed in Python, `THREE.LOD` in the page
+Photographs of the materials and of the sky: [Poly Haven](https://polyhaven.com), CC0.

@@ -1,0 +1,30 @@
+// The cuts: what is beyond a height, or beyond a vertical plane, is not drawn.
+import * as THREE from "three/webgpu";
+import { positionWorld, uniform } from "three/tsl";
+
+export const AXES = ["height", "eastWest", "northSouth"] as const;
+export type Axis = (typeof AXES)[number];
+
+const COMPONENT = { height: "y", eastWest: "x", northSouth: "z" } as const;
+const FAR = 1e6;
+
+export class Section {
+  private readonly limits = uniform(new THREE.Vector3(FAR, FAR, FAR));
+
+  /** Keep what is under `limit`, in metres; `null`: everything. */
+  set(axis: Axis, limit: number | null) {
+    this.limits.value[COMPONENT[axis]] = limit ?? FAR;
+  }
+
+  clear() {
+    this.limits.value.setScalar(FAR);
+  }
+
+  keeps({ x, y, z }: THREE.Vector3) {
+    const { value } = this.limits;
+    return x <= value.x && y <= value.y && z <= value.z;
+  }
+
+  /** For the shaders. */
+  readonly kept = positionWorld.lessThanEqual(this.limits).all();
+}

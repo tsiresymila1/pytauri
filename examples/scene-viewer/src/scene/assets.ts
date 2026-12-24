@@ -1,0 +1,71 @@
+// The photos: sky and materials, CC0, from polyhaven.com.
+import * as THREE from "three/webgpu";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import concrete from "../assets/concrete_color.webp";
+import grass from "../assets/grass_color.webp";
+import plaster from "../assets/plaster_color.webp";
+import skyLight from "../assets/sky.hdr?url";
+import skyPicture from "../assets/sky.jpg";
+import tiles from "../assets/tiles_color.webp";
+import wood from "../assets/wood_color.webp";
+
+/**
+ * Anisotropic filtering, for floors seen at an angle. Not on Linux: without a graphics
+ * driver, Mesa takes minutes to compile it.
+ */
+const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 4;
+
+export type Photo = {
+  map: THREE.Texture;
+  /** What to multiply it by, so that the colour of the file is the one that is seen. */
+  neutral: THREE.Color;
+  metres: number; // size of the photo in reality
+  strength: number; // 0: only the colour of the file, 1: all the contrast of the photo
+};
+
+export type Assets = Awaited<ReturnType<typeof loadAssets>>;
+
+export async function loadAssets() {
+  const loader = new THREE.TextureLoader();
+  const picture = async (url: string) => {
+    const map = await loader.loadAsync(url);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  };
+  /** `mean`: the average colour of the photo, 0 to 255. */
+  const photo = async (
+    url: string,
+    metres: number,
+    strength: number,
+    ...mean: number[]
+  ): Promise<Photo> => {
+    const map = await picture(url);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = SHARPNESS;
+    const [r, g, b] = mean.map((v) => v / 255);
+    const average = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+    return {
+      map,
+      metres,
+      strength,
+      neutral: new THREE.Color(1 / average.r, 1 / average.g, 1 / average.b),
+    };
+  };
+  const [sky, light, woodPhoto, concretePhoto, plasterPhoto, tilesPhoto, grassPhoto] =
+    await Promise.all([
+      picture(skyPicture),
+      new HDRLoader().loadAsync(skyLight),
+      photo(wood, 1.6, 1, 121, 88, 57),
+      photo(concrete, 3, 0.35, 119, 110, 90),
+      photo(plaster, 3, 0.7, 171, 162, 161),
+      photo(tiles, 3, 1, 145, 79, 44),
+      photo(grass, 4, 1, 80, 61, 22),
+    ]);
+  const photos = {
+    wood: woodPhoto,
+    concrete: concretePhoto,
+    plaster: plasterPhoto,
+    tiles: tilesPhoto,
+  };
+  return { sky, light, grass: grassPhoto, photos };
+}

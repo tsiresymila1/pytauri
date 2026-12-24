@@ -1,6 +1,6 @@
 // Video export: each frame is drawn here and sent to Python, which encodes them.
 import type { CameraPath } from "./cameraPath";
-import * as api from "./client/apiClient";
+import * as api from "../client/apiClient";
 import type { Viewer } from "./viewer";
 
 const SIZE = { width: 1280, height: 720 };

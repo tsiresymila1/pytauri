@@ -1,6 +1,6 @@
 # App config, shipped inside the Python package.
 productName = "Scene Viewer"
-version = "0.1.0"
+version = "0.2.0"
 identifier = "com.example.scene-viewer"
 
 [build]
@@ -14,7 +14,7 @@ beforeBuildCommand = "npm run build -- --outDir src-python/scene_viewer/frontend
 title = "Scene Viewer"
 width = 1280
 height = 800
-minWidth = 900
+minWidth = 1100
 minHeight = 600
 backgroundThrottling = "disabled"  # an export goes on when the window is hidden (macOS 14+)
 

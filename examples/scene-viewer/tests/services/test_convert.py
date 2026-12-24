@@ -35,11 +35,10 @@ def test_demo_scene(tmp_path: Path) -> None:
 
 
 def test_ifc_keeps_colours_and_stands_upright(tmp_path: Path) -> None:
-    pytest.importorskip("ifcopenshell")
     src = Path(__file__).parent / "walls.ifc"  # 3 walls, 3 m high, the first one red
     info = convert.to_glb(src, tmp_path)
     scene = trimesh.load(info.path, force="scene")
-    assert info.meshes == 3
+    assert info.meshes == 2  # one for each colour
     assert scene.extents[1] == pytest.approx(3)
     colours = [
         tuple(g.visual.material.baseColorFactor) for g in scene.geometry.values()

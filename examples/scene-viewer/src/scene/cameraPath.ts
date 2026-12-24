@@ -44,13 +44,11 @@ export class CameraPath {
 
   /** Fly through the path on the screen. */
   play(seconds: number) {
-    const { viewer } = this;
-    const orbit = viewer.onFrame;
     const start = performance.now();
-    viewer.onFrame = () => {
+    this.viewer.animate = () => {
       const t = (performance.now() - start) / 1000 / seconds;
       this.seek(Math.min(t, 1));
-      if (t >= 1) viewer.onFrame = orbit;
+      if (t >= 1) this.viewer.animate = null;
     };
   }
 
@@ -59,5 +57,6 @@ export class CameraPath {
     camera.position.copy(position);
     controls.target.copy(target);
     camera.lookAt(target);
+    this.viewer.redraw();
   }
 }

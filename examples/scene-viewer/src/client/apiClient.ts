@@ -9,6 +9,34 @@ import { pyInvoke, type InvokeOptions } from "pytauri-next";
 
 import type { Commands } from "./_apiTypes.d.ts";
 
+export async function elementProperties(
+    body: Commands["element_properties"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["element_properties"]["output"]> {
+    return await pyInvoke("element_properties", body, options);
+}
+
+export async function scheduleCompute(
+    body: Commands["schedule_compute"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["schedule_compute"]["output"]> {
+    return await pyInvoke("schedule_compute", body, options);
+}
+
+export async function scheduleExport(
+    body: Commands["schedule_export"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["schedule_export"]["output"]> {
+    return await pyInvoke("schedule_export", body, options);
+}
+
+export async function sunDay(
+    body: Commands["sun_day"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["sun_day"]["output"]> {
+    return await pyInvoke("sun_day", body, options);
+}
+
 export async function exportBegin(
     body: Commands["export_begin"]["input"],
     options?: InvokeOptions
@@ -38,6 +66,13 @@ export async function sceneOpen(
     options?: InvokeOptions
 ): Promise<Commands["scene_open"]["output"]> {
     return await pyInvoke("scene_open", body, options);
+}
+
+export async function sceneSample(
+    body: Commands["scene_sample"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_sample"]["output"]> {
+    return await pyInvoke("scene_sample", body, options);
 }
 
 export async function sceneDemo(

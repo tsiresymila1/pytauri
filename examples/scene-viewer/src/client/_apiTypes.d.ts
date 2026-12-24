@@ -5,13 +5,56 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+export type Source = string;
+export type Guid = string;
+export type Name = string;
+export type RootModelListPropertyGroup = PropertyGroup[];
+export type Id = number;
+export type Guid1 = string;
+export type Name1 = string;
+export type Kind = string;
+export type Storey = string;
+export type Material = string;
+export type Area = number;
+export type Volume = number | null;
+export type RootModelListElement = Element[];
+export type Kind1 = string;
+export type Material1 = string;
+export type Count = number;
+export type Area1 = number;
+export type Volume1 = number | null;
+export type RootModelListScheduleRow = ScheduleRow[];
+export type Name2 = string;
+export type Name3 = string;
+export type Elevation = number;
+export type Storeys = Storey1[];
+export type Elements = Element[];
+export type Name4 = string;
+export type Storey2 = string;
+export type Area2 = number;
+export type Height = number;
+export type Rooms = Room[];
+export type Name5 = string;
+export type Latitude = number;
+export type Longitude = number;
+export type North = number;
 export type Path = string;
+export type RootModelStr = string;
+export type Latitude1 = number;
+export type Day = string;
+export type Hour = number;
+export type Azimuth = number;
+export type Altitude = number;
+export type Positions = SunPosition[];
+export type Sunrise = number | null;
+export type Sunset = number | null;
+export type Path1 = string;
 export type Fps = number;
 export type RootModelNoneType = null;
-export type RootModelStr = string;
-export type Path1 = string;
-export type MaxFaces = number;
 export type Path2 = string;
+export type MaxFaces = number;
+export type Source1 = string;
+export type Path3 = string;
 export type Meshes = number;
 export type FacesBefore = number;
 export type Faces = number;
@@ -20,6 +63,22 @@ export type Faces = number;
  * Commands Input and Output Schemas
  */
 export interface Commands {
+  element_properties: {
+    input: ElementIn;
+    output: RootModelListPropertyGroup;
+  };
+  schedule_compute: {
+    input: RootModelListElement;
+    output: RootModelListScheduleRow;
+  };
+  schedule_export: {
+    input: ScheduleIn;
+    output: RootModelStr;
+  };
+  sun_day: {
+    input: SunIn;
+    output: SunDay;
+  };
   export_begin: {
     input: ExportIn;
     output: RootModelNoneType;
@@ -36,25 +95,112 @@ export interface Commands {
     input: OpenIn;
     output: SceneInfo;
   };
+  scene_sample: {
+    input: void | undefined;
+    output: SceneInfo;
+  };
   scene_demo: {
     input: void | undefined;
     output: SceneInfo;
   };
 }
-export interface ExportIn {
+export interface ElementIn {
+  source: Source;
+  guid: Guid;
+  [k: string]: unknown;
+}
+export interface PropertyGroup {
+  name: Name;
+  values: Values;
+  [k: string]: unknown;
+}
+export interface Values {
+  [k: string]: string;
+}
+export interface Element {
+  id: Id;
+  guid: Guid1;
+  name: Name1;
+  kind: Kind;
+  storey: Storey;
+  material: Material;
+  area: Area;
+  volume: Volume;
+  [k: string]: unknown;
+}
+export interface ScheduleRow {
+  kind: Kind1;
+  material: Material1;
+  count: Count;
+  area: Area1;
+  volume: Volume1;
+  [k: string]: unknown;
+}
+export interface ScheduleIn {
+  building: Building;
   path: Path;
+  [k: string]: unknown;
+}
+export interface Building {
+  name: Name2;
+  storeys: Storeys;
+  elements: Elements;
+  rooms: Rooms;
+  site: Site | null;
+  [k: string]: unknown;
+}
+export interface Storey1 {
+  name: Name3;
+  elevation: Elevation;
+  [k: string]: unknown;
+}
+export interface Room {
+  name: Name4;
+  storey: Storey2;
+  area: Area2;
+  height: Height;
+  [k: string]: unknown;
+}
+export interface Site {
+  name: Name5;
+  latitude: Latitude;
+  longitude: Longitude;
+  north: North;
+  [k: string]: unknown;
+}
+export interface SunIn {
+  latitude: Latitude1;
+  day: Day;
+  [k: string]: unknown;
+}
+export interface SunDay {
+  positions: Positions;
+  sunrise: Sunrise;
+  sunset: Sunset;
+  [k: string]: unknown;
+}
+export interface SunPosition {
+  hour: Hour;
+  azimuth: Azimuth;
+  altitude: Altitude;
+  [k: string]: unknown;
+}
+export interface ExportIn {
+  path: Path1;
   fps?: Fps;
   [k: string]: unknown;
 }
 export interface OpenIn {
-  path: Path1;
+  path: Path2;
   max_faces?: MaxFaces;
   [k: string]: unknown;
 }
 export interface SceneInfo {
-  path: Path2;
+  source: Source1;
+  path: Path3;
   meshes: Meshes;
   faces_before: FacesBefore;
   faces: Faces;
+  building?: Building | null;
   [k: string]: unknown;
 }

@@ -1,4 +1,4 @@
-"""Scenes: open a model file or build the demo scene, as a .glb the page loads."""
+"""Scenes: open a model file, the sample house or the demo city, as a .glb the page loads."""
 
 from pathlib import Path
 
@@ -8,6 +8,8 @@ from pytauri_wheel import AppHandle, InvokeException, Manager
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
 from scene_viewer.services import convert, demo
+
+SAMPLE = Path(__file__).parents[1] / "data/house.ifc"
 
 
 class OpenIn(BaseModel):
@@ -27,6 +29,11 @@ def scene_open(body: OpenIn, app_handle: AppHandle) -> convert.SceneInfo:
         return convert.to_glb(Path(body.path), _cache_dir(app_handle), body.max_faces)
     except SceneError as e:
         raise InvokeException(str(e)) from None
+
+
+@commands.command()
+def scene_sample(app_handle: AppHandle) -> convert.SceneInfo:
+    return convert.to_glb(SAMPLE, _cache_dir(app_handle))
 
 
 @commands.command()
