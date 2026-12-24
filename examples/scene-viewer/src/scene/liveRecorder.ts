@@ -54,7 +54,7 @@ export class LiveRecorder {
     const now = () => (Math.min(performance.now(), this.end) - start) / 1000;
     let written = 0;
     // one more turn after the end: the last picture stays until then
-    for (let last = false; !last; ) {
+    for (let last = false; !last;) {
       last = this.end < Infinity;
       const picture = await encode(this.copy);
       const due = Math.max(written + 1, Math.floor(now() * FPS));
