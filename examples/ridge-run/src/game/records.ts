@@ -5,6 +5,9 @@ import type { Best } from "./race";
 
 export const fetchTrack = async (seed: number) => parseTrack(await api.trackLoad({ seed }));
 
+/** The loops of the engine, see services/engine.py. */
+export const fetchEngine = () => api.soundEngine();
+
 export const fetchBest = (seed: number, traffic: boolean): Promise<Best | null> =>
   api.recordGet({ seed, traffic });
 

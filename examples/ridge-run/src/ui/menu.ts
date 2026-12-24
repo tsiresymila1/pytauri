@@ -6,7 +6,6 @@ const LAST_SEED = 999_999; // same limit as in api/track.py
 
 export class Menu {
   private readonly seed = byId<HTMLInputElement>("seed");
-  private readonly drive = byId<HTMLButtonElement>("drive");
 
   constructor(onDrive: (seed: number) => void, onRoad: (seed: number) => void) {
     byId("form").onsubmit = (e) => {
@@ -28,9 +27,5 @@ export class Menu {
   /** Under the title: the road and its record, or what went wrong. */
   describe(text: string) {
     byId("record").textContent = text;
-  }
-
-  busy(loading: boolean) {
-    this.drive.disabled = loading;
   }
 }

@@ -53,7 +53,7 @@ def blade(
             (i + a, i + a + 4, i + b + 4, i + b)
             for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))
         ]
-    return _finished(vertices, faces, 40, soft)
+    return finished(vertices, faces, 40, soft)
 
 
 def box(size: Vector, at: Vector, soft: float = 0.01, tilt: float = 0.0) -> Mesh:
@@ -95,7 +95,7 @@ def lathe(
         for i in range(len(rows) - 1)
         for j in range(segments)
     ]
-    return _finished(vertices, faces, sharp)
+    return finished(vertices, faces, sharp)
 
 
 def ellipsoid(size: Vector, at: Vector) -> Mesh:
@@ -127,19 +127,11 @@ def placed(mesh: Mesh, at: Vector) -> Mesh:
     return Mesh(mesh.vertices + np.array(at), mesh.normals, mesh.faces)
 
 
-def mirrored(mesh: Mesh) -> Mesh:
-    """The same on the other side of the car."""
-    flip = np.array([-1, 1, 1])
-    return Mesh(
-        mesh.vertices * flip, mesh.normals * flip, np.asarray(mesh.faces)[:, ::-1]
-    )
-
-
 def _softened(vertices: np.ndarray, faces: list, soft: float) -> Mesh:
-    return _finished(vertices, faces, 180, soft)
+    return finished(vertices, faces, 180, soft)
 
 
-def _finished(
+def finished(
     vertices: np.ndarray, faces: list, sharp: float, soft: float = 0.0
 ) -> Mesh:
     obj = to_blender("solid", Mesh(vertices, np.zeros_like(vertices), faces))

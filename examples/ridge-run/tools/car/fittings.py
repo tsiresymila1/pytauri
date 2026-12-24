@@ -3,10 +3,11 @@
 from collections.abc import Iterator
 from itertools import pairwise
 
+import mirrors
 import numpy as np
 from body import AXLE_HEIGHT, AXLES
-from mesh import Mesh, join, keep
-from primitives import beam, blade, box, ellipsoid, lathe, mirrored, placed
+from mesh import Mesh, join, keep, mirrored
+from primitives import beam, blade, box, ellipsoid, lathe, placed
 
 Part = tuple[str, Mesh]
 
@@ -15,15 +16,8 @@ def parts(skin: Mesh) -> Iterator[Part]:
     yield from _face(skin)
     yield "plastic", _both_sides(*(_arch(z) for z in AXLES))
     yield "gloss", join(*_grille())
-    yield "yellow", _both_sides(ellipsoid((0.185, 0.105, 0.11), (0.90, 0.965, 0.50)))
-    yield (
-        "gloss",
-        _both_sides(beam((0.80, 0.915, 0.52), (0.87, 0.94, 0.50), (0.05, 0.022))),
-    )
-    yield (
-        "chrome",
-        _both_sides(ellipsoid((0.15, 0.076, 0.012), (0.90, 0.965, 0.446)), _exhaust()),
-    )
+    yield from mirrors.outside()
+    yield "chrome", _both_sides(_exhaust())
     # the rear stands on its own under the bumper, between the tyres
     yield "plastic", box((1.18, 0.13, 0.42), (0, 0.425, -1.82), 0.03, tilt=0.16)
     yield "plastic", box((1.10, 0.10, 0.95), (0, 0.33, -1.25), 0.02)

@@ -8,15 +8,17 @@ import math
 from collections.abc import Iterator
 
 import numpy as np
+from hands import WRIST
 from mesh import Mesh, join, split
 from outlines import rounded
-from primitives import beam, box, cushion, ellipsoid, lathe
+from primitives import beam, cushion, ellipsoid
+from steering import RADIUS
+from tubes import tube
 
 SEAT = 0.36  # x
-WHEEL_AT = (SEAT, 0.80, 0.27)
-WHEEL_TILT = 0.42
-GRIP = 0.172  # from the middle of the steering wheel to a hand
-UPPER_ARM, FOREARM = 0.29, 0.27
+WHEEL_AT = (SEAT, 0.775, 0.315)
+WHEEL_TILT = 0.40
+UPPER_ARM, FOREARM = 0.29, 0.25  # to the elbow, to the wrist
 
 Part = tuple[str, Mesh]
 
@@ -57,10 +59,6 @@ def body() -> Iterator[Part]:
             )
         ),
     )
-    yield (
-        "plastic",
-        beam((SEAT, 0.79, 0.29), (SEAT, 0.70, 0.52), (0.07, 0.07), soft=0.02),
-    )  # column
 
 
 def helmet() -> Iterator[Part]:
@@ -75,48 +73,16 @@ def helmet() -> Iterator[Part]:
     yield "gloss", visor.moved(-0.003)
 
 
-def steering() -> Iterator[Part]:
-    """In the plane of x and y, facing the driver, with his hands on it."""
-    ring = [
-        (0.17 + 0.015 * math.cos(a), 0.015 * math.sin(a))
-        for a in np.linspace(0, 2 * math.pi, 13)
-    ]
-    hub = [(0.0, 0.02), (0.045, 0.015), (0.05, -0.02), (0.0, -0.03)]
-    turned = join(lathe(ring, 48, 180), lathe(hub, 24))
-    facing = [2, 1, 0]  # the axis goes from x to z
-    wheel = Mesh(
-        turned.vertices[:, facing], turned.normals[:, facing], turned.faces[:, ::-1]
-    )
-    yield (
-        "plastic",
-        join(
-            wheel,
-            box((0.32, 0.03, 0.02), (0, 0, 0), 0.006),
-            box((0.035, 0.16, 0.02), (0, -0.085, 0), 0.006),
-        ),
-    )
-    yield "glove", join(*(_hand(s) for s in (1, -1)))
-
-
-def _hand(side: int) -> Mesh:
-    return join(
-        cushion((0.062, 0.095, 0.060), (side * GRIP, 0.0, 0.008)),
-        cushion((0.030, 0.045, 0.045), (side * (GRIP - 0.028), 0.045, 0.012)),  # thumb
-    )
-
-
 def arm(length: float, start: float, end: float) -> Iterator[Part]:
     """Along z, from a joint to the next."""
-    yield (
-        "suit",
-        beam(
-            (0, 0, -0.02),
-            (0, 0, length + 0.015),
-            (start, start),
-            (end, end),
-            min(start, end) * 0.42,
-        ),
-    )
+    steps = np.linspace(0, 1, 15)
+    # the cloth wrinkles near the joints
+    wide = [
+        (start + (end - start) * t) * (1 + 0.035 * math.sin(t * 34) * (2 * t - 1) ** 2)
+        for t in steps
+    ]
+    path = [(0, 0, -0.01 + (length - 0.022) * t) for t in steps]
+    yield "suit", tube(path, wide, (1, 0, 0), 16)
 
 
 def _wheel_turn() -> np.ndarray:
@@ -129,6 +95,9 @@ def _wheel_turn() -> np.ndarray:
 JOINTS = {
     "steering": (WHEEL_AT, _wheel_turn()),
     "helmet": ((SEAT, 1.075, -0.235), np.eye(3)),
+    # on the steering wheel, whose x goes to the right of the driver
+    "wrist_left": ((-RADIUS - WRIST[0], *WRIST[1:]), np.eye(3)),
+    "wrist_right": ((RADIUS + WRIST[0], *WRIST[1:]), np.eye(3)),
     "shoulder_left": ((SEAT + 0.195, 0.885, -0.235), np.eye(3)),
     "shoulder_right": ((SEAT - 0.195, 0.885, -0.235), np.eye(3)),
 }

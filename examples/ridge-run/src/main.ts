@@ -1,19 +1,22 @@
 // Entry point: load the files, open the view, show the first road, run.
 import { exposeForTests } from "./e2e";
 import { Game } from "./game/game";
+import { fetchEngine } from "./game/records";
 import { loadAssets } from "./scene/assets";
 import { View } from "./scene/view";
 import { byId } from "./ui/dom";
-import "./style.css";
+import { loading } from "./ui/loading";
 
 const FIRST_ROAD = 7;
+const FILES = 0.55; // of the loading screen; the rest is for the road and the shaders
 
 async function start() {
-  const assets = await loadAssets();
+  const engine = fetchEngine();
+  const assets = await loadAssets((share) => loading.show("Loading the pictures", share * FILES));
   const view = new View(byId<HTMLCanvasElement>("view"), assets);
   await view.renderer.init();
-  const game = new Game(view, assets);
-  if (!(await game.load(FIRST_ROAD))) return; // the menu says why
+  const game = new Game(view, assets, await engine);
+  if (!(await game.load(FIRST_ROAD))) return; // the loading screen says why
   view.renderer.setAnimationLoop((now) => game.tick(now));
   exposeForTests(game, view);
 }
@@ -21,5 +24,5 @@ async function start() {
 start().catch((e) => {
   console.error(e);
   const reason = e instanceof Error ? e.message : (e?.target?.src ?? e);
-  byId("record").textContent = `The game could not start: ${reason}`;
+  loading.fail(`The game could not start: ${reason}`);
 });

@@ -18,6 +18,7 @@ type Shot = {
   at?: number; // point of the road to start from
   from?: [number, number, number]; // look at the car from there, metres, in its own axes
   view?: ViewName;
+  look?: number; // radians to the left
   moment?: Moment;
 };
 
@@ -47,11 +48,12 @@ export function exposeForTests(game: Game, view: View) {
   }
 
   /** Drive on, then a JPEG (data URL) and the cost of its frame. */
-  function shot({ seconds = 1, at, from, view: name, moment }: Shot) {
+  function shot({ seconds = 1, at, from, view: name, look, moment }: Shot) {
     view.resize(SIZE.width, SIZE.height, 1);
     if (moment) setMoment(moment, view.scene, view.sun);
     if (at !== undefined) game.race.car.reset(at);
     game.stage.look(name ?? "chase");
+    game.stage.lookAround.hold(look ?? null);
     for (let i = 0; i < seconds * 60; i++) {
       game.race.step(true);
       game.race.step(true);

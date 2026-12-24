@@ -23,9 +23,12 @@ import skyPicture from "../assets/sky.jpg";
 import tilesColor from "../assets/tiles_color.webp";
 import traffic from "../assets/traffic.glb?url";
 
+const LIVE = /glass|-lens|taillight|mirror|dials|screen/; // transparent, or drawn by the game
+const CABIN = /cabin|steering|arm|helmet/;
+
 function mergeAll(group: THREE.Object3D) {
-  for (const child of group.children) if (!(child instanceof THREE.Mesh)) mergeAll(child);
-  mergeParts(group, /glass|-lens|taillight/);
+  for (const child of [...group.children]) if (!(child instanceof THREE.Mesh)) mergeAll(child);
+  mergeParts(group, LIVE, CABIN.test(group.name));
 }
 
 /**
@@ -37,19 +40,28 @@ const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 4;
 
 export type Assets = Awaited<ReturnType<typeof loadAssets>>;
 
-export async function loadAssets() {
+/** `onProgress` gets the share of the files that are here, 0 to 1. */
+export async function loadAssets(onProgress: (share: number) => void) {
+  let [files, here] = [0, 0];
+  const count = async <T>(file: Promise<T>): Promise<T> => {
+    files++;
+    const loaded = await file;
+    onProgress(++here / files);
+    return loaded;
+  };
   const loader = new THREE.TextureLoader();
   const load = async (url: string, colorSpace: THREE.ColorSpace) => {
-    const texture = await loader.loadAsync(url);
+    const texture = await count(loader.loadAsync(url));
     texture.colorSpace = colorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = SHARPNESS;
     return texture;
   };
-  const material = async (color: string, normal: string) => ({
-    color: await load(color, THREE.SRGBColorSpace),
-    normal: await load(normal, THREE.NoColorSpace),
-  });
+  const material = async (colorUrl: string, normalUrl: string) => {
+    const files = [load(colorUrl, THREE.SRGBColorSpace), load(normalUrl, THREE.NoColorSpace)];
+    const [color, normal] = await Promise.all(files);
+    return { color, normal };
+  };
   const [
     asphalt,
     grass,
@@ -72,9 +84,9 @@ export async function loadAssets() {
     load(dryGrassColor, THREE.SRGBColorSpace),
     load(fir, THREE.SRGBColorSpace),
     load(skyPicture, THREE.SRGBColorSpace),
-    new HDRLoader().loadAsync(skyLight),
-    new GLTFLoader().loadAsync(car),
-    new GLTFLoader().loadAsync(traffic),
+    count(new HDRLoader().loadAsync(skyLight)),
+    count(new GLTFLoader().loadAsync(car)),
+    count(new GLTFLoader().loadAsync(traffic)),
     material(pavementColor, pavementNormal),
     load(plasterColor, THREE.SRGBColorSpace),
     load(tilesColor, THREE.SRGBColorSpace),

@@ -1,15 +1,14 @@
 // The driver: hands on the wheel, arms that follow, eyes towards the bend.
 import * as THREE from "three/webgpu";
 
-const LOCK = 1.35; // radians of the steering wheel at full lock
-const GRIP = 0.172; // same as in tools/car/driver.py
+const LOCK = 1.9; // radians of the steering wheel at full lock
 // lengths of the arm, same as in tools/car/driver.py
 const UPPER = 0.29;
-const FORE = 0.27;
+const FORE = 0.25;
 
 type Arm = {
   shoulder: THREE.Vector3;
-  grip: THREE.Vector3;
+  wrist: THREE.Vector3; // on the steering wheel
   upper: THREE.Object3D;
   fore: THREE.Object3D;
 };
@@ -31,17 +30,12 @@ export class Driver {
     this.straight = this.wheel.quaternion.clone();
     this.head = find("helmet");
     const [upper, fore] = [find("upper_arm"), find("forearm")];
-    // the wheel faces the driver: its x goes to his right
+    const place = (name: string) => find(name).position;
     this.arms = [
+      { shoulder: place("shoulder_left"), wrist: place("wrist_left"), upper, fore },
       {
-        shoulder: find("shoulder_left").position,
-        grip: new THREE.Vector3(-GRIP, 0, 0),
-        upper,
-        fore,
-      },
-      {
-        shoulder: find("shoulder_right").position,
-        grip: new THREE.Vector3(GRIP, 0, 0),
+        shoulder: place("shoulder_right"),
+        wrist: place("wrist_right"),
         upper: upper.clone(),
         fore: fore.clone(),
       },
@@ -60,11 +54,11 @@ export class Driver {
     this.wheel.rotateOnAxis(AXIS, amount * LOCK);
     this.wheel.updateMatrix();
     this.head.rotation.set(0.04, amount * 0.35, -amount * 0.08);
-    for (const arm of this.arms) reach(arm, arm.grip.clone().applyMatrix4(this.wheel.matrix));
+    for (const arm of this.arms) reach(arm, arm.wrist.clone().applyMatrix4(this.wheel.matrix));
   }
 }
 
-/** Bend the elbow, downwards, so that the arm ends in the hand. */
+/** Bend the elbow, downwards, so that the arm ends at the wrist. */
 function reach({ shoulder, upper, fore }: Arm, hand: THREE.Vector3) {
   const line = hand.clone().sub(shoulder);
   const distance = Math.min(line.length(), UPPER + FORE - 0.001);

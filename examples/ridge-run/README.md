@@ -12,11 +12,16 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
 - **A town** to cross at 50 km/h, with houses, street lamps and pedestrian crossings
 - **Traffic**: cars and vans that keep their distance and stop at the red lights. Touch one
   and both feel it; go through a red light and it costs 5 s. Or none, for a time trial
+- **From the seat of the driver**: dials that turn, a map of the road, real mirrors, sunlight
+  that comes through the windows. Drag the mouse to look around, `Q` and `E` to look aside,
+  `B` behind
+- **The engine is computed**: Python simulates six cylinders and their exhaust, at eight
+  speeds, in 0.2 s; the page glides between these loops with a six-speed gearbox
 - Five cameras, morning, dusk or night, full screen, and a photo mode (`P`) whose pictures
   Python writes in the Pictures folder
 - **Your ghost**: the best lap of each road, with and without traffic, is saved in SQLite and
   drives against you
-- Keyboard (by position, so ZQSD works too) or gamepad; engine and tyres are synthesised
+- Keyboard (by position, so ZQSD works too) or gamepad
 - The firs and the mountain are modelled in code, the car by a Python script in Blender
   (`tools/car`); the materials and the sky are
   photographs from [Poly Haven](https://polyhaven.com) (CC0, 5 MB in all)
@@ -56,11 +61,13 @@ What costs in a webview is the number of objects drawn, more than triangles or p
 - a fixed number of pixels: full screen draws no more than a window
 - grass, firs and terrain are cut in tiles: what is far or out of view is not drawn
 - the halo of the lamps takes one small pass instead of the dozen of a usual bloom
+- each kind of place is drawn once behind the loading screen, so nothing is prepared while
+  driving; the mirrors share one small picture, drawn every other frame
 - physics at a fixed 120 Hz with interpolated rendering: same car on every screen
 - the resolution drops when the GPU is late and comes back when it can (top right corner)
 
-Measured on an M1 Pro **while a Blender render was using the same GPU**: 44 to 55 frames a
-second in a window, 35 to 45 in full screen.
+On an M1 Pro it holds 60 frames a second at about 1700x970, with the mirrors on. Another program
+that uses the GPU, such as a Blender render, slows it down.
 
 ## Layout
 
@@ -68,16 +75,19 @@ second in a window, 35 to 45 in full screen.
 src-python/ridge_run/
 ├── services/track.py    # seed -> road, terrain, trees (numpy)
 ├── services/town.py     # where the town is, its houses
+├── services/engine.py   # the sound of the engine
 ├── services/records.py  # best lap and ghost
 ├── api/                 # track_load (bytes), record_get, record_save
 └── app.py, registry.py, db.py, errors.py
 src/
 ├── main.ts              # entry point
 ├── sim/                 # track, car, traffic, lights, shocks: numbers only, no 3D
-├── game/                # rules, settings, controls, sound, photos; game.ts ties it all
+├── audio/               # engine loops, gearbox, tyres, wind, shocks
+├── game/                # rules, settings, controls, photos; game.ts ties it all
 ├── scene/               # the picture
 │   ├── ground/          # terrain, road, grass
 │   ├── forest/          # the firs
+│   ├── car/             # the player: driver, dials, map, mirrors, light in the cabin
 │   ├── town/            # houses, street lamps, traffic lights, signs
 │   ├── traffic/         # the other vehicles
 │   └── view, sky, rails, carModel, chaseCamera, driver, postProcessing...
@@ -101,12 +111,14 @@ tools/car/
 ├── panels.py      # where they are on this car
 ├── body.py        # cuts the skin along them: gaps, folds, recesses
 ├── livery.py      # the PyTauri logo on the bonnet, the doors and the boot
-├── wheel.py, fittings.py, interior.py
+├── wheel.py, fittings.py, mirrors.py
+├── interior.py, dashboard.py, steering.py
+├── hands.py       # a real hand (models/, MIT), closed on the steering wheel
 ├── traffic.py     # the saloon and the van
 ├── driver.py      # the driver; src/scene/driver.ts moves his arms with the wheel
 ├── materials.py
 ├── shading.py     # contact shadows, baked in the vertices
-├── mesh.py, primitives.py   # cutting and solids
+├── mesh.py, primitives.py, tubes.py   # cutting and solids
 └── preview.py, build.py
 ```
 

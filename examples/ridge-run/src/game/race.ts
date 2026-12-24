@@ -43,11 +43,16 @@ export class Race {
     this.previous = pose(this.car);
   }
 
-  start() {
+  /** Everybody back to where the race starts. */
+  reset() {
     this.car.reset(START);
     this.lights.reset();
     this.traffic.reset();
     this.previous = pose(this.car);
+  }
+
+  start() {
+    this.reset();
     this.running = true;
     this.lapTime = 0;
     this.ghost = [];

@@ -1,18 +1,23 @@
 // Many materials, one draw call: the colour, the metal, the roughness and the varnish of
 // each part are kept in its vertices. What costs is the number of objects, not triangles.
 import * as THREE from "three/webgpu";
-import { attribute } from "three/tsl";
+import { attribute, normalWorld, vec3 } from "three/tsl";
+import { cabinShadow } from "./car/cabinLight";
+import { skyLight } from "./daylight";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-let shared: THREE.MeshPhysicalNodeMaterial | null = null;
+const materials = new Map<boolean, THREE.MeshPhysicalNodeMaterial>();
 
-/** Merge the opaque meshes of `group` (its own children only), except those of `apart`. */
-export function mergeParts(group: THREE.Object3D, apart: RegExp) {
+/**
+ * Merge the opaque meshes of `group` (its own children only), except those of `apart`.
+ * `inside`: they are in the car, where the sun only comes through the windows.
+ */
+export function mergeParts(group: THREE.Object3D, apart: RegExp, inside = false) {
   const parts = group.children.filter(
     (o): o is THREE.Mesh => o instanceof THREE.Mesh && !apart.test(o.name),
   );
-  if (parts.length < 2) return;
-  const merged = new THREE.Mesh(mergeGeometries(parts.map(withFinish)), finishMaterial());
+  if (parts.length < (inside ? 1 : 2)) return;
+  const merged = new THREE.Mesh(mergeGeometries(parts.map(withFinish)), finishMaterial(inside));
   merged.name = `${group.name}-merged`;
   group.remove(...parts);
   group.add(merged);
@@ -45,15 +50,23 @@ function withFinish(part: THREE.Mesh) {
   return geometry.setIndex(index);
 }
 
-function finishMaterial() {
-  if (shared) return shared;
+function finishMaterial(inside: boolean) {
+  const known = materials.get(inside);
+  if (known) return known;
   const finish = attribute<"vec4">("finish", "vec4");
   const color = attribute<"vec3">("color", "vec3");
-  shared = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, clearcoatRoughness: 0.03 });
-  shared.colorNode = color;
-  shared.metalnessNode = finish.x;
-  shared.roughnessNode = finish.y;
-  shared.clearcoatNode = finish.z;
-  shared.emissiveNode = color.mul(finish.w);
-  return shared;
+  const material = new THREE.MeshPhysicalNodeMaterial({
+    side: THREE.DoubleSide,
+    clearcoatRoughness: 0.03,
+  });
+  material.colorNode = color;
+  material.metalnessNode = finish.x;
+  material.roughnessNode = finish.y;
+  if (!inside) material.clearcoatNode = finish.z;
+  // inside, light also bounces from every side: the sky alone would leave it black
+  const bounced = inside ? skyLight(color, normalWorld.y.mul(0.35).add(0.35)).mul(0.5) : vec3(0);
+  material.emissiveNode = color.mul(finish.w).add(bounced);
+  if (inside) Object.assign(material, { receivedShadowNode: cabinShadow }); // its type is wrong
+  materials.set(inside, material);
+  return material;
 }

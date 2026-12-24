@@ -1,6 +1,8 @@
 // The screen: renderer, camera and sky, and the size they draw at.
 import * as THREE from "three/webgpu";
 import type { Assets } from "./assets";
+import { Mirrors } from "./car/mirrors";
+import { MirrorOverlay } from "./mirrorOverlay";
 import { postProcessing } from "./postProcessing";
 import { addSky } from "./sky";
 
@@ -11,6 +13,8 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1600);
   readonly sun: THREE.DirectionalLight;
+  readonly mirrors = new Mirrors();
+  readonly overlay = new MirrorOverlay(this.mirrors);
   readonly renderer: THREE.WebGPURenderer;
   /** Of the resolution: lowered when the GPU is late. */
   scale = 1;
@@ -23,7 +27,7 @@ export class View {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.8;
     this.sun = addSky(this.scene, assets);
-    this.pipeline = postProcessing(this.renderer, this.scene, this.camera);
+    this.pipeline = postProcessing(this.renderer, this.scene, this.camera, this.overlay);
     addEventListener("resize", () => this.fit());
     this.fit();
   }
@@ -46,13 +50,11 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
-  /**
-   * Compile the shaders before the first metres. Bounded: three.js waits for animation
-   * frames, which never come while the window is hidden.
-   */
-  async warmUp() {
-    const limit = new Promise((ok) => setTimeout(ok, 3000));
-    await Promise.race([this.renderer.compileAsync(this.scene, this.camera), limit]);
+  /** Wait for the GPU. Bounded: a hidden window may not draw. */
+  async finished() {
+    const { device } = this.renderer.backend as unknown as { device?: GPUDevice };
+    const limit = new Promise((ok) => setTimeout(ok, 4000));
+    await Promise.race([device?.queue.onSubmittedWorkDone(), limit]);
   }
 
   render() {

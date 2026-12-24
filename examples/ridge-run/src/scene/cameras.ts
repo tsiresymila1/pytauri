@@ -1,5 +1,6 @@
 // Where the player looks from: behind the car, on it, inside, or from the side of the road.
 import * as THREE from "three/webgpu";
+import type { LookAround } from "./lookAround";
 import type { Car } from "../sim/car";
 import type { Pose } from "../sim/pose";
 import { besideRoad, RAIL } from "../sim/track";
@@ -14,20 +15,24 @@ const CHASE = {
 /** Fixed to the car, in its own axes; `down`: radians. */
 const ON_BOARD = {
   bonnet: { at: new THREE.Vector3(0, 1.12, 1.02), down: 0.1, fov: 68 },
-  driver: { at: new THREE.Vector3(0.36, 1.085, -0.2), down: 0.09, fov: 74 },
+  driver: { at: new THREE.Vector3(0.36, 1.045, -0.1), down: 0.1, fov: 66 },
 };
 const ROADSIDE = { every: 110, height: 2.4, offset: RAIL + 1.6 }; // metres
+
+type Lean = { pitch: number; roll: number }; // radians
 
 export class Cameras {
   view: ViewName = "chase";
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly look: LookAround;
   private readonly eye = new THREE.Vector3();
   private readonly wanted = new THREE.Vector3();
   private shake = 0;
   private jump = true;
 
-  constructor(camera: THREE.PerspectiveCamera) {
+  constructor(camera: THREE.PerspectiveCamera, look: LookAround) {
     this.camera = camera;
+    this.look = look;
   }
 
   /** Go straight to the right place at the next frame. */
@@ -40,11 +45,13 @@ export class Cameras {
     if (speed > 1) this.shake = Math.min(0.5, speed * 0.04);
   }
 
-  follow(car: Car, pose: Pose, dt: number) {
+  /** `body`: how the car leans, for the cameras that are on it. */
+  follow(car: Car, pose: Pose, body: Lean, dt: number) {
+    this.look.update(dt);
     this.camera.near = this.view === "driver" ? 0.06 : 0.3;
     if (this.view === "roadside") this.watch(car, pose);
     else if (this.view === "bonnet" || this.view === "driver")
-      this.ride(car, pose, ON_BOARD[this.view]);
+      this.ride(body, pose, ON_BOARD[this.view]);
     else this.chase(car, pose, dt, CHASE[this.view]);
     this.jump = false;
     this.shake *= Math.exp(-6 * dt);
@@ -66,15 +73,34 @@ export class Cameras {
       this.eye.lerp(this.wanted, 1 - Math.exp(-7 * dt));
     }
     this.camera.position.copy(this.eye);
-    this.camera.lookAt(x + Math.sin(yaw) * 5, y + ahead, z + Math.cos(yaw) * 5);
+    const { yaw: turn, pitch } = this.look;
+    if (turn || pitch) this.orbit(turn, pitch, x, y, z);
+    // turned, it looks at the car; straight, at the road ahead
+    const far = 5 * Math.max(0, Math.cos(turn));
+    this.camera.lookAt(x + Math.sin(yaw) * far, y + ahead, z + Math.cos(yaw) * far);
     this.camera.fov = 56 + Math.min(16, speed * 0.26);
   }
 
+  /** Around the car, never under the road. */
+  private orbit(turn: number, pitch: number, x: number, y: number, z: number) {
+    const from = this.camera.position.sub(new THREE.Vector3(x, y, z));
+    from.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+    const distance = from.length();
+    from.y = Math.max(0.45, from.y - Math.sin(pitch) * distance);
+    from.setLength(distance).add(new THREE.Vector3(x, y, z));
+  }
+
   /** Bolted on the car. */
-  private ride(car: Car, { x, y, z, yaw }: Pose, { at, down, fov }: (typeof ON_BOARD)["driver"]) {
+  private ride(body: Lean, { x, y, z, yaw }: Pose, { at, down, fov }: (typeof ON_BOARD)["driver"]) {
     // the camera looks along -z, the car goes along +z
-    this.camera.rotation.set(-car.pitch - down, yaw + Math.PI, 0, "YXZ");
-    this.eye.copy(at).applyEuler(new THREE.Euler(car.pitch, yaw, 0, "YXZ"));
+    const { yaw: turn, pitch } = this.look;
+    this.camera.rotation.set(
+      pitch - (body.pitch + down) * Math.cos(turn),
+      yaw + turn + Math.PI,
+      -body.roll * Math.cos(turn),
+      "YXZ",
+    );
+    this.eye.copy(at).applyEuler(new THREE.Euler(body.pitch, yaw, body.roll, "YXZ"));
     this.camera.position.set(x, y, z).add(this.eye);
     this.camera.fov = fov;
   }

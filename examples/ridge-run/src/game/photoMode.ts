@@ -2,6 +2,7 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as api from "../client/apiClient";
 import type { View } from "../scene/view";
+import { hud } from "../ui/hud";
 import type { Pose } from "../sim/pose";
 
 export class PhotoMode {
@@ -31,18 +32,28 @@ export class PhotoMode {
     this.view.camera.fov = 45;
     this.view.camera.updateProjectionMatrix();
     this.orbit.update();
+    hud.say("Drag to turn, Enter to save, P to go on", 4000);
   }
 
   leave() {
     this.active = this.orbit.enabled = false;
   }
 
-  update() {
+  draw() {
     this.orbit.update();
+    this.view.render();
   }
 
-  /** Written by Python in the Pictures folder. Returns the path. */
-  async save(): Promise<string> {
+  /** Written by Python in the Pictures folder. */
+  async save() {
+    try {
+      hud.say(`Saved in ${await api.photoSave(await this.picture())}`, 4000);
+    } catch (e) {
+      hud.say(`Not saved: ${e}`, 5000);
+    }
+  }
+
+  private async picture(): Promise<ArrayBuffer> {
     const { renderer } = this.view;
     this.view.render();
     const source = renderer.domElement;
@@ -52,6 +63,6 @@ export class PhotoMode {
     });
     copy.getContext("2d")!.drawImage(source, 0, 0); // same task: the frame is still there
     const jpeg = await new Promise<Blob>((ok) => copy.toBlob((b) => ok(b!), "image/jpeg", 0.95));
-    return api.photoSave(await jpeg.arrayBuffer());
+    return jpeg.arrayBuffer();
   }
 }

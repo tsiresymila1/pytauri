@@ -1,4 +1,5 @@
 // Ties the parts together: the race, the picture, the sound, the page.
+import { Sound } from "../audio/sound";
 import type { Assets } from "../scene/assets";
 import { VIEWS } from "../scene/cameras";
 import { setMoment } from "../scene/daylight";
@@ -9,16 +10,17 @@ import { DT } from "../sim/car";
 import { inTown, type Track } from "../sim/track";
 import { TOWN_LIMIT } from "../sim/traffic";
 import { clock } from "../ui/dom";
-import { leaveFullscreen, toggleFullscreen } from "../ui/fullscreen";
+import { leaveFullscreen, toggleFullscreen, toggleMaximized } from "../ui/fullscreen";
 import { hud } from "../ui/hud";
+import { loading } from "../ui/loading";
 import { Menu } from "../ui/menu";
 import { Options } from "../ui/options";
 import { Controls } from "./controls";
 import { PhotoMode } from "./photoMode";
 import { Race } from "./race";
+import { rehearse } from "./rehearse";
 import { fetchBest, fetchTrack, saveBest } from "./records";
 import { loadSettings, saveSettings, type Settings, VEHICLES } from "./settings";
-import { Sound } from "./sound";
 
 export class Game {
   race!: Race; // set by the first `load`
@@ -29,7 +31,7 @@ export class Game {
   readonly stage: Stage;
   private readonly frameRate: FrameRate;
   private readonly photo: PhotoMode;
-  private readonly sound = new Sound();
+  private readonly sound: Sound;
   private readonly controls = new Controls(
     () => this.race.running,
     (code) => this.onKey(code),
@@ -44,29 +46,38 @@ export class Game {
   private last = performance.now();
   private debt = 0; // seconds the physics is behind the screen
 
-  constructor(view: View, assets: Assets) {
+  constructor(view: View, assets: Assets, engine: ArrayBuffer) {
     this.view = view;
+    this.sound = new Sound(engine);
     this.stage = new Stage(view, assets);
     this.frameRate = new FrameRate(view, hud.performance);
     this.photo = new PhotoMode(view);
+    view.renderer.domElement.ondblclick = () => void toggleMaximized();
     for (const name of ["view", "moment", "units", "quality", "volume"] as const) this.apply(name);
   }
 
   /** Fetch a road and show it behind the menu. Tells whether it worked. */
   async load(seed: number): Promise<boolean> {
-    this.menu.busy(true);
     try {
-      this.track = await fetchTrack(seed);
+      loading.show("Drawing the road", 0.6);
+      const track = await fetchTrack(seed);
+      loading.show("Building the mountain", 0.7);
+      await loading.painted();
+      this.track = track;
       this.seed = seed;
-      this.stage.setRoad(this.track);
+      this.stage.setRoad(track);
       await this.prepare();
-      await this.view.warmUp();
+      await this.rehearse();
       this.showMenu();
-      this.menu.busy(false);
+      loading.hide();
       return true;
     } catch (e) {
-      this.menu.describe(`The road could not be loaded: ${e}`);
-      this.menu.busy(this.seed < 0); // the road before still works
+      const reason = `The road could not be loaded: ${e}`;
+      if (this.seed < 0) loading.fail(reason);
+      else {
+        loading.hide(); // the road before still works
+        this.menu.describe(reason);
+      }
       return false;
     }
   }
@@ -84,39 +95,51 @@ export class Game {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.frameRate.tick(now);
-    if (this.photo.active) {
-      this.photo.update();
-      this.view.render();
-      return;
+    if (this.photo.active) return this.photo.draw();
+    if (this.race.running) {
+      this.controls.read(this.race.input);
+      this.stage.lookAround.hold(this.controls.look());
     }
-    if (this.race.running) this.controls.read(this.race.input);
     for (this.debt += dt; this.debt >= DT; this.debt -= DT) this.race.step();
     this.draw(this.debt / DT, dt);
   }
 
   /** `t`: how far between the last two steps of physics. */
   draw(t: number, dt: number) {
-    const { car, input, running, lapTime } = this.race;
-    this.stage.draw(this.race, t, dt);
+    const { car, running, lapTime } = this.race;
+    this.stage.draw(this.race, t, dt, this.sound.rpm);
     const limit = inTown(this.track, car.index) ? TOWN_LIMIT : null;
     if (running) {
       this.sound.crash(car.hit);
       hud.update(Math.abs(car.forward), lapTime, limit);
     }
     car.hit = 0;
-    this.sound.update(car, input.throttle, running);
+    this.sound.update(this.race, dt);
   }
 
   /** A setting changed. */
   private apply(name: keyof Settings) {
     const { settings } = this;
     saveSettings(settings);
-    if (name === "view") this.stage.look(settings.view);
-    if (name === "moment") setMoment(settings.moment, this.view.scene, this.view.sun);
+    if (name === "view") {
+      this.stage.look(settings.view);
+      this.sound.setInside(settings.view === "driver");
+    }
+    if (name === "moment") void this.changeLight();
     if (name === "units") hud.units = settings.units;
     if (name === "quality") this.frameRate.setQuality(settings.quality);
     if (name === "volume") this.sound.setVolume(Number(settings.volume) / 100);
     if (name === "traffic" && this.track) void this.prepare().then(() => this.showBest());
+  }
+
+  private rehearse = () => rehearse(this.race, this.stage, this.view, () => this.draw(1, 0));
+
+  private async changeLight() {
+    setMoment(this.settings.moment, this.view.scene, this.view.sun);
+    if (!this.track) return; // the first time, `load` does the rest
+    loading.show("Changing the light", 0.5);
+    await this.rehearse();
+    loading.hide();
   }
 
   /** A new race on the same road: the record depends on the traffic. */
@@ -146,7 +169,11 @@ export class Game {
   }
 
   private onKey(code: string) {
-    if (this.photo.active) return this.onPhotoKey(code);
+    if (this.photo.active) {
+      if (code === "KeyP" || code === "Escape") this.leavePhotos();
+      if (code === "Enter") void this.photo.save();
+      return;
+    }
     if (code === "KeyR") this.start();
     if (code === "KeyC") this.nextView();
     if (code === "KeyM") this.mute();
@@ -155,23 +182,17 @@ export class Game {
     if (code === "Escape") void leaveFullscreen().then((left) => left || this.showMenu());
   }
 
-  private onPhotoKey(code: string) {
-    if (code === "KeyP" || code === "Escape") {
-      this.photo.leave();
-      this.stage.look(this.settings.view);
-    }
-    if (code === "Enter")
-      this.photo.save().then(
-        (path) => hud.say(`Saved in ${path}`, 4000),
-        (e) => hud.say(`Not saved: ${e}`, 5000),
-      );
-  }
-
   private takePhotos() {
     this.stage.showDriver();
+    this.stage.lookAround.enabled = false;
+    this.sound.pause();
     this.photo.enter(this.race.pose(1));
-    this.sound.update(this.race.car, 0, false);
-    hud.say("Drag to turn, Enter to save, P to go on", 4000);
+  }
+
+  private leavePhotos() {
+    this.photo.leave();
+    this.stage.lookAround.enabled = true;
+    this.stage.look(this.settings.view);
   }
 
   private nextView() {

@@ -32,3 +32,6 @@ packages = ["src-python/ridge_run"]
 [tool.hatch.build]
 # the built frontend is not tracked by git, include it explicitly
 artifacts = ["src-python/ridge_run/frontend/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]  # not what `build` leaves in target/

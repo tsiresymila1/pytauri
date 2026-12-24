@@ -28,6 +28,15 @@ export class Controls {
     if (pad) this.readPad(pad, input);
   }
 
+  /** Where to look, in radians to the left; `null`: nowhere special. */
+  look(): number | null {
+    if (this.held("KeyB")) return Math.PI;
+    const aside = this.held("KeyQ") - this.held("KeyE");
+    if (aside) return aside * 1.25;
+    const stick = navigator.getGamepads?.().find((p) => p?.connected)?.axes[2] ?? 0;
+    return Math.abs(stick) > 0.2 ? -stick * Math.PI * 0.8 : null;
+  }
+
   private held(...codes: string[]) {
     return codes.some((code) => this.down.has(code)) ? 1 : 0;
   }

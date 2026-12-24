@@ -4,9 +4,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 import shape
-from mesh import Mesh, join, keep, rim, split
+from mesh import Mesh, join, keep, mirrored, rim, split
 from outlines import Outline, beyond, circle, rounded
-from primitives import box, lathe, mirrored, placed
+from primitives import box, lathe, placed
 
 Part = tuple[str, Mesh]
 RADIUS = 0.33

@@ -5,8 +5,70 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ridge Run</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      /* Only the loading screen: the rest is in src/style.css, which may come later. */
+      html {
+        background: #17191c;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-content: center;
+        gap: 22px;
+        background: #17191c;
+        color: #f4f1ea;
+        font:
+          16px/1.4 "Avenir Next",
+          "Segoe UI Variable",
+          Ubuntu,
+          system-ui,
+          sans-serif;
+        transition: opacity 0.5s;
+      }
+      #loading.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loading strong {
+        font-size: 44px;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+      /* the middle line of a road, painted as the files arrive */
+      #loading-road {
+        --done: 0;
+        width: min(460px, 70vw);
+        height: 6px;
+        background:
+          linear-gradient(#ffc331, #ffc331) no-repeat 0 0 / calc(var(--done) * 100%) 100%,
+          #3a3e43;
+        -webkit-mask: repeating-linear-gradient(90deg, #000 0 34px, transparent 34px 52px);
+        mask: repeating-linear-gradient(90deg, #000 0 34px, transparent 34px 52px);
+        transition: background-size 0.25s;
+      }
+      #loading-text {
+        margin: 0;
+        min-height: 1.4em;
+        color: #b9bdc2;
+      }
+      #loading.failed #loading-text {
+        max-width: 460px;
+        color: #ff9a8a;
+      }
+      body:has(#loading:not(.done)) > :not(#loading) {
+        visibility: hidden;
+      }
+    </style>
   </head>
   <body>
+    <div id="loading" role="status">
+      <strong>Ridge Run</strong>
+      <div id="loading-road"></div>
+      <p id="loading-text">Starting</p>
+    </div>
     <canvas id="view"></canvas>
     <div id="hud" hidden>
       <div id="times"><b id="time">0:00.00</b><span id="best"></span></div>
@@ -16,9 +78,9 @@
     </div>
     <section id="menu">
       <h1>Ridge Run</h1>
-      <p id="record">Loading the road…</p>
+      <p id="record"></p>
       <form id="form">
-        <button id="drive" type="submit" disabled>Drive</button>
+        <button id="drive" type="submit">Drive</button>
         <label
           >Road <input id="seed" type="number" min="0" max="999999" value="7" required
         /></label>
@@ -85,6 +147,22 @@
         <div>
           <dt>F</dt>
           <dd>full screen</dd>
+        </div>
+        <div>
+          <dt>Double click</dt>
+          <dd>enlarge</dd>
+        </div>
+        <div>
+          <dt>Mouse</dt>
+          <dd>look around</dd>
+        </div>
+        <div>
+          <dt>Q / E</dt>
+          <dd>look aside</dd>
+        </div>
+        <div>
+          <dt>B</dt>
+          <dd>look behind</dd>
         </div>
         <div>
           <dt>P</dt>

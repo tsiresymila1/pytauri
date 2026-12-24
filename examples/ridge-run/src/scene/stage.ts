@@ -1,13 +1,15 @@
 // Everything that is seen, moved to where the simulation says.
+import type * as THREE from "three/webgpu";
 import type { Race } from "../game/race";
 import type { Track } from "../sim/track";
 import type { Assets } from "./assets";
 import { Cameras, type ViewName } from "./cameras";
-import { Cars } from "./cars";
+import { Cars } from "./car/cars";
 import { aimSun, forgetShadows } from "./sky";
 import { TrafficCars } from "./traffic/trafficCars";
 import { VehicleShadows } from "./vehicleShadows";
 import type { View } from "./view";
+import { LookAround } from "./lookAround";
 import { World } from "./world";
 
 const SIZES = { saloon: { tall: 1.25, axle: 1.32 }, van: { tall: 2.05, axle: 1.5 } }; // metres
@@ -17,6 +19,7 @@ export class Stage {
   private readonly assets: Assets;
   private readonly cars: Cars;
   private readonly traffic: TrafficCars;
+  readonly lookAround: LookAround;
   private readonly cameras: Cameras;
   private readonly shadows = new VehicleShadows();
   private world: World | null = null;
@@ -24,9 +27,10 @@ export class Stage {
   constructor(view: View, assets: Assets) {
     this.view = view;
     this.assets = assets;
-    this.cars = new Cars(view.scene, assets);
+    this.cars = new Cars(view.scene, assets, view.mirrors);
     this.traffic = new TrafficCars(assets.traffic);
-    this.cameras = new Cameras(view.camera);
+    this.lookAround = new LookAround(view.renderer.domElement);
+    this.cameras = new Cameras(view.camera, this.lookAround);
     view.scene.add(this.traffic.group, this.shadows.mesh);
   }
 
@@ -39,6 +43,7 @@ export class Stage {
     }
     this.world = world;
     this.view.scene.add(world.group);
+    this.cars.setTrack(track);
     forgetShadows(this.view.sun);
   }
 
@@ -50,6 +55,7 @@ export class Stage {
 
   look(from: ViewName) {
     this.cameras.view = from;
+    this.lookAround.reset();
     this.cameras.snap();
     this.cars.showDriver(from !== "driver");
   }
@@ -62,11 +68,23 @@ export class Stage {
     this.cars.showDriver(true);
   }
 
-  /** `t`: how far between the last two steps of physics. */
-  draw(race: Race, t: number, dt: number) {
+  /** Draw with nothing left out, wherever the camera looks. */
+  showEverything(draw: () => void) {
+    const culled: THREE.Object3D[] = [];
+    this.view.scene.traverse((o) => {
+      if (!o.frustumCulled) return;
+      o.frustumCulled = false;
+      culled.push(o);
+    });
+    draw();
+    for (const o of culled) o.frustumCulled = true;
+  }
+
+  /** `t`: how far between the last two steps of physics. `rpm`: of the engine. */
+  draw(race: Race, t: number, dt: number, rpm: number) {
     const { car, input } = race;
     const pose = race.pose(t);
-    this.cars.movePlayer(car, pose, input, dt);
+    this.cars.movePlayer(car, pose, input, rpm, dt);
     this.cars.moveGhost(race.ghostPose());
     const others = this.traffic.update(race.traffic.vehicles, pose);
     this.shadows.update([
@@ -74,10 +92,13 @@ export class Stage {
       ...others.map((v) => ({ ...v, ...SIZES[v.kind] })),
     ]);
     this.cameras.shock(car.hit);
-    this.cameras.follow(car, pose, dt);
+    this.cameras.follow(car, pose, this.cars, dt);
     this.world!.update(this.view.camera); // first: the shadows are those of what is shown
     const [x, z] = [pose.x + Math.sin(pose.yaw) * 35, pose.z + Math.cos(pose.yaw) * 35];
     aimSun(this.view.sun, x, pose.y, z);
+    const from = this.cameras.view;
+    if (from !== "roadside") this.cars.drawMirrors(this.view.renderer, this.view.scene, pose);
+    this.view.overlay.show(from === "driver" || from === "bonnet");
     this.view.render();
   }
 }

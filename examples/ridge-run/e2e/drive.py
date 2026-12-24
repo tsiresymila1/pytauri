@@ -40,7 +40,7 @@ VIEWS = [
     {"at": TOWN + 50, "seconds": 2, "moment": "night"},
     {"at": 200, "seconds": 2, "moment": "night", "view": "far"},
 ]
-QUICK = bool(os.environ.get("E2E_QUICK"))  # no GPU: one picture, no benchmark
+QUICK = bool(os.environ.get("E2E_QUICK"))  # no GPU: two pictures, no benchmark
 PATIENCE = 420 if QUICK else 120  # seconds: the first frame is slow without a GPU
 SETUP = f"const VIEWS = {json.dumps([{'at': TOWN + 4}] if QUICK else VIEWS)}, QUICK = {json.dumps(QUICK)};"
 

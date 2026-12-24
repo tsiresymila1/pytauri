@@ -16,6 +16,7 @@ width = 1280
 height = 760
 minWidth = 800
 minHeight = 500
+backgroundColor = "#17191c"  # the same as the loading screen: no white flash
 backgroundThrottling = "disabled"  # the e2e test also runs on a locked screen (macOS 14+)
 
 # What the built page may load: its own files, the calls to Python (ipc:) and the

@@ -15,6 +15,8 @@ export type CarModel = {
   body: THREE.Object3D;
   wheels: THREE.Group[]; // front ones first; each steers, its "wheel" rolls
   driver: Driver;
+  /** The rectangles that the game draws: dials, screen, mirrors. */
+  live: (name: string) => THREE.Mesh;
   brake: (force: number) => void; // 0 to 1
 };
 
@@ -36,6 +38,7 @@ export function buildCar(model: THREE.Group): CarModel {
     body,
     wheels,
     driver,
+    live: (name) => body.getObjectByName(name) as THREE.Mesh,
     brake: (force) => (lamps.emissiveIntensity = glow * (1 + force * 4)),
   };
 }

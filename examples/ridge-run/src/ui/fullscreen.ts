@@ -13,3 +13,6 @@ export async function leaveFullscreen(): Promise<boolean> {
   await window.setFullscreen(false);
   return true;
 }
+
+/** The window as large as the screen allows, or back to its size. */
+export const toggleMaximized = () => getCurrentWindow().toggleMaximize();

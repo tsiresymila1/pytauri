@@ -13,6 +13,7 @@ VIEWS = {
     "rear": (-3.8, 1.6, -5.4),
     "side": (8.2, 1.0, 0.0),
     "face": (1.1, 0.9, 5.2),
+    "driver": (0.36, 1.05, -0.08),
 }
 
 
@@ -32,7 +33,10 @@ def render(
     scene.camera = camera
     for name, (x, y, z) in VIEWS.items():
         camera.location = (x, -z, y)
-        aim = Vector((0, 0, 0.55)) - camera.location
+        inside = name == "driver"
+        camera.data.lens = 24 if inside else 58
+        camera.data.clip_start = 0.02
+        aim = Vector((0.2, -1.6, 0.55) if inside else (0, 0, 0.55)) - camera.location
         camera.rotation_euler = aim.to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = str(directory / f"{name}.png")
         bpy.ops.render.render(write_still=True)

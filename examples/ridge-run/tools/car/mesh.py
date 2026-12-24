@@ -167,6 +167,14 @@ def join(*meshes: Mesh) -> Mesh:
     )
 
 
+def mirrored(mesh: Mesh) -> Mesh:
+    """The same on the other side of the car."""
+    flip = np.array([-1, 1, 1])
+    return Mesh(
+        mesh.vertices * flip, mesh.normals * flip, np.asarray(mesh.faces)[:, ::-1]
+    )
+
+
 def _compact(vertices: np.ndarray, normals: np.ndarray, faces: np.ndarray) -> Mesh:
     used, index = np.unique(faces, return_inverse=True)
     return Mesh(vertices[used], normals[used], index.reshape(faces.shape))
