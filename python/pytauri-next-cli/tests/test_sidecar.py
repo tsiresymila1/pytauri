@@ -25,7 +25,10 @@ def test_external_bins(tmp_path: Path) -> None:
 
     # dev: a link that follows the source, replaced on each start
     linked = sidecar.place([(src, f"node{EXE}")], tmp_path / "dev", link=True)
-    assert linked[0].resolve() == src.resolve()
+    if sys.platform == "win32":  # copied: symlinks need a privilege
+        assert linked[0].read_bytes() == src.read_bytes()
+    else:
+        assert linked[0].resolve() == src.resolve()
     sidecar.place([(src, f"node{EXE}")], tmp_path / "dev", link=True)
 
 

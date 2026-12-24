@@ -1296,3 +1296,15 @@ Run the app until its last window closes; returns its exit code.
 On exit, the commands still running and the background tasks are cancelled, and
 awaited while the app still runs: a command answering the frontend needs the app's
 event loop (on macOS, WebKit waits for the main thread).
+
+## sidecar_path <Badge type="info" text="function" /> {#pytauri_wheel-sidecar_path}
+
+```python
+def sidecar_path(name: str) -> Path
+```
+
+Where the sidecar `name` (a `bundle.externalBin` entry) is installed.
+
+Next to the app's executable, in a bundle and under `pytauri-next dev` alike:
+`subprocess.run([sidecar_path("ffmpeg"), ...])`. Same file as the frontend's
+`Command.sidecar("binaries/ffmpeg")`.

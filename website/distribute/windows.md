@@ -26,6 +26,9 @@ target/bundle/
 
 The `app/My App/` folder runs as is: zip it for a portable version.
 
+[Sidecars](index.md#sidecars) (`bundle.externalBin`) sit next to `My App.exe`, signed with
+the app when signing is set up.
+
 ## Installer
 
 `My App_<version>_<arch>-setup.exe`:

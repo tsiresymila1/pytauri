@@ -21,6 +21,9 @@ target/bundle/
 └── appimage/my-app_0.1.0_x86_64.AppImage
 ```
 
+[Sidecars](index.md#sidecars) are installed next to the app executable, in `libexec/`
+(`/usr/lib/<slug>/libexec/` in the `.deb` and `.rpm`).
+
 File names use a lowercase slug of `productName`; the architecture is the build
 machine's (`amd64`/`x86_64` or `arm64`/`aarch64`).
 

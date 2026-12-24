@@ -81,6 +81,7 @@ Read by `pytauri-next build` and `bundle` (see [Distribute](../distribute/index.
 | Key | Meaning |
 |---|---|
 | `icon` | list of icon files: the largest `.png` (macOS, Linux), `.icns` (macOS), `.ico` (Windows) |
+| `externalBin` | sidecars: `["binaries/node"]` needs `binaries/node-<target-triple>` ([Sidecars](../distribute/index.md#sidecars)) |
 | `macOS.minimumSystemVersion` | `LSMinimumSystemVersion` in `Info.plist` (default `11.0`) |
 
 `productName`, `version` and `identifier` name the app, its version and its id;
