@@ -74,6 +74,8 @@ Treat command arguments as untrusted input, like the body of an HTTP request:
 - [ ] A CSP, as narrow as the app needs.
 - [ ] Only the plugins the app uses in `app.toml`, with narrow scopes (`fs`, `shell`,
       `http`, `assetProtocol`).
+- [ ] Sidecars allowed one by one in a capability, with the `args` they accept
+      (see [Sidecars](../distribute/index.md#sidecars)), never `shell:allow-execute` without a scope.
 - [ ] `[commands.windows]` for windows with less trusted content.
 - [ ] No web inspector: it is off in built apps unless a window sets `devtools = true`.
 - [ ] Secrets in the OS keychain (`keyring` plugin), not in files or `localStorage`.

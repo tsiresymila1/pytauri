@@ -38,6 +38,7 @@ the CLI reads these keys:
 | `app.security.capabilities` | app | Capabilities to use (default: all files of `capabilities/`) |
 | `plugins.<name>` | app, `add`, `remove` | Enables a [built-in plugin](../develop/plugins.md); its keys configure it |
 | `bundle.icon` | `build`, `bundle` | Icon files: `.png` (macOS, Linux), `.icns` (macOS), `.ico` (Windows) |
+| `bundle.externalBin` | `dev`, `build` | Sidecars: binaries shipped next to the executable, from `<entry>-<target-triple>[.exe]` ([Sidecars](../distribute/index.md#sidecars)) |
 | `bundle.macOS.minimumSystemVersion` | `build` (macOS) | Minimum macOS version (default `11.0`) |
 | `bundle.macOS.signingIdentity`, `bundle.macOS.entitlements` | `build` (macOS) | [Signing](../distribute/macos.md#signing-and-notarization) |
 | `bundle.windows.certificateThumbprint`, `digestAlgorithm`, `timestampUrl` | `build` (Windows) | [Signing](../distribute/windows.md#code-signing) |

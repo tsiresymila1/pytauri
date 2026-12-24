@@ -16,9 +16,10 @@ no C compiler.
 3. Creates `<productName>.app` and installs your wheel and its dependencies into it.
 4. Slims it down: bytecode only (no `.py` sources), test suites and `tkinter` removed,
    standard library zipped, binaries stripped.
-5. Writes `Info.plist` from `app.toml`, converts the icon to `.icns`, signs it
+5. Copies the [sidecars](index.md#sidecars) next to the executable and signs them.
+6. Writes `Info.plist` from `app.toml`, converts the icon to `.icns`, signs it
    (ad hoc).
-6. Creates a compressed (lzma) drag-and-drop `.dmg` with an `Applications` shortcut.
+7. Creates a compressed (lzma) drag-and-drop `.dmg` with an `Applications` shortcut.
 
 ```text
 target/bundle/macos/
@@ -26,6 +27,7 @@ target/bundle/macos/
 │   └── Contents/
 │       ├── Info.plist
 │       ├── MacOS/My App          # the Python executable
+│       ├── MacOS/node            # a sidecar (`bundle.externalBin`), signed
 │       ├── lib/libpython3.X.dylib
 │       ├── lib/python3X.zip      # the standard library
 │       ├── lib/python3.X/site-packages/   # your app + dependencies

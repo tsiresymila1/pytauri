@@ -24,6 +24,9 @@ target/bundle/
 └── nsis/My App_0.1.0_x64-setup.exe
 ```
 
+[Sidecars](index.md#sidecars) (`bundle.externalBin`) sit next to `My App.exe` as `node.exe`,
+signed with the app when signing is set up.
+
 The `app/My App/` folder runs as is: zip it for a portable version.
 
 ## Installer
