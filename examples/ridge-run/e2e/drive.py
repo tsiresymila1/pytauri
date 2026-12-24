@@ -50,6 +50,21 @@ JS = (
 """
 )
 
+# when the page never gets ready: what it shows, and what it can draw with
+WHY = r"""
+(async () => {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
+  window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload: JSON.stringify({
+    error: "the page did not get ready",
+    shows: document.getElementById("record").textContent,
+    webgl2: gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "none",
+    webgpu: !!navigator.gpu,
+    agent: navigator.userAgent,
+  })});
+})();
+"""
+
 result: dict[str, Any] = {}
 
 
@@ -62,7 +77,7 @@ def drive(handle: Any) -> None:
         Listener.listen(handle, "e2e", on_report)
         ready = threading.Event()
         Listener.listen(handle, "e2e-ready", lambda _: ready.set())
-        for _ in range(360):
+        for _ in range(240):
             window = Manager.get_webview_window(handle, "main")
             if window is not None:
                 window.eval(
@@ -72,7 +87,8 @@ def drive(handle: Any) -> None:
             if ready.wait(0.5):
                 break
         else:
-            raise RuntimeError("the page did not get ready in 180s")
+            window.eval(WHY)
+            time.sleep(10)
         window.eval(JS)
         time.sleep(240)
     except BaseException:
