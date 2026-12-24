@@ -12,6 +12,7 @@ dependencies = [
     "imageio-ffmpeg>=0.8.2",
     "ifcopenshell >= 0.8",  # IFC (BIM) files; ~150 MB once installed
     "pillow >= 10",
+    "fpdf2>=2.8",
 ]
 
 [project.optional-dependencies]

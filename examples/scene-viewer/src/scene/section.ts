@@ -11,13 +11,23 @@ const FAR = 1e6;
 export class Section {
   private readonly limits = uniform(new THREE.Vector3(FAR, FAR, FAR));
 
+  /** Something is cut, or nothing any more. */
+  onChange = (_cutting: boolean) => {};
+
   /** Keep what is under `limit`, in metres; `null`: everything. */
   set(axis: Axis, limit: number | null) {
     this.limits.value[COMPONENT[axis]] = limit ?? FAR;
+    this.tell();
   }
 
   clear() {
     this.limits.value.setScalar(FAR);
+    this.tell();
+  }
+
+  private tell() {
+    const { x, y, z } = this.limits.value;
+    this.onChange(Math.min(x, y, z) < FAR);
   }
 
   keeps({ x, y, z }: THREE.Vector3) {

@@ -9,6 +9,30 @@ import { pyInvoke, type InvokeOptions } from "pytauri-next";
 
 import type { Commands } from "./_apiTypes.d.ts";
 
+export async function boardBegin(
+    body: Commands["board_begin"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["board_begin"]["output"]> {
+    return await pyInvoke("board_begin", body, options);
+}
+
+/**
+ * The picture is the body, raw; `x-drawing`, percent-encoded JSON, says what it is.
+ */
+export async function boardAdd(
+    body: Commands["board_add"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["board_add"]["output"]> {
+    return await pyInvoke("board_add", body, options);
+}
+
+export async function boardSave(
+    body: Commands["board_save"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["board_save"]["output"]> {
+    return await pyInvoke("board_save", body, options);
+}
+
 export async function elementProperties(
     body: Commands["element_properties"]["input"],
     options?: InvokeOptions

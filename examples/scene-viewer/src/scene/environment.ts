@@ -5,7 +5,7 @@ import type { Assets } from "./assets";
 import { Lamps } from "./lamps";
 import { Shelter } from "./shelter";
 import { Sky } from "./sky";
-import { Weather } from "./weather";
+import { type Kind, Weather } from "./weather";
 
 const DAY = { sky: 1.05, ambient: 0.75, sun: 4.2 };
 const MOON = { light: 0.4, ambient: 0.06, way: new THREE.Vector3(-0.45, 0.75, 0.5).normalize() };
@@ -23,6 +23,7 @@ export class Environment {
   private readonly sky: Sky;
   private readonly sun = new THREE.DirectionalLight(0xffffff, DAY.sun);
   private readonly scene: THREE.Scene;
+  private kept = { kind: "clear" as Kind, strength: 0 };
   private direction = new THREE.Vector3(0.5, 0.75, 0.45).normalize(); // towards the sun
 
   constructor(scene: THREE.Scene, { sky, light, grass }: Assets) {
@@ -83,6 +84,15 @@ export class Environment {
   surface(own: THREE.Node<"vec3">, rough: number, material: THREE.MeshStandardNodeMaterial) {
     material.aoNode = this.shelter.sky();
     return this.weather.weathered(own, float(rough));
+  }
+
+  /** White around the building, for drawings: no sky, no lawn, no weather. */
+  paper(on: boolean) {
+    this.scene.backgroundNode = on ? vec3(80) : this.sky.background(); // white, past the film curve
+    this.ground.visible = !on;
+    const { weather } = this;
+    if (on) this.kept = { kind: weather.kind, strength: weather.strength };
+    this.setWeather(on ? "clear" : this.kept.kind, on ? 0 : this.kept.strength);
   }
 
   refreshShadows() {

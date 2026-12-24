@@ -9,7 +9,7 @@ import { Flight } from "./flight";
 import { Framing } from "./framing";
 import { ElementStates } from "./elementStates";
 import { Environment } from "./environment";
-import { FREE, realMaterial } from "./materials";
+import { cutMaterial, FREE, realMaterial } from "./materials";
 import { Life } from "./life";
 import { Pace } from "./pace";
 import { Picture } from "./picture";
@@ -38,6 +38,8 @@ export class Viewer {
   model = new THREE.Group();
   /** What was put around the building, see `Objects`. */
   readonly extras = new THREE.Group();
+  private readonly cuts = new THREE.Group();
+  private cut!: THREE.Material;
   /** Handles: not in photos nor in films. */
   readonly overlay = new THREE.Group();
   /** Around the building, without its land. */
@@ -79,7 +81,8 @@ export class Viewer {
     this.environment.onLight = () => (this.exposure = this.stops);
     this.framing = new Framing(this, this.renderer);
     this.picture = new Picture(this.renderer, this.scene, this.camera);
-    this.scene.add(this.model, this.extras, this.overlay);
+    this.scene.add(this.model, this.extras, this.overlay, this.cuts);
+    this.section.onChange = (cutting) => (this.cuts.visible = cutting);
   }
 
   /** Tells which API draws. */
@@ -100,6 +103,9 @@ export class Viewer {
     this.states = new ElementStates(building?.elements.length ?? 1);
     this.section.clear();
     this.replace(scene);
+    this.cuts.clear();
+    this.cut = cutMaterial(this);
+    const solids: THREE.Mesh[] = [];
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.userData.material = o.material.name;
@@ -107,7 +113,9 @@ export class Viewer {
       if (building) o.material = realMaterial(o.material, this.assets, this);
       o.castShadow = !o.material.transparent;
       o.receiveShadow = true;
+      if (building && !o.material.transparent) solids.push(o);
     });
+    for (const solid of solids) this.showCut(solid);
     if (building) this.box.copy(boxOf(scene, envelope(building)));
     else this.box.setFromObject(scene);
     this.rebuilt();
@@ -250,6 +258,16 @@ export class Viewer {
   /** Back to the size of the canvas on the page. */
   fit() {
     this.resize(this.canvas.clientWidth, this.canvas.clientHeight, Math.min(devicePixelRatio, 2));
+  }
+
+  /** The same triangles again, for the sections. They are on another branch of the scene:
+   * nothing is picked nor measured on them. */
+  private showCut(solid: THREE.Mesh) {
+    const inside = new THREE.Mesh(solid.geometry, this.cut);
+    inside.matrixAutoUpdate = false;
+    solid.updateWorldMatrix(true, false);
+    inside.matrix.copy(solid.matrixWorld);
+    this.cuts.add(inside);
   }
 
   private replace(model: THREE.Group) {

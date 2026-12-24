@@ -67,6 +67,20 @@ export function finishMaterial(finish: Finish, context: Context, onLoad: () => v
   return solid(photograph(photo), { roughness, metalness }, context);
 }
 
+/** The inside of what is cut, a little nearer than it is: a wall that stands exactly on a
+ * slab must be seen, not the slab. */
+export function cutMaterial({ states, section }: Context) {
+  const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  material.colorNode = color(CUT);
+  material.maskNode = states.nodes().shown.and(section.kept).and(section.cutting);
+  Object.assign(material, {
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -64,
+  });
+  return material;
+}
+
 function glass(own: Color, { states, section }: Context) {
   const { shown, selected } = states.nodes();
   const material = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.04 });

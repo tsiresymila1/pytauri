@@ -5,41 +5,44 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
-export type Source = string;
-export type Guid = string;
+export type RootModelNoneType = null;
+export type Path = string;
 export type Name = string;
-export type RootModelListPropertyGroup = PropertyGroup[];
-export type Id = number;
-export type Guid1 = string;
 export type Name1 = string;
+export type Name2 = string;
+export type Elevation = number;
+export type Storeys = Storey[];
+export type Id = number;
+export type Guid = string;
+export type Name3 = string;
 export type Kind = string;
-export type Storey = string;
+export type Storey1 = string;
 export type Material = string;
 export type Area = number;
 export type Volume = number | null;
-export type RootModelListElement = Element[];
-export type Kind1 = string;
-export type Material1 = string;
-export type Count = number;
-export type Area1 = number;
-export type Volume1 = number | null;
-export type RootModelListScheduleRow = ScheduleRow[];
-export type Name2 = string;
-export type Name3 = string;
-export type Elevation = number;
-export type Storeys = Storey1[];
 export type Elements = Element[];
 export type Name4 = string;
 export type Storey2 = string;
-export type Area2 = number;
+export type Area1 = number;
 export type Height = number;
 export type Rooms = Room[];
 export type Name5 = string;
 export type Latitude = number;
 export type Longitude = number;
 export type North = number;
-export type Path = string;
 export type RootModelStr = string;
+export type Source = string;
+export type Guid1 = string;
+export type Name6 = string;
+export type RootModelListPropertyGroup = PropertyGroup[];
+export type RootModelListElement = Element[];
+export type Kind1 = string;
+export type Material1 = string;
+export type Count = number;
+export type Area2 = number;
+export type Volume1 = number | null;
+export type RootModelListScheduleRow = ScheduleRow[];
+export type Path1 = string;
 export type Latitude1 = number;
 export type Day = string;
 export type Hour = number;
@@ -49,12 +52,11 @@ export type Positions = SunPosition[];
 export type Sunrise = number | null;
 export type Sunset = number | null;
 export type Fps = number;
-export type RootModelNoneType = null;
-export type Path1 = string;
 export type Path2 = string;
+export type Path3 = string;
 export type MaxFaces = number;
 export type Source1 = string;
-export type Path3 = string;
+export type Path4 = string;
 export type Meshes = number;
 export type FacesBefore = number;
 export type Faces = number;
@@ -108,7 +110,7 @@ export type Seconds = number;
 export type Views = View[];
 export type Kind3 = string;
 export type Strength = number;
-export type Path4 = string;
+export type Path5 = string;
 export type Source3 = string;
 export type Source4 = string;
 
@@ -116,6 +118,18 @@ export type Source4 = string;
  * Commands Input and Output Schemas
  */
 export interface Commands {
+  board_begin: {
+    input: void | undefined;
+    output: RootModelNoneType;
+  };
+  board_add: {
+    input: ArrayBuffer;
+    output: RootModelNoneType;
+  };
+  board_save: {
+    input: BoardIn;
+    output: RootModelStr;
+  };
   element_properties: {
     input: ElementIn;
     output: RootModelListPropertyGroup;
@@ -177,60 +191,40 @@ export interface Commands {
     output: RootModelNoneType;
   };
 }
-export interface ElementIn {
-  source: Source;
-  guid: Guid;
-  [k: string]: unknown;
-}
-export interface PropertyGroup {
-  name: Name;
-  values: Values;
-  [k: string]: unknown;
-}
-export interface Values {
-  [k: string]: string;
-}
-export interface Element {
-  id: Id;
-  guid: Guid1;
-  name: Name1;
-  kind: Kind;
-  storey: Storey;
-  material: Material;
-  area: Area;
-  volume: Volume;
-  [k: string]: unknown;
-}
-export interface ScheduleRow {
-  kind: Kind1;
-  material: Material1;
-  count: Count;
-  area: Area1;
-  volume: Volume1;
-  [k: string]: unknown;
-}
-export interface ScheduleIn {
-  building: Building;
+export interface BoardIn {
   path: Path;
+  name: Name;
+  building: Building | null;
   [k: string]: unknown;
 }
 export interface Building {
-  name: Name2;
+  name: Name1;
   storeys: Storeys;
   elements: Elements;
   rooms: Rooms;
   site: Site | null;
   [k: string]: unknown;
 }
-export interface Storey1 {
-  name: Name3;
+export interface Storey {
+  name: Name2;
   elevation: Elevation;
+  [k: string]: unknown;
+}
+export interface Element {
+  id: Id;
+  guid: Guid;
+  name: Name3;
+  kind: Kind;
+  storey: Storey1;
+  material: Material;
+  area: Area;
+  volume: Volume;
   [k: string]: unknown;
 }
 export interface Room {
   name: Name4;
   storey: Storey2;
-  area: Area2;
+  area: Area1;
   height: Height;
   [k: string]: unknown;
 }
@@ -239,6 +233,32 @@ export interface Site {
   latitude: Latitude;
   longitude: Longitude;
   north: North;
+  [k: string]: unknown;
+}
+export interface ElementIn {
+  source: Source;
+  guid: Guid1;
+  [k: string]: unknown;
+}
+export interface PropertyGroup {
+  name: Name6;
+  values: Values;
+  [k: string]: unknown;
+}
+export interface Values {
+  [k: string]: string;
+}
+export interface ScheduleRow {
+  kind: Kind1;
+  material: Material1;
+  count: Count;
+  area: Area2;
+  volume: Volume1;
+  [k: string]: unknown;
+}
+export interface ScheduleIn {
+  building: Building;
+  path: Path1;
   [k: string]: unknown;
 }
 export interface SunIn {
@@ -263,17 +283,17 @@ export interface ExportIn {
   [k: string]: unknown;
 }
 export interface KeepIn {
-  path: Path1;
+  path: Path2;
   [k: string]: unknown;
 }
 export interface OpenIn {
-  path: Path2;
+  path: Path3;
   max_faces?: MaxFaces;
   [k: string]: unknown;
 }
 export interface SceneInfo {
   source: Source1;
-  path: Path3;
+  path: Path4;
   meshes: Meshes;
   faces_before: FacesBefore;
   faces: Faces;
@@ -283,7 +303,7 @@ export interface SceneInfo {
 export interface SaveAsIn {
   source: Source2;
   project: Project;
-  path: Path4;
+  path: Path5;
   [k: string]: unknown;
 }
 export interface Project {

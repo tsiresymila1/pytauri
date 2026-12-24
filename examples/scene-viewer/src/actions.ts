@@ -50,6 +50,7 @@ export function actionsOf(app: App, open: Openers) {
         command("save", "Save As…", "mod+s", open.save),
         null,
         command("photo", "Take a Photo…", "p", () => byId("photo").click()),
+        command("board", "Presentation Board…", undefined, () => app.board.ask()),
         command("record", "Record", "r", () => app.record.toggle()),
         command("film", "Film", "k", () => app.film.set(!app.film.on)),
       ],

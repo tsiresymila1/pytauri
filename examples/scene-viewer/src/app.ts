@@ -3,6 +3,7 @@ import { type Building, type OpenScene, Selection } from "./building";
 import { describe, fileName, groundLevel } from "./describe";
 import { Editing } from "./editing";
 import { Painting } from "./painting";
+import { BoardButton } from "./panels/boardButton";
 import { DetailsPanel } from "./panels/detailsPanel";
 import { LookPanel } from "./panels/lookPanel";
 import { MaterialsPanel } from "./panels/materialsPanel";
@@ -67,6 +68,7 @@ export class App {
   readonly presentation = new Presentation();
   readonly photo: PhotoPanel;
   readonly record: RecordButton;
+  readonly board: BoardButton;
   readonly film: FilmDock;
   readonly weather: WeatherPanel;
   readonly project: Project;
@@ -100,6 +102,7 @@ export class App {
     this.weather = new WeatherPanel(viewer);
     this.photo = new PhotoPanel(viewer);
     this.record = new RecordButton(viewer);
+    this.board = new BoardButton(viewer, () => this.building);
     this.walk = new WalkButton(viewer);
     new LookPanel(viewer, () => this.objects.update());
     new PosePanel(this.editing);
