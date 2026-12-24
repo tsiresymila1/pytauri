@@ -393,8 +393,7 @@ class Commands(UserDict[str, _PyInvokHandleData]):
                 "Expected the return value to have type annotation, but got empty. "
                 "Please explicitly use `def foo() -> None:` instead."
             )
-        elif return_annotation is bytes or return_annotation is bytearray:
-            # a `bytearray` is sent as is (no copy on the Python side)
+        elif return_annotation is bytes:
             deserializer = None
             output_type = bytes
         # `Annotated`, `Union`, `None`, etc are not `type`
@@ -450,13 +449,11 @@ class Commands(UserDict[str, _PyInvokHandleData]):
                 assert not isinstance(resp, bytes)  # PERF
                 return deserializer(resp)
             else:
-                assert isinstance(resp, (bytes, bytearray))  # PERF
+                assert isinstance(resp, bytes)  # PERF
                 return resp
 
         new_parameters = parameters.copy()
         new_return_annotation = return_annotation
-        if new_return_annotation is bytearray:
-            new_return_annotation = bytes  # a `bytearray` answer is handled as bytes here
         if serializer is not None:
             new_parameters[body_key] = parameters[body_key].replace(annotation=bytes)
         if deserializer is not None:
@@ -539,9 +536,9 @@ class Commands(UserDict[str, _PyInvokHandleData]):
                     f"Unexpected parameter `{name}`, expected one of {tuple(known_arguments_type.keys())} or `{Annotated}`"
                 )
 
-        if return_annotation not in {bytes, bytearray, str}:
+        if return_annotation not in {bytes, str}:
             raise ValueError(
-                f"Expected `return_annotation` to be {bytes}, {bytearray} or {str}, got `{return_annotation}`"
+                f"Expected `return_annotation` to be {bytes} or {str}, got `{return_annotation}`"
             )
 
         return handled_parameters

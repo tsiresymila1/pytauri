@@ -42,15 +42,25 @@
     const msb = await time(n, () => call("echo_bytes", bytes));
     if (size < 1e5) row(`echo bytes ${label}`, (msb / n) * 1000, "µs/call");
     else row(`echo bytes ${label}`, (2 * size * n) / 1e6 / (msb / 1000), "MB/s");
-    // bytearray answers, checked once: a wrong length would make the numbers meaningless
-    for (const fn of ["echo_bytearray", "echo_bytearray_copy"]) {
-      if ((await call(fn, bytes)).byteLength !== size) throw new Error(`${fn}: wrong length`);
-      const msa = await time(n, () => call(fn, bytes));
-      const name = fn === "echo_bytearray" ? "echo bytearray (new)" : "echo bytearray (bytes copy)";
-      if (size < 1e5) row(`${name} ${label}`, (msa / n) * 1000, "µs/call");
-      else row(`${name} ${label}`, (2 * size * n) / 1e6 / (msa / 1000), "MB/s");
+  }
+
+  // an answer built in Python, sized by the input: the response path
+  for (const size of [1e6, 1e7]) {
+    const n = 10;
+    const label = `${size / 1e6} MB`;
+    const input = new Uint8Array(size);
+    for (const fn of ["make_bytes"]) {
+      if ((await call(fn, input)).byteLength !== size) throw new Error(`${fn}: wrong length`);
+      const ms = await time(n, () => call(fn, input));
+      row(`${fn} ${label}`, (2 * size * n) / 1e6 / (ms / 1000), "MB/s");
     }
   }
+
+  // the contract `pyInvokeBinary` relies on: binary answers come back as ArrayBuffer,
+  // JSON answers do not
+  const bin = await call("make_bytes", new Uint8Array(4));
+  const js = await call("echo_json", json({ data: "ab" }));
+  row("pyInvokeBinary contract", bin instanceof ArrayBuffer && !(js instanceof ArrayBuffer) ? 1 : 0, "ok (1)");
 
   // channel: Python -> JS stream
   log("channels");
