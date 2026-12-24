@@ -15,6 +15,10 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
   (`tools/car`); the materials and the sky are
   photographs from [Poly Haven](https://polyhaven.com) (CC0, 5 MB in all)
 
+## Download
+
+[macOS, Windows and Linux](https://github.com/tsiresymila1/pytauri/releases/tag/demo/ridge-run/v0.1.0)
+
 ## Run it
 
 ```bash
