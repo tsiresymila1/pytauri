@@ -104,6 +104,23 @@ pytauri-next dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--
 If an earlier `dev` was killed and left its dev server on the `devUrl` port, the next run
 stops it first (macOS and Linux). Only an orphaned Vite or npm process is stopped.
 
+A hot reload re-executes the changed modules, so their globals start again. A module that
+holds state (a database engine, a cache) takes it back with `__hot_reload__`, called after
+the reload with the globals as they were before:
+
+```python
+engine = None  # opened by `setup`, which does not run again
+
+
+def __hot_reload__(previous: dict) -> None:
+    global engine
+    engine = previous["engine"]
+```
+
+`dev` also says when a newer `pytauri-next-cli` or `pytauri-next-wheel` is out, with the
+command to upgrade. It asks PyPI at most once a day; turn it off with
+`PYTAURI_NEXT_NO_UPDATE_CHECK=1` (it is off in CI).
+
 On macOS the app runs from a generated development `.app`, so the Dock shows the app's name
 and icon, also with a free-threaded Python. This needs an up-to-date `pytauri-next-cli` in
 the project's environment (`uv sync --upgrade-package pytauri-next-cli`).

@@ -39,7 +39,7 @@ from urllib.request import urlopen
 
 from watchfiles import watch
 
-from pytauri_next_cli import android, capabilities, sidecar
+from pytauri_next_cli import android, capabilities, sidecar, update_check
 from pytauri_next_cli.android import AndroidError
 from pytauri_next_cli.plugin import PluginError
 
@@ -404,13 +404,18 @@ def _free_dev_port(dev_url: str) -> None:
     try:
         pids = subprocess.run(
             ["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.split()
     except FileNotFoundError:
         return
     for pid in pids:
         info = subprocess.run(
-            ["ps", "-o", "ppid=,command=", "-p", pid], capture_output=True, text=True, check=False
+            ["ps", "-o", "ppid=,command=", "-p", pid],
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.strip()
         ppid, _, command = info.partition(" ")
         if ppid.strip() == "1" and ("vite" in command or "npm" in command):
@@ -439,6 +444,7 @@ def dev(  # noqa: C901, PLR0912, PLR0915
         raise KeyboardInterrupt  # run the cleanup below (closing the terminal, `kill`)
 
     signal.signal(signal.SIGTERM, on_sigterm)
+    update_check.check_in_background(_log)
     try:
         if project.ts_client is not None and gen_ts(project) != 0:
             _log("warning: the TypeScript client was not generated")
@@ -514,12 +520,18 @@ def dev(  # noqa: C901, PLR0912, PLR0915
                         _log("app closed")
                         return 0
                     # a Python error: keep watching, the next saved file restarts the app
-                    _log(f"app crashed (exit code {code}): fix the error, save a file to restart")
+                    _log(
+                        f"app crashed (exit code {code}): fix the error, save a file to restart"
+                    )
                     runner = None
             if not changes:
                 continue
             paths = sorted({Path(p) for _, p in changes})
-            if runner is None or cold or any(is_config_file(p, project.tauri_dir) for p in paths):
+            if (
+                runner is None
+                or cold
+                or any(is_config_file(p, project.tauri_dir) for p in paths)
+            ):
                 _log("restarting: " + ", ".join(p.name for p in paths))
                 _stop(runner)
                 runner = start()

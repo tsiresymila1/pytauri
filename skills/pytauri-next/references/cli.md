@@ -30,3 +30,10 @@ failing frontend/build command's code.
 Non-interactive use (agents, CI): always pass `-y` to `new`, `--ci` to `init` and
 `signer generate`, otherwise the command waits for answers. `dev` runs until the window
 closes: start it for the user, or in the background, rather than waiting on it.
+
+## `dev`: state across hot reloads
+
+Changed modules are re-executed: their globals start again and `setup` does not run again.
+A module holding state defines `__hot_reload__(previous: dict)` and takes it back from
+`previous` (the globals before the reload). `dev` warns when a newer CLI or wheel is on
+PyPI (once a day; off with `PYTAURI_NEXT_NO_UPDATE_CHECK=1`).

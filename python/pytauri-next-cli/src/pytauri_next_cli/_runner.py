@@ -10,6 +10,10 @@ hot reloads them: the modules are re-executed with `importlib.reload`, then
 every `Commands` registry of a reloaded module gets the new handlers while
 staying the same object. `Commands` looks handlers up at invoke time, so the
 running app, its windows and the frontend state are kept.
+
+The other module globals start again from the module's code. A module that holds
+state (a connection, a cache) defines `__hot_reload__(previous)` to take it back:
+it is called after the reload with the globals as they were before.
 """
 
 from __future__ import annotations
@@ -60,6 +64,7 @@ def hot_reload(
         live: dict[str, UserDict[Any, Any]] = {
             k: v for k, v in vars(mod).items() if isinstance(v, live_types)
         }
+        previous = dict(vars(mod))
         importlib.reload(mod)
         for name, old in live.items():
             new: object = getattr(mod, name, None)
@@ -73,6 +78,13 @@ def hot_reload(
                 if recorded is not None:
                     old.__dict__["_experimental_gen_ts"] = recorded
                 setattr(mod, name, old)
+        hook = vars(mod).get("__hot_reload__")
+        if callable(hook):
+            try:
+                hook(previous)
+            except Exception:
+                traceback.print_exc()
+                _log(f"`{mod.__name__}.__hot_reload__` failed: its state starts empty")
         reloaded.append(mod.__name__)
     return reloaded
 
