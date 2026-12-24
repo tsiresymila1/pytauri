@@ -9,7 +9,7 @@ use pyo3::{
     intern,
     prelude::*,
     pybacked::{PyBackedBytes, PyBackedStr},
-    types::{PyBytes, PyDict, PyList, PyString, PyType},
+    types::{PyByteArray, PyBytes, PyDict, PyList, PyString, PyType},
 };
 use pyo3_utils::py_wrapper::{PyWrapper, PyWrapperT0, PyWrapperT2};
 use tauri::ipc::{self, CommandArg as _, CommandItem, InvokeBody, InvokeMessage};
@@ -37,15 +37,22 @@ enum InvokeResponseBody {
     Json(PyBackedStr),
     // NOTE: use `Cow<[u8]>` instead of `Vec<u8>`,
     // see: <https://github.com/PyO3/pyo3/issues/2888>
-    Raw(PyBackedBytes),
+    // `bytes` is copied with the GIL released (its buffer is kept alive by a reference).
+    Bytes(PyBackedBytes),
+    // A `bytearray` is copied straight into the Vec Tauri sends: no `bytes(...)` copy
+    // on the Python side. (`memoryview` and numpy need the buffer protocol, which pyo3
+    // only exposes from Python 3.11 on: the wheel is built for abi3-py310.)
+    ByteArray(Py<PyByteArray>),
 }
 
-impl From<InvokeResponseBody> for TauriInvokeResponseBody {
-    fn from(value: InvokeResponseBody) -> Self {
-        match value {
+impl InvokeResponseBody {
+    /// Copy into the body Tauri sends. `Bytes` is copied later, without the GIL.
+    fn into_tauri(self, py: Python<'_>) -> PyResult<TauriInvokeResponseBody> {
+        Ok(match self {
             InvokeResponseBody::Json(json) => TauriInvokeResponseBody::Json(json.to_owned()),
-            InvokeResponseBody::Raw(raw) => TauriInvokeResponseBody::Raw(raw.to_owned()),
-        }
+            InvokeResponseBody::Bytes(raw) => TauriInvokeResponseBody::Raw(raw.to_owned()),
+            InvokeResponseBody::ByteArray(buf) => TauriInvokeResponseBody::Raw(buf.bind(py).to_vec()),
+        })
     }
 }
 
@@ -90,9 +97,17 @@ impl InvokeResolver {
 impl InvokeResolver {
     fn resolve(&self, py: Python<'_>, value: InvokeResponseBody) -> PyResult<()> {
         // NOTE: This function implementation must not block
+        // the copy of a non-bytes buffer needs the GIL: done before releasing it
+        let body = match value.into_tauri(py) {
+            Ok(body) => body,
+            Err(e) => {
+                // never leave the frontend waiting: reject the invoke with the reason
+                let _ = self.reject(py, Cow::Owned(e.to_string()));
+                return Err(e);
+            }
+        };
         py.detach(|| {
             let resolver = self.inner.try_take_inner()??;
-            let body = TauriInvokeResponseBody::from(value);
             answer(move || resolver.resolve(body));
             Ok(())
         })
@@ -306,9 +321,17 @@ impl Invoke {
     fn resolve(&self, py: Python<'_>, value: InvokeResponseBody) -> PyResult<()> {
         // NOTE: This function implementation must not block
 
+        // the copy of a non-bytes buffer needs the GIL: done before releasing it
+        let body = match value.into_tauri(py) {
+            Ok(body) => body,
+            Err(e) => {
+                // never leave the frontend waiting: reject the invoke with the reason
+                let _ = self.reject(py, Cow::Owned(e.to_string()));
+                return Err(e);
+            }
+        };
         py.detach(|| {
             let resolver = self.inner.try_take_inner()??.resolver;
-            let body = TauriInvokeResponseBody::from(value);
             answer(move || resolver.resolve(body));
             Ok(())
         })
@@ -392,12 +415,14 @@ impl Channel {
     }
 
     fn send(&self, py: Python<'_>, data: InvokeResponseBody) -> PyResult<()> {
+        // the copy of a non-bytes buffer needs the GIL: done before releasing it
+        let body = data.into_tauri(py)?;
         // [tauri::ipc::Channel::send] is not a very fast operation,
         // so we need to release the GIL
         py.detach(|| {
             self.0
                 .inner_ref()
-                .send(TauriInvokeResponseBody::from(data))
+                .send(body)
                 .map_err(TauriError::from)?;
             Ok(())
         })

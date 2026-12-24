@@ -42,6 +42,14 @@
     const msb = await time(n, () => call("echo_bytes", bytes));
     if (size < 1e5) row(`echo bytes ${label}`, (msb / n) * 1000, "µs/call");
     else row(`echo bytes ${label}`, (2 * size * n) / 1e6 / (msb / 1000), "MB/s");
+    // bytearray answers, checked once: a wrong length would make the numbers meaningless
+    for (const fn of ["echo_bytearray", "echo_bytearray_copy"]) {
+      if ((await call(fn, bytes)).byteLength !== size) throw new Error(`${fn}: wrong length`);
+      const msa = await time(n, () => call(fn, bytes));
+      const name = fn === "echo_bytearray" ? "echo bytearray (new)" : "echo bytearray (bytes copy)";
+      if (size < 1e5) row(`${name} ${label}`, (msa / n) * 1000, "µs/call");
+      else row(`${name} ${label}`, (2 * size * n) / 1e6 / (msa / 1000), "MB/s");
+    }
   }
 
   // channel: Python -> JS stream

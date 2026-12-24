@@ -10,7 +10,7 @@
  * @module
  */
 
-export { pyInvoke } from "tauri-plugin-pytauri-next-api";
+export { pyInvoke, pyInvokeBinary } from "tauri-plugin-pytauri-next-api";
 export {
   Channel,
   invoke,

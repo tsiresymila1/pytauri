@@ -37,6 +37,18 @@ async def echo_bytes(body: bytes) -> bytes:
     return body
 
 
+@commands.command()
+async def echo_bytearray(body: bytes) -> bytearray:
+    """Answer a `bytearray` (copied once into Tauri's buffer, no `bytes(...)` on the way)."""
+    return bytearray(body)
+
+
+@commands.command()
+async def echo_bytearray_copy(body: bytes) -> bytes:
+    """The same answer before: a `bytes` copy of the `bytearray`, then the bytes path."""
+    return bytes(bytearray(body))
+
+
 class Stream(BaseModel):
     channel: JavaScriptChannelId[RootModel[bytes]]
     count: int

@@ -50,3 +50,26 @@ export async function pyInvoke<T>(
         headers,
     });
 }
+
+/**
+ * Like {@link pyInvoke}, for a binary response: Python returns `bytes`, `bytearray`,
+ * `memoryview` or a `uint8` array, and it comes back as a `Uint8Array`, ready for a typed
+ * view (`new Float32Array(bytes.buffer)`) or for WebGPU (`device.queue.writeBuffer`).
+ *
+ * @param funcName - The name of the Python function to invoke.
+ * @param body - The body to send to the Python function.
+ * @param options - See {@link invoke} for more details.
+ * @returns The bytes sent back by Python.
+ * @throws {TypeError} When the Python function does not answer with bytes.
+ */
+export async function pyInvokeBinary(
+    funcName: string,
+    body?: PyInvokeArgs,
+    options?: InvokeOptions
+): Promise<Uint8Array> {
+    const response = await pyInvoke<unknown>(funcName, body, options);
+    if (!(response instanceof ArrayBuffer)) {
+        throw new TypeError(`\`${funcName}\` did not answer with bytes`);
+    }
+    return new Uint8Array(response);
+}
