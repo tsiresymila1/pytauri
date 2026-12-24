@@ -1,0 +1,167 @@
+/* A narrow or a low window, and fingers instead of keys. */
+
+/* the buttons on the screen: with a finger, or when there is no room for much else */
+#pads {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  #pads {
+    display: contents;
+  }
+  #pads > div {
+    position: fixed;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    gap: min(10px, 2vw);
+    align-items: end;
+  }
+  #pads .steer {
+    left: 14px;
+  }
+  #pads .pedals {
+    right: 14px;
+  }
+  #pads .tools {
+    top: 82px;
+    bottom: auto;
+    left: 14px;
+  }
+  #pads button {
+    width: min(66px, 15.5vw);
+    height: 66px;
+    padding: 0;
+    border: 1.5px solid #ffffff80;
+    border-radius: 14px;
+    background: #17191c8c;
+    color: #fff;
+    font-size: 14px;
+    touch-action: none;
+  }
+  #pads button.on {
+    background: #ffc331;
+    color: #17191c;
+  }
+  #pads .gas {
+    height: 104px;
+  }
+  #pads .tools button {
+    width: auto;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  #speed {
+    top: 14px;
+    right: 14px;
+    bottom: auto;
+    padding: 6px 10px;
+  }
+  #kmh {
+    min-width: 58px;
+    font-size: 32px;
+  }
+  #limit {
+    top: 76px;
+    right: 14px;
+    bottom: auto;
+    width: 54px;
+    height: 54px;
+    border-width: 6px;
+    font-size: 20px;
+  }
+  #times {
+    top: 14px;
+    left: 14px;
+    padding: 6px 10px;
+  }
+  #time {
+    font-size: 24px;
+  }
+  #perf {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  #menu dl {
+    display: none; /* the keys of a keyboard that is not there */
+  }
+}
+
+/* the height of a phone held upright: the menu is a sheet at the bottom */
+@media (max-width: 640px) {
+  #menu {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 82vh;
+    padding: 20px 18px max(18px, env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+  }
+  h1 {
+    font-size: 32px;
+  }
+  #form label {
+    white-space: nowrap;
+  }
+  #message {
+    padding: 0 16px;
+    font-size: 30px;
+  }
+}
+
+/* held sideways: the menu in two columns, so that it does not have to be scrolled */
+@media (max-height: 520px) and (min-width: 641px) {
+  #menu {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    width: auto;
+    max-width: 760px;
+    max-height: calc(100vh - 24px);
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    column-gap: 24px;
+    align-content: start;
+  }
+  #menu h1 {
+    font-size: 30px;
+  }
+  #menu #record {
+    grid-row: 2;
+    margin: 6px 0 10px;
+  }
+  #menu #form {
+    grid-row: 3;
+  }
+  #menu #options {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    margin: 0;
+  }
+  #menu #fullscreen,
+  #menu dl {
+    display: none;
+  }
+  #message {
+    font-size: 32px;
+  }
+  #kmh {
+    font-size: 32px;
+  }
+}
+
+/* beside the speed: above it, there is the mirror */
+@media (max-height: 520px) and (min-width: 641px) and (pointer: fine) {
+  #limit {
+    right: 190px;
+    bottom: 20px;
+    width: 56px;
+    height: 56px;
+    border-width: 6px;
+    font-size: 21px;
+  }
+}

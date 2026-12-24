@@ -14,8 +14,8 @@ beforeBuildCommand = "npm run build -- --outDir src-python/ridge_run/frontend --
 title = "Ridge Run"
 width = 1280
 height = 760
-minWidth = 800
-minHeight = 500
+minWidth = 340
+minHeight = 340
 backgroundColor = "#17191c"  # the same as the loading screen: no white flash
 backgroundThrottling = "disabled"  # the e2e test also runs on a locked screen (macOS 14+)
 

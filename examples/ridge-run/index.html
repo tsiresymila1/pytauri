@@ -3,9 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"
+    />
     <title>Ridge Run</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/small.css" />
     <style>
       /* Only the loading screen: the rest is in src/style.css, which may come later. */
       html {
@@ -75,6 +79,21 @@
       <div id="limit" role="img" aria-label="Speed limit" hidden></div>
       <div id="speed"><b id="kmh">0</b> <span id="units">km/h</span></div>
       <p id="message" role="status"></p>
+      <div id="pads">
+        <div class="tools">
+          <button type="button" data-code="Escape">Menu</button>
+          <button type="button" data-code="KeyC">Camera</button>
+        </div>
+        <div class="steer">
+          <button type="button" data-code="KeyA" aria-label="Left">&#9664;&#xFE0E;</button>
+          <button type="button" data-code="KeyD" aria-label="Right">&#9654;&#xFE0E;</button>
+        </div>
+        <div class="pedals">
+          <button type="button" data-code="Space">Drift</button>
+          <button type="button" data-code="KeyS">Brake</button>
+          <button type="button" data-code="KeyW" class="gas">Gas</button>
+        </div>
+      </div>
     </div>
     <section id="menu">
       <h1>Ridge Run</h1>

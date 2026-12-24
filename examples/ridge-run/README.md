@@ -17,6 +17,7 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
   `B` behind
 - **The engine is computed**: Python simulates six cylinders and their exhaust, at eight
   speeds, in 0.2 s; the page glides between these loops with a six-speed gearbox
+- Any size of window, down to a phone held upright, with buttons for the fingers
 - Five cameras, morning, dusk or night, full screen, and a photo mode (`P`) whose pictures
   Python writes in the Pictures folder
 - **Your ghost**: the best lap of each road, with and without traffic, is saved in SQLite and

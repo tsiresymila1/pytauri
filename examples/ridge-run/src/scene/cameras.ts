@@ -19,6 +19,9 @@ const ON_BOARD = {
 };
 const ROADSIDE = { every: 110, height: 2.4, offset: RAIL + 1.6 }; // metres
 
+const SIDES = 56; // degrees: the narrowest view from left to right
+const TALLEST = 92;
+
 type Lean = { pitch: number; roll: number }; // radians
 
 export class Cameras {
@@ -56,7 +59,17 @@ export class Cameras {
     this.jump = false;
     this.shake *= Math.exp(-6 * dt);
     this.camera.position.y += (Math.random() - 0.5) * this.shake;
+    if (this.view !== "roadside") this.widen();
     this.camera.updateProjectionMatrix();
+  }
+
+  /** In a window higher than wide, see enough on the sides. */
+  private widen() {
+    const { aspect, fov } = this.camera;
+    if (aspect >= 1.3) return;
+    const tall = Math.tan((fov * Math.PI) / 360);
+    const wide = Math.tan((SIDES * Math.PI) / 360) / aspect;
+    this.camera.fov = Math.min(TALLEST, (Math.atan(Math.max(tall, wide)) * 360) / Math.PI);
   }
 
   /** Behind the car: it swings with the slides. */

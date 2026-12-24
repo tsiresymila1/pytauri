@@ -20,6 +20,7 @@ type Shot = {
   view?: ViewName;
   look?: number; // radians to the left
   moment?: Moment;
+  size?: { width: number; height: number };
 };
 
 export function exposeForTests(game: Game, view: View) {
@@ -48,8 +49,8 @@ export function exposeForTests(game: Game, view: View) {
   }
 
   /** Drive on, then a JPEG (data URL) and the cost of its frame. */
-  function shot({ seconds = 1, at, from, view: name, look, moment }: Shot) {
-    view.resize(SIZE.width, SIZE.height, 1);
+  function shot({ seconds = 1, at, from, view: name, look, moment, size = SIZE }: Shot) {
+    view.resize(size.width, size.height, 1);
     if (moment) setMoment(moment, view.scene, view.sun);
     if (at !== undefined) game.race.car.reset(at);
     game.stage.look(name ?? "chase");
@@ -65,7 +66,7 @@ export function exposeForTests(game: Game, view: View) {
     game.draw(1, FRAME);
     const cpu_ms = performance.now() - start;
     if (from) lookAtCar(from);
-    const copy = Object.assign(document.createElement("canvas"), SIZE);
+    const copy = Object.assign(document.createElement("canvas"), size);
     copy.getContext("2d")!.drawImage(renderer.domElement, 0, 0);
     const { drawCalls, triangles } = renderer.info.render;
     return { jpeg: copy.toDataURL("image/jpeg", 0.9), cpu_ms, drawCalls, triangles };

@@ -1,4 +1,4 @@
-// Keyboard and gamepad to the input of the car.
+// Keyboard, buttons on the screen and gamepad, to the input of the car.
 import type { Input } from "../sim/car";
 
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
@@ -16,7 +16,26 @@ export class Controls {
       onKey(e.code);
     });
     addEventListener("keyup", (e) => this.down.delete(e.code));
+    for (const pad of document.querySelectorAll<HTMLElement>("#pads [data-code]"))
+      this.listen(pad, onKey);
     addEventListener("blur", () => this.down.clear());
+  }
+
+  /** A button on the screen is a key; several can be held at once, one for each finger. */
+  private listen(pad: HTMLElement, onKey: (code: string) => void) {
+    const code = pad.dataset.code!;
+    const press = (held: boolean) => {
+      pad.classList.toggle("on", held);
+      if (held) this.down.add(code);
+      else this.down.delete(code);
+    };
+    pad.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      pad.setPointerCapture(e.pointerId);
+      press(true);
+      onKey(code);
+    });
+    for (const end of ["pointerup", "pointercancel"]) pad.addEventListener(end, () => press(false));
   }
 
   read(input: Input) {
