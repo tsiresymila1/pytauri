@@ -7,7 +7,7 @@ from pytauri_wheel import AppHandle, InvokeException, Manager
 
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
-from scene_viewer.services import convert, demo, project
+from scene_viewer.services import archicad, convert, demo, project
 
 SAMPLE = Path(__file__).parents[1] / "data/house.ifc"
 
@@ -47,3 +47,12 @@ def scene_sample(app_handle: AppHandle) -> convert.SceneInfo:
 @commands.command()
 def scene_demo(app_handle: AppHandle) -> convert.SceneInfo:
     return demo.build(_cache_dir(app_handle))
+
+
+@commands.command()
+def scene_from_archicad(app_handle: AppHandle) -> convert.SceneInfo:
+    try:
+        file = archicad.fetch(data_dir(app_handle) / "archicad")
+        return convert.to_glb(file, _cache_dir(app_handle))
+    except SceneError as e:
+        raise InvokeException(str(e)) from None

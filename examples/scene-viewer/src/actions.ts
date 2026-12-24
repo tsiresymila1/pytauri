@@ -4,7 +4,13 @@ import { type Command, type Menu } from "./ui/commands";
 import { byId } from "./ui/dom";
 import type { IconName } from "./ui/icons";
 
-type Openers = { save: () => void; file: () => void; house: () => void; city: () => void };
+type Openers = {
+  archicad: () => void;
+  save: () => void;
+  file: () => void;
+  house: () => void;
+  city: () => void;
+};
 type ToolCommand = Command & { icon: IconName };
 
 export function actionsOf(app: App, open: Openers) {
@@ -45,6 +51,7 @@ export function actionsOf(app: App, open: Openers) {
       name: "File",
       commands: [
         command("open", "Open…", "mod+o", open.file),
+        command("archicad", "Open from ArchiCAD", "mod+shift+o", open.archicad),
         ...examples,
         null,
         command("save", "Save As…", "mod+s", open.save),

@@ -178,6 +178,10 @@ export interface Commands {
     input: void | undefined;
     output: SceneInfo;
   };
+  scene_from_archicad: {
+    input: void | undefined;
+    output: SceneInfo;
+  };
   project_save_as: {
     input: SaveAsIn;
     output: RootModelStr;

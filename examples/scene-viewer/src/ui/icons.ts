@@ -6,6 +6,7 @@ import {
   Grid2x2,
   MapPin,
   Milestone,
+  RefreshCcwDot,
   Route,
   Rows3,
   Sprout,
@@ -59,6 +60,7 @@ import {
 } from "lucide";
 
 const ICONS = {
+  link: RefreshCcwDot,
   road: Milestone,
   crossing: Grid2x2,
   brush: Brush,

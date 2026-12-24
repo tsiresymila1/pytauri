@@ -68,6 +68,12 @@ async function start() {
     });
   const house = async () => show(await api.sceneSample());
 
+  const fromArchicad = () =>
+    run(async () => {
+      status("ArchiCAD is saving its project… this may take a minute.");
+      await show(await api.sceneFromArchicad());
+    });
+
   const saveAs = () =>
     run(async () => {
       const name = byId("title").textContent;
@@ -82,6 +88,7 @@ async function start() {
   const { menus, tools, examples } = actionsOf(app, {
     save: saveAs,
     file: ask,
+    archicad: fromArchicad,
     house: () => run(house),
     city: () => run(async () => show(await api.sceneDemo())),
   });
@@ -94,6 +101,7 @@ async function start() {
   app.onTool = (name) => toolbar.show(name);
   byId("open").onclick = ask;
   byId("save").onclick = saveAs;
+  byId("archicad").onclick = fromArchicad;
   byId("examples").onclick = () => popUp(examples);
   app.toolbox.onMenu = (e) => void popUp(menuAt(app, e));
   if (IS_MAC) await setAppMenu("Scene Viewer", menus);

@@ -126,6 +126,13 @@ export async function sceneDemo(
     return await pyInvoke("scene_demo", body, options);
 }
 
+export async function sceneFromArchicad(
+    body: Commands["scene_from_archicad"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_from_archicad"]["output"]> {
+    return await pyInvoke("scene_from_archicad", body, options);
+}
+
 export async function projectSaveAs(
     body: Commands["project_save_as"]["input"],
     options?: InvokeOptions
