@@ -1,5 +1,6 @@
 """Projects are kept, apart from the file of the building."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -31,3 +32,37 @@ def test_a_damaged_project_is_said(tmp_path: Path) -> None:
     next(tmp_path.iterdir()).write_text("{")
     with pytest.raises(SceneError, match="cannot be read"):
         project.load(tmp_path, "a")
+
+
+def test_a_project_file_has_everything(tmp_path: Path) -> None:
+    here = tmp_path / "here"
+    here.mkdir()
+    (here / "house.udatasmith").write_text("the building")
+    (here / "house_Assets/a").mkdir(parents=True)
+    (here / "house_Assets/a/wall.udsmesh").write_text("a wall")
+    (here / "chair.glb").write_text("a chair")
+    mine = Project(
+        objects=[
+            PlacedObject(kind=f"file:{here / 'chair.glb'}", position=(0, 0, 0), turn=0)
+        ],
+        hidden=["1x"],
+    )
+    file = project.save_as(tmp_path / "été.scene", here / "house.udatasmith", mine)
+    shutil.rmtree(here)  # on another computer
+
+    building, back = project.open_file(file, tmp_path / "there")
+    assert building.read_text() == "the building"
+    assert (building.parent / "house_Assets/a/wall.udsmesh").read_text() == "a wall"
+    assert Path(back.objects[0].kind.removeprefix("file:")).read_text() == "a chair"
+    assert back.hidden == ["1x"]
+
+
+def test_other_files_are_not_projects(tmp_path: Path) -> None:
+    (tmp_path / "a.scene").write_text("no")
+    with pytest.raises(SceneError, match="not a project"):
+        project.open_file(tmp_path / "a.scene", tmp_path)
+
+
+def test_old_projects_have_one_size() -> None:
+    old = {"kind": "tree", "position": (0, 0, 0), "turn": 0, "size": 1.2}
+    assert PlacedObject.model_validate(old).size == (1.2, 1.2, 1.2)

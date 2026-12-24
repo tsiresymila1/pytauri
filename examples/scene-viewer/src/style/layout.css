@@ -1,0 +1,272 @@
+/* The view fills the window; everything else floats over it. */
+#stage {
+  position: fixed;
+  inset: 0;
+}
+#view,
+#measures {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#measures {
+  pointer-events: none;
+}
+#measures line {
+  stroke: var(--yellow);
+  stroke-width: 2.5;
+}
+#measures circle {
+  fill: #1b2329;
+  stroke: var(--yellow);
+  stroke-width: 2;
+}
+#measures rect {
+  fill: var(--yellow);
+}
+#measures text {
+  fill: #1b2329;
+  text-anchor: middle;
+  font-weight: 650;
+}
+
+.float,
+.card {
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+.mac :is(.float, .card) {
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+.float {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 13px;
+}
+.float:empty {
+  display: none;
+}
+.card {
+  position: fixed;
+  top: 66px;
+  max-height: calc(100vh - 78px);
+  border-radius: 14px;
+  overflow: hidden auto;
+}
+/* closed: it slips under the edge it comes from */
+.card,
+#dock,
+#context,
+#status,
+header,
+#rail,
+#foot {
+  transition:
+    transform 0.42s var(--settle),
+    opacity 0.24s,
+    visibility 0.42s;
+}
+.card[inert] {
+  opacity: 0;
+  visibility: hidden;
+}
+.left[inert] {
+  transform: translateX(-28px);
+}
+.right[inert] {
+  transform: translateX(28px);
+}
+
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.start {
+  justify-self: start;
+  min-width: 0;
+  padding-right: 14px;
+}
+.mac .start {
+  padding-left: 78px; /* the buttons of the window */
+}
+#heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+#heading > * {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#title {
+  font-weight: 650;
+}
+#stats {
+  font-size: 11.5px;
+  color: var(--quiet);
+}
+.end {
+  justify-self: end;
+}
+#tools {
+  position: relative;
+}
+#tools button {
+  width: 38px;
+  padding: 0;
+  background: none;
+}
+#tools button:hover {
+  background: var(--soft);
+}
+#tools button[aria-pressed="true"] {
+  background: none;
+  color: #1b2329;
+}
+#sidebar[aria-pressed="false"] {
+  color: var(--quiet);
+}
+
+#tree {
+  left: 12px;
+  width: 244px;
+  padding: 8px;
+}
+#panel {
+  right: 92px;
+  width: 292px;
+}
+#rail {
+  position: fixed;
+  top: 66px;
+  right: 12px;
+  width: 72px;
+  flex-direction: column;
+  max-height: calc(100vh - 78px);
+  overflow: hidden auto;
+}
+#rail button {
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  width: 62px;
+  padding: 8px 0 6px;
+  background: none;
+  color: var(--quiet);
+  font-size: 11px;
+}
+#rail button:hover {
+  color: var(--ink);
+}
+#rail button[aria-selected="true"] {
+  color: light-dark(var(--blue), #a9d3f3);
+}
+#rail .mark {
+  background: color-mix(in srgb, var(--blue) 17%, transparent);
+}
+
+#foot {
+  position: fixed;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(var(--middle, 0));
+  pointer-events: none;
+}
+#foot > * {
+  pointer-events: auto;
+}
+#context[inert],
+#dock[inert] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.97);
+  pointer-events: none;
+}
+#dock[inert],
+#context[inert] {
+  position: absolute; /* it keeps no room */
+  bottom: 52px;
+}
+.modes {
+  position: relative;
+  display: flex;
+  margin-right: 5px;
+  padding-right: 5px;
+  border-right: 1px solid var(--line);
+}
+.modes button[aria-pressed="true"],
+.modes button[aria-pressed="true"]:hover {
+  background: none;
+  color: #1b2329;
+}
+#bar button:not(.icon) {
+  background: none;
+}
+#bar button:not(.icon):hover {
+  background: var(--soft);
+}
+#bar button:not(.icon)[aria-pressed="true"] {
+  background: var(--yellow);
+}
+#photo-size {
+  margin-left: -6px;
+  background-color: transparent;
+  color: var(--quiet);
+}
+#record svg {
+  color: #e5443a;
+  fill: currentcolor;
+}
+
+#status {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  z-index: 1;
+  max-width: 460px;
+  margin: 0;
+  padding: 8px 15px;
+  transform: translateX(calc(-50% + var(--middle, 0px)));
+  pointer-events: none;
+  animation: arrive 0.4s var(--settle);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+.presenting :is(header, .card, #rail, #dock, #context) {
+  opacity: 0;
+  visibility: hidden;
+}
+.presenting header {
+  transform: translateY(-20px);
+}
+.resting :is(#foot, #status) {
+  opacity: 0;
+}
+.resting #view {
+  cursor: none !important;
+}

@@ -38,7 +38,7 @@ export class Tabs {
 
   private show(name: string | null) {
     if (name && name === this.current) return;
-    this.panel.hidden = name === null;
+    this.panel.inert = name === null;
     for (const tab of this.tabs) {
       const own = nameOf(tab);
       tab.ariaSelected = String(own === name);

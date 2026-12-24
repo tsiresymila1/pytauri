@@ -3,6 +3,7 @@ import * as THREE from "three/webgpu";
 import type { Editing } from "../editing";
 import type { Objects, Placed } from "../scene/objects";
 import type { Picker } from "../scene/picker";
+import { isLamp } from "../scene/shapes";
 import { status } from "../ui/dom";
 import type { Tool } from "./tool";
 
@@ -33,7 +34,9 @@ export class PlaceTool implements Tool {
       kind,
       position: new THREE.Vector3(0, -1000, 0), // out of sight until the pointer comes
       turn: varied ? Math.random() * 2 * Math.PI : 0,
-      size: varied ? 0.85 + Math.random() * 0.3 : 1,
+      size: new THREE.Vector3(1, 1, 1).multiplyScalar(varied ? 0.85 + Math.random() * 0.3 : 1),
+      power: 1,
+      warmth: 3000,
     };
     this.objects.add(this.ghost);
     status("Click where it goes. Hold Shift to put several.");
@@ -56,14 +59,16 @@ export class PlaceTool implements Tool {
   private async put(e: PointerEvent) {
     this.follow(e);
     const { kind, position, turn, size } = this.ghost!;
+    const pose = { position, turn, size };
     if (position.y < -999) return; // the sky
     this.drop();
-    this.onPlaced(await this.editing.add(kind, position, turn, size), e.shiftKey);
+    this.onPlaced(await this.editing.add(kind, pose), e.shiftKey);
   }
 
   private follow(e: PointerEvent) {
     const position = this.picker.floorAt(e.clientX, e.clientY);
-    if (position) this.editing.preview(this.ghost!, { position });
+    if (position)
+      this.objects.move(this.ghost!, isLamp(this.ghost!.kind) ? hang(position) : position);
   }
 
   private drop() {
@@ -71,3 +76,6 @@ export class PlaceTool implements Tool {
     this.ghost = null;
   }
 }
+
+const HEIGHT = 2.2; // metres: where a lamp hangs over the floor that is clicked
+const hang = (floor: THREE.Vector3) => floor.clone().setY(floor.y + HEIGHT);

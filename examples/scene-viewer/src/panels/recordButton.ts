@@ -1,77 +1,74 @@
-// Film what happens in the view, until the button is pressed again.
-import { save } from "pytauri-next/dialog";
-import { revealItemInDir } from "pytauri-next/opener";
+// Films what happens in the view, at once, until Stop. The panels are not in the film.
 import { LiveRecorder } from "../scene/liveRecorder";
 import type { Viewer } from "../scene/viewer";
 import { byId, status } from "../ui/dom";
+import { showTake } from "../ui/take";
+
+const WIDEST = 1920;
 
 export class RecordButton {
+  private readonly viewer: Viewer;
   private readonly recorder: LiveRecorder;
-  private readonly button = byId<HTMLButtonElement>("record");
   private readonly pause = byId<HTMLButtonElement>("pause");
 
   constructor(viewer: Viewer) {
+    this.viewer = viewer;
     this.recorder = new LiveRecorder(viewer);
-    this.button.onclick = byId("record-view").onclick = () => this.toggle();
+    byId("record").onclick = byId("stop").onclick = () => this.toggle();
     this.pause.onclick = () => {
       this.recorder.pause(!this.recorder.paused);
       this.pause.ariaPressed = String(this.recorder.paused);
+      document.body.classList.toggle("paused", this.recorder.paused);
     };
+  }
+
+  /** For Escape. */
+  get on() {
+    return this.recorder.recording;
+  }
+
+  set(_: false) {
+    void this.toggle();
   }
 
   async toggle() {
     try {
-      if (this.recorder.recording) return await revealItemInDir(await this.stop());
-      const file = await save({
-        defaultPath: "visit.mp4",
-        filters: [{ name: "MP4 video", extensions: ["mp4"] }],
-      });
-      if (file) await this.start(file);
+      if (this.recorder.recording) showTake(await this.stop());
+      else await this.start();
     } catch (e) {
-      this.failed(e);
+      this.show(false);
+      status(`Recording failed: ${e}`);
     }
   }
 
-  async start(file: string) {
-    const time = (s: number) =>
-      this.show(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
-    const widest = Number(byId<HTMLSelectElement>("record-size").value);
-    await this.recorder.start(file, widest, time, (e) => this.failed(e));
-    this.button.ariaPressed = "true";
-    this.lock(true);
+  async start() {
+    const time = (s: number) => {
+      const seconds = String(Math.floor(s % 60)).padStart(2, "0");
+      byId("record-time").textContent = `${Math.floor(s / 60)}:${seconds}`;
+    };
+    time(0);
+    this.show(true);
+    await this.recorder.start(WIDEST, time, (e) => {
+      this.show(false);
+      status(`Recording failed: ${e}`);
+    });
   }
 
   async stop(): Promise<string> {
     try {
-      const file = await this.recorder.stop();
-      status("Video saved.");
-      return file;
+      return await this.recorder.stop();
     } finally {
-      this.reset();
+      this.show(false);
     }
   }
 
-  private failed(error: unknown) {
-    this.reset();
-    status(`Recording failed: ${error}`);
-  }
-
-  private reset() {
-    this.button.ariaPressed = "false";
-    this.show("Record");
-    this.lock(false);
-  }
-
-  /** One video at a time; a photo would change the size of the film. */
-  private lock(on: boolean) {
-    this.pause.hidden = !on;
+  private show(recording: boolean) {
+    this.viewer.overlay.visible = !recording;
+    this.viewer.redraw();
     this.pause.ariaPressed = "false";
-    byId("record-view-label").textContent = on ? "Stop and save" : "Record the view…";
-    byId("flight").inert = byId("photos").inert = on;
-    byId<HTMLButtonElement>("photo").disabled = on;
-  }
-
-  private show(text: string) {
-    byId("record-label").textContent = text;
+    document.body.classList.remove("paused");
+    document.body.classList.toggle("recording", recording);
+    byId("recording").hidden = !recording;
+    byId("bar").hidden = recording;
   }
 }

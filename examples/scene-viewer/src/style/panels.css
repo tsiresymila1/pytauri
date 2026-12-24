@@ -1,47 +1,4 @@
-/* The elements on the left; the open panel and its rail on the right. */
-main {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  min-height: 0;
-}
-#tree {
-  width: 236px;
-  padding: 8px;
-  overflow: auto;
-  border-right: 1px solid var(--line);
-}
-#panel {
-  width: 296px;
-  overflow: hidden auto;
-  border-left: 1px solid var(--line);
-}
-#rail {
-  width: 68px;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden auto;
-  border-left: 1px solid var(--line);
-}
-#rail button {
-  flex-direction: column;
-  gap: 3px;
-  padding: 7px 0 6px;
-  border: 0;
-  background: none;
-  color: var(--quiet);
-  font-size: 11px;
-}
-#rail button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-#rail button[aria-selected="true"] {
-  background: color-mix(in srgb, var(--blue) 16%, transparent);
-  color: light-dark(var(--blue), #8fc3ec);
-}
-
+/* What is in the panels. */
 #panel section,
 .stack {
   display: flex;
@@ -50,17 +7,7 @@ main {
 }
 #panel section {
   padding: 14px;
-}
-#photos,
-#flight,
-#object {
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-#object {
-  padding: 0 0 14px;
-  border-top: 0;
-  border-bottom: 1px solid var(--line);
+  animation: appear 0.28s var(--settle);
 }
 h2 {
   margin: 0;
@@ -81,17 +28,63 @@ h2 {
   justify-content: space-between;
   gap: 4px 8px;
 }
-#panel label.check {
-  justify-content: flex-start;
-}
 output {
   color: var(--quiet);
   font-variant-numeric: tabular-nums;
 }
-.pair {
+#pose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#pose:not([hidden]) + #details-content:not(:empty) {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+#panel .fields label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  color: var(--quiet);
+  font-size: 11.5px;
+}
+.fields input {
+  width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.chips button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 0 7px;
+  font-size: 11.5px;
+}
+.chips button[aria-checked="true"] {
+  background: var(--blue);
+  color: #fff;
+}
+#weather-amount {
+  transition: opacity 0.2s;
+}
+#weather-amount[inert] {
+  opacity: 0.4;
+}
+.drawn {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.5;
+  color: var(--blue);
 }
 
 .cards {
@@ -99,19 +92,24 @@ output {
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 .cards button {
   min-width: 0;
   flex-direction: column;
   gap: 4px;
   padding: 4px 4px 6px;
-  border-color: transparent;
   background: none;
   font-size: 11.5px;
   line-height: 1.2;
   white-space: normal;
 }
 .cards button:hover {
-  background: var(--hover);
+  background: var(--soft);
 }
 .cards img {
   width: 100%;
@@ -138,7 +136,6 @@ output {
   min-height: 28px;
   height: 28px;
   padding: 0;
-  border: 0;
   background: none;
 }
 #paints .sample {
@@ -161,7 +158,7 @@ summary {
 }
 summary:hover,
 #tree li button:hover {
-  background: var(--hover);
+  background: var(--soft);
 }
 summary::-webkit-details-marker {
   display: none;
@@ -246,43 +243,4 @@ td {
 .figures tfoot td {
   border: 0;
   font-weight: 650;
-}
-
-#keys {
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  list-style: none;
-}
-#keys:empty {
-  display: none;
-}
-#keys li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-#keys li button:first-child {
-  flex: 1;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 4px;
-  text-align: left;
-}
-#keys li button:last-child {
-  width: 28px;
-  padding: 0;
-  border-color: transparent;
-  background: none;
-  color: var(--quiet);
-}
-#keys canvas {
-  width: 72px;
-  border-radius: 3px;
-}
-#keys small {
-  display: block;
-  color: var(--quiet);
 }

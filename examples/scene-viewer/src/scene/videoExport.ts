@@ -4,23 +4,27 @@ import type { CameraPath } from "./cameraPath";
 import { capture, inSize, type Size } from "./capture";
 import type { Viewer } from "./viewer";
 
-type Video = { path: string; fps: number; seconds: number; size: Size };
+type Video = { fps: number; size: Size };
+
+const PICTURES = 5; // averaged for each frame: the light bounces in films too
 
 /** Returns the path of the video. `onProgress` gets the frames done and the total. */
 export async function exportVideo(
   viewer: Viewer,
   cameraPath: CameraPath,
-  { path, fps, seconds, size }: Video,
+  { fps, size }: Video,
   onProgress: (done: number, total: number) => void,
 ): Promise<string> {
-  const total = Math.round(seconds * fps);
+  const total = Math.max(2, Math.round(cameraPath.seconds * fps));
   const copy = Object.assign(document.createElement("canvas"), size);
   viewer.drive(null);
   return inSize(viewer, size, async () => {
-    await api.exportBegin({ path, fps });
+    await api.exportBegin({ fps });
     for (let i = 0; i < total; i++) {
-      cameraPath.seek(i / (total - 1));
-      await api.exportFrame(await capture(viewer, copy)); // raw bytes: no JSON, no base64
+      cameraPath.seek((i / (total - 1)) * cameraPath.seconds);
+      viewer.environment.weather.step(1 / fps);
+      const frame = await capture(viewer, copy, "image/jpeg", PICTURES);
+      await api.exportFrame(frame); // raw bytes: no JSON, no base64
       onProgress(i + 1, total);
     }
     return api.exportFinish();

@@ -11,7 +11,7 @@ export class LookPanel {
       return `${millimetres} mm`;
     });
     slider("exposure", (stops) => {
-      viewer.exposure = 0.85 * 2 ** stops;
+      viewer.exposure = stops;
       return stops > 0 ? `+${stops}` : String(stops);
     });
     const white = byId<HTMLInputElement>("white");

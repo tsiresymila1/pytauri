@@ -4,10 +4,13 @@ import { convertFileSrc } from "pytauri-next";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as api from "../client/apiClient";
 import { FILE, modelOf } from "./library";
+import { isLamp, isShape, lampMeshes, shapeGeometry } from "./shapes";
 
 const MAX_FACES = 60_000; // for an object: it may be there a hundred times
 
 export async function loadModel(kind: string): Promise<THREE.Mesh[]> {
+  if (isLamp(kind)) return lampMeshes(kind);
+  if (isShape(kind)) return [new THREE.Mesh(shapeGeometry(kind), new THREE.MeshStandardMaterial())];
   const mine = kind.startsWith(FILE);
   const { scene } = await new GLTFLoader().loadAsync(mine ? await convert(kind) : modelOf(kind));
   scene.updateMatrixWorld(true);

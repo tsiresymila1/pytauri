@@ -42,7 +42,7 @@ export class Visibility {
   private apply() {
     const { states } = this.viewer;
     for (let id = 0; id < this.count; id++) states.show([id], !this.hidden.has(id));
-    this.viewer.redrawAll();
+    this.viewer.rebuilt();
     this.tell();
   }
 

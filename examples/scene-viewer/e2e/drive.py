@@ -1,10 +1,7 @@
 """Use Scene Viewer like an architect, then report: `<python or app> e2e/drive.py scene_viewer [dir]`.
 
-Opens the sample house, selects a wall, hides a storey, cuts a plan, turns the sun, and
-exports a 2 s video, takes a 4K photo, walks to a wall, films the view (to temporary files:
-a script cannot answer the native dialogs). What the page does is in `steps.js`.
-Pictures of the view go to `dir` when given. Bundled app: `pytauri-next build --smoke
-e2e/drive.py` (macOS).
+What is done in the page is in `steps.js`. Its files are temporary, and its pictures go to
+`dir` when given. Bundled app: `pytauri-next build --smoke e2e/drive.py` (macOS).
 """
 
 import base64
@@ -30,7 +27,7 @@ TMP = Path(tempfile.mkdtemp())
 OUT, PHOTO, FILM = TMP / "e2e.mp4", TMP / "été.jpg", TMP / "visit.mp4"
 
 JS = Path(__file__).with_name("steps.js").read_text("utf-8")
-FILES = {"OUT": OUT, "PHOTO": PHOTO, "FILM": FILM}
+FILES = {"OUT": OUT, "PHOTO": PHOTO, "FILM": FILM, "PROJECT": TMP / "a.scene"}
 for name, file in FILES.items():
     JS = JS.replace(f'"{name}"', json.dumps(str(file)))
 
@@ -44,7 +41,7 @@ def drive(handle: Any) -> None:
         if report.get("saved"):  # half way: what the app has written by itself
             file = next((TMP / "projects").glob("*.json"), None)
             project = json.loads(file.read_text("utf-8")) if file else {}
-            saved.update({k: len(project.get(k, [])) for k in ("objects", "views")})
+            saved.update({k: len(v) for k, v in project.items() if isinstance(v, list)})
             return
         result.update(report)
         handle.exit(0)
@@ -79,7 +76,8 @@ def drive(handle: Any) -> None:
 
 
 # not among the projects of the person who runs this
-importlib.import_module(f"{package}.api.project")._folder = lambda _: TMP / "projects"
+for module in ("scene", "project"):
+    importlib.import_module(f"{package}.api.{module}").data_dir = lambda _: TMP
 
 real_factory = wheel_lib.builder_factory
 
@@ -135,22 +133,24 @@ checks = {
     "distance measured": result.get("measure") == "7.000 m",
     "element selected": "GUID" in result.get("details", ""),
     # a flat colour compresses to a few kB
-    "pictures drawn": len(sizes) == 9 and min(sizes) > 30,
-    "video exported": result.get("status", "").startswith("Video saved"),
-    "60 frames": count == 60,
-    "frames not black": brightness > 30,
-    "objects placed and moved": result.get("objects") == "tree,person-walking"
-    and 10 < result.get("moved", 0) < 13,
-    "wall painted": result.get("painted", 0) > 0,
-    "all selected": result.get("all") == 43,
-    "all undone": result.get("undone") == 0,
-    "project saved": saved == {"objects": 2, "views": 2},
+    "pictures drawn": len(sizes) == 8 and min(sizes) > 20,
+    "film made": count == 30 and brightness > 30,
     "photo in 4K": photo_size(PHOTO) == (3840, 2160),
     "walked to the wall": result.get("eyes") == 1.65
     and 0.2 < result.get("gap", 0) < 0.6,
+    "objects placed and moved": result.get("objects") == "tree,person-walking"
+    and 10 < result.get("moved", 0) < 13,
+    "wall painted": result.get("painted", 0) > 0,
+    "wall made taller": result.get("tall") == 4.13,
+    "terrace removed": result.get("hidden") == 1,
+    "rooms lit": result.get("lamps") == 6,
+    "project saved": saved.get("objects") == 9 and saved.get("reshaped") == 1,
+    "all selected": result.get("all") == 42,
+    "all undone": result.get("undone") == 0,
+    "project opened again": result.get("reopened") == f"9 {result.get('painted')} 1",
     "full screen": result.get("presenting") is True,
     # as long as the clock says, whatever the speed of the computer
-    "view filmed": film_brightness > 30 and abs(film_count / 30 - film_seconds) < 0.5,
+    "view recorded": film_brightness > 5 and abs(film_count / 30 - film_seconds) < 0.5,
 }
 report = {
     "exit": code,

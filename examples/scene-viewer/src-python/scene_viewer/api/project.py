@@ -3,8 +3,9 @@
 from pathlib import Path
 
 from pydantic import BaseModel
-from pytauri_wheel import AppHandle, InvokeException, Manager
+from pytauri_wheel import AppHandle, InvokeException
 
+from scene_viewer.api.scene import data_dir
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
 from scene_viewer.services import project
@@ -20,7 +21,19 @@ class ProjectIn(ProjectOf):
 
 
 def _folder(app_handle: AppHandle) -> Path:
-    return Path(Manager.path(app_handle).app_data_dir()) / "projects"
+    return data_dir(app_handle) / "projects"
+
+
+class SaveAsIn(ProjectIn):
+    path: str
+
+
+@commands.command()
+def project_save_as(body: SaveAsIn) -> str:
+    try:
+        return str(project.save_as(Path(body.path), Path(body.source), body.project))
+    except SceneError as e:
+        raise InvokeException(str(e)) from None
 
 
 @commands.command()

@@ -4,6 +4,7 @@ import * as api from "../client/apiClient";
 import { sunDirection } from "../scene/environment";
 import type { Viewer } from "../scene/viewer";
 import { byId } from "../ui/dom";
+import { fill } from "../ui/fluid";
 
 const PARIS = { name: "Paris (the file does not say)", latitude: 48.85, longitude: 2.35, north: 0 };
 const DAY_SECONDS = 9; // how long a day lasts when it is played
@@ -51,6 +52,7 @@ export class SunPanel {
   }
 
   private place() {
+    fill(this.slider);
     if (!this.day) return;
     const { positions, sunrise, sunset } = this.day;
     const { hour } = this;

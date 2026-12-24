@@ -33,7 +33,7 @@ csp = "default-src 'self'; connect-src 'self' blob: ipc: http://ipc.localhost as
 # the page loads the .glb files Python writes in the app cache, and nothing else
 [app.security.assetProtocol]
 enable = true
-scope = ["$APPCACHE/scenes/**"]
+scope = ["$APPCACHE/scenes/**", "$APPCACHE/films/**"]
 
 [bundle]
 icon = ["icons/icon.png", "icons/icon.ico"]

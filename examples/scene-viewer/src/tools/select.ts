@@ -1,18 +1,9 @@
-// The arrow: select elements, select and move objects, turn around the building.
-import type * as THREE from "three/webgpu";
+// The arrow: select elements and objects, move the objects, turn around the building.
 import type { Selection } from "../building";
-import { type Editing, placeOf } from "../editing";
-import type { Placed } from "../scene/objects";
+import type { Editing } from "../editing";
 import type { Picker } from "../scene/picker";
+import type { Gizmo } from "./gizmo";
 import type { Tool } from "./tool";
-
-type Moving = {
-  object: Placed;
-  before: ReturnType<typeof placeOf>;
-  /** From the floor under the pointer to the object: it was not taken by its foot. */
-  hold: THREE.Vector3;
-  moved: boolean;
-};
 
 export class SelectTool implements Tool {
   readonly cursor = "default";
@@ -20,49 +11,55 @@ export class SelectTool implements Tool {
   private readonly picker: Picker;
   private readonly selection: Selection;
   private readonly editing: Editing;
-  private moving: Moving | null = null;
+  private readonly gizmo: Gizmo;
+  /** From the floor under the pointer to the object: it is not taken by its foot. */
+  private hold: { x: number; y: number; z: number } | null = null;
+  private onGizmo = false;
   /** A double click on an element. */
   onOpen = (_: MouseEvent) => {};
 
-  constructor(picker: Picker, selection: Selection, editing: Editing) {
+  constructor(picker: Picker, selection: Selection, editing: Editing, gizmo: Gizmo) {
     this.picker = picker;
     this.selection = selection;
     this.editing = editing;
+    this.gizmo = gizmo;
   }
 
   /** An object follows the mouse when it is already selected: a drag may start anywhere. */
   down(e: PointerEvent) {
-    const object = this.picker.at(e.clientX, e.clientY)?.object;
-    if (!object || object !== this.editing.object) return false;
+    this.onGizmo = this.gizmo.held;
+    if (this.onGizmo) return false;
+    const { object } = this.editing;
+    if (!object || this.picker.at(e.clientX, e.clientY)?.object !== object) return false;
     const floor = this.picker.floorAt(e.clientX, e.clientY) ?? object.position;
-    const hold = object.position.clone().sub(floor).setY(0);
-    this.moving = { object, before: placeOf(object), hold, moved: false };
+    this.hold = object.position.clone().sub(floor);
     return true;
   }
 
   move(e: PointerEvent) {
-    if (!this.moving || !(e.buttons & 1)) return;
+    if (!this.hold || !(e.buttons & 1)) return;
     const floor = this.picker.floorAt(e.clientX, e.clientY);
-    if (!floor) return;
-    this.moving.moved = true;
-    this.editing.preview(this.moving.object, { position: floor.add(this.moving.hold) });
+    const pose = this.editing.pose;
+    if (!floor || !pose) return;
+    pose.position.set(floor.x + this.hold.x, floor.y + this.hold.y, floor.z + this.hold.z);
+    this.editing.drag(pose);
   }
 
   up() {
-    if (this.moving?.moved) this.editing.settle(this.moving.object, this.moving.before);
-    this.moving = null;
+    this.hold = null;
+    this.editing.drop();
   }
 
   click(e: PointerEvent) {
+    if (this.onGizmo) return;
     const hit = this.picker.at(e.clientX, e.clientY);
-    this.editing.choose(hit?.object ?? null);
     const id = hit?.element ?? null;
-    const more = e.shiftKey || e.metaKey;
-    if (id !== null && more) this.selection.toggle(id);
-    else if (!more) this.selection.set(id === null ? [] : [id]);
+    if (id !== null && (e.shiftKey || e.metaKey)) return this.selection.toggle(id);
+    this.selection.set(id === null ? [] : [id]);
+    if (id === null) this.editing.choose(hit?.object ?? null);
   }
 
   double(e: MouseEvent) {
-    this.onOpen(e);
+    if (!this.onGizmo) this.onOpen(e);
   }
 }

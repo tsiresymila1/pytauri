@@ -4,27 +4,43 @@ import * as api from "./client/apiClient";
 import type { CameraPath } from "./scene/cameraPath";
 import type { Objects } from "./scene/objects";
 import type { Painter } from "./scene/painter";
+import type { Shaper } from "./scene/shaper";
+import type { Kind } from "./scene/weather";
+import type { Visibility } from "./visibility";
 
 type Saved = Awaited<ReturnType<typeof api.projectLoad>>;
 type Point = [number, number, number];
+
+export type Parts = {
+  objects: Objects;
+  painter: Painter;
+  shaper: Shaper;
+  visibility: Visibility;
+  path: CameraPath;
+  weather: { kind: Kind; strength: number; set(kind: Kind, strength: number): void };
+  /** The GUID of each element. */
+  guids: string[];
+};
 
 const CALM = 600; // milliseconds without a change before writing
 const point = (v: THREE.Vector3) => v.toArray() as Point;
 const vector = (p: unknown[]) => new THREE.Vector3(...(p as Point));
 
 export class Project {
-  private readonly objects: Objects;
-  private readonly painter: Painter;
-  private readonly path: CameraPath;
+  private readonly parts: Parts;
   private readonly onError: (e: unknown) => void;
   private source: string | null = null;
   private timer = 0;
 
-  constructor(objects: Objects, painter: Painter, path: CameraPath, onError: (e: unknown) => void) {
-    this.objects = objects;
-    this.painter = painter;
-    this.path = path;
+  constructor(parts: Parts, onError: (e: unknown) => void) {
+    this.parts = parts;
     this.onError = onError;
+  }
+
+  /** One file with the building and all that was changed. */
+  saveAs(path: string) {
+    if (!this.source) throw new Error("no building is open");
+    return api.projectSaveAs({ path, source: this.source, project: this.content() });
   }
 
   /** Bring back what was added to this file. */
@@ -60,46 +76,70 @@ export class Project {
   }
 
   private content(): Saved {
+    const { objects, painter, shaper, visibility, path, weather, guids } = this.parts;
     return {
-      objects: this.objects.all.map(({ kind, position, turn, size }) => ({
+      objects: objects.all.map(({ kind, position, turn, size, power, warmth }) => ({
         kind,
         position: point(position),
         turn,
-        size,
+        size: point(size),
+        power,
+        warmth,
       })),
-      paints: this.painter.paints,
-      views: this.path.viewpoints.map(({ position, target, hour }) => ({
+      paints: painter.paints,
+      hidden: [...visibility.hidden].map((id) => guids[id]),
+      reshaped: [...shaper.all].map(([guid, { move, turn, size }]) => ({
+        guid,
+        move: point(move),
+        turn,
+        size: point(size),
+      })),
+      views: path.viewpoints.map(({ position, target, hour, seconds }) => ({
         position: point(position),
         target: point(target),
         hour,
+        seconds,
       })),
+      weather: { kind: weather.kind, strength: weather.strength },
     };
   }
 
-  private async restore({ objects = [], paints = [], views = [] }: Saved) {
-    const kinds = new Set(objects.map((o) => o.kind));
+  private async restore(saved: Saved) {
+    const { objects = [], paints = [], hidden = [], reshaped = [], views = [], weather } = saved;
+    const { parts } = this;
+    for (const { guid, move, turn, size } of reshaped)
+      parts.shaper.set(guid, { move: vector(move), turn, size: vector(size) });
     const missing = new Set<string>();
-    for (const kind of kinds)
-      await this.objects.prepare(kind).catch((e) => {
+    for (const kind of new Set(objects.map((o) => o.kind)))
+      await parts.objects.prepare(kind).catch((e) => {
         missing.add(kind); // a file of the user that was moved: the rest still opens
         this.onError(e);
       });
-    this.objects.set(
+    parts.objects.set(
       objects
         .filter((o) => !missing.has(o.kind))
-        .map(({ kind, position, turn, size = 1 }) => ({
+        .map(({ kind, position, turn, size = [1, 1, 1], power = 1, warmth = 3000 }) => ({
           kind,
           position: vector(position),
           turn,
-          size,
+          size: vector(size),
+          power,
+          warmth,
         })),
     );
-    this.painter.set(new Map(paints.map((p) => [`${p.material}\n${p.guid}`, p.finish])));
-    this.path.restore(
-      views.map(({ position, target, hour }) => ({
+    parts.painter.set(new Map(paints.map((p) => [`${p.material}\n${p.guid}`, p.finish])));
+    const ids = new Map(parts.guids.map((guid, id) => [guid, id]));
+    parts.visibility.show(
+      hidden.flatMap((guid) => ids.get(guid) ?? []),
+      false,
+    );
+    parts.weather.set((weather?.kind ?? "clear") as Kind, weather?.strength ?? 0.6);
+    parts.path.restore(
+      views.map(({ position, target, hour, seconds = 4 }) => ({
         position: vector(position),
         target: vector(target),
         hour,
+        seconds,
       })),
     );
   }

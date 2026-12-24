@@ -4,14 +4,13 @@ import { revealItemInDir } from "pytauri-next/opener";
 import * as api from "../client/apiClient";
 import { photograph } from "../scene/capture";
 import type { Viewer } from "../scene/viewer";
-import { byId, sizeOf, status } from "../ui/dom";
+import { sizeOf, status } from "../ui/dom";
 
 export class PhotoPanel {
   private readonly viewer: Viewer;
 
   constructor(viewer: Viewer) {
     this.viewer = viewer;
-    byId("photo-save").onclick = () => this.ask();
   }
 
   /** Ask where, then take it. */

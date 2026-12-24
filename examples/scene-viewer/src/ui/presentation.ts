@@ -7,6 +7,8 @@ const REST = 2500; // milliseconds
 export class Presentation {
   private readonly button = byId<HTMLButtonElement>("present");
   private timer = 0;
+  /** It started or ended. */
+  onChange = () => {};
 
   constructor() {
     this.button.onclick = () => this.set(!this.on);
@@ -22,6 +24,7 @@ export class Presentation {
     document.body.classList.toggle("presenting", on);
     this.button.ariaPressed = String(on);
     this.wake();
+    this.onChange();
     await getCurrentWindow().setFullscreen(on);
   }
 

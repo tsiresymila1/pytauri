@@ -4,7 +4,7 @@ import { type Command, type Menu } from "./ui/commands";
 import { byId } from "./ui/dom";
 import type { IconName } from "./ui/icons";
 
-type Openers = { file: () => void; house: () => void; city: () => void };
+type Openers = { save: () => void; file: () => void; house: () => void; city: () => void };
 type ToolCommand = Command & { icon: IconName };
 
 export function actionsOf(app: App, open: Openers) {
@@ -28,9 +28,6 @@ export function actionsOf(app: App, open: Openers) {
     keys,
     run,
   });
-  const ifObject = (run: (object: NonNullable<typeof editing.object>) => unknown) => () =>
-    editing.object && run(editing.object);
-
   const tools = [
     tool("select", "Select", "v", "arrow"),
     tool("turn", "Turn", "o", "turn"),
@@ -50,8 +47,11 @@ export function actionsOf(app: App, open: Openers) {
         command("open", "Open…", "mod+o", open.file),
         ...examples,
         null,
+        command("save", "Save As…", "mod+s", open.save),
+        null,
         command("photo", "Take a Photo…", "p", () => byId("photo").click()),
-        command("record", "Record the View…", "r", () => app.record.toggle()),
+        command("record", "Record", "r", () => app.record.toggle()),
+        command("film", "Film", "k", () => app.film.set(!app.film.on)),
       ],
     },
     {
@@ -68,18 +68,9 @@ export function actionsOf(app: App, open: Openers) {
         ),
         command("none", "Deselect", "mod+d", () => app.deselect()),
         null,
-        command(
-          "copy",
-          "Duplicate Object",
-          "d",
-          ifObject((o) => editing.duplicate(o)),
-        ),
-        command(
-          "remove",
-          "Remove Object",
-          "backspace",
-          ifObject((o) => editing.remove(o)),
-        ),
+        command("copy", "Duplicate", "d", () => editing.duplicate()),
+        command("remove", "Remove", "backspace", () => editing.remove()),
+        command("restore", "Back to the File", undefined, () => editing.restore()),
       ],
     },
     {
@@ -105,21 +96,20 @@ export function menuAt(app: App, e: PointerEvent): (Command | null)[] {
   if (hit?.object) {
     const { object } = hit;
     editing.choose(object);
-    return [
-      entry("Duplicate", () => editing.duplicate(object)),
-      entry("Remove", () => editing.remove(object)),
-    ];
+    return [entry("Duplicate", () => editing.duplicate()), entry("Remove", () => editing.remove())];
   }
   const all = entry("Show All Elements", () => visibility.all());
   if (hit?.element == null) return [entry("Whole Building", () => app.section.reset()), all];
   if (!selection.ids.includes(hit.element)) selection.set([hit.element]);
   const { ids } = selection;
   return [
-    entry("Hide", () => visibility.show(ids, false)),
+    entry("Hide", () => editing.hide(ids)),
     entry("Show Only This", () => visibility.only(ids)),
     all,
     null,
     entry("Change the Material…", () => app.toolbox.set("paint")),
+    entry("Make a Copy", () => editing.duplicate()),
+    entry("Back to the File", () => editing.restore()),
   ];
 }
 

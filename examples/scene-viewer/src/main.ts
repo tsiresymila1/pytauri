@@ -1,7 +1,7 @@
 // Entry point: opens models, and connects the application to the window. Python reads the
 // files, measures them and prepares the geometry: a .glb in the app cache, loaded by URL.
 import { convertFileSrc } from "pytauri-next";
-import { open } from "pytauri-next/dialog";
+import { open, save } from "pytauri-next/dialog";
 import { getCurrentWindow } from "pytauri-next/window";
 import { actionsOf, menuAt } from "./actions";
 import { App } from "./app";
@@ -10,10 +10,13 @@ import * as api from "./client/apiClient";
 import { loadAssets } from "./scene/assets";
 import { Viewer } from "./scene/viewer";
 import "./style/base.css";
+import "./style/layout.css";
 import "./style/panels.css";
-import "./style/view.css";
+import "./style/film.css";
 import { type Command, IS_MAC, keysOf } from "./ui/commands";
 import { byId, status } from "./ui/dom";
+import { ContextBar } from "./ui/contextBar";
+import { fillSliders } from "./ui/fluid";
 import { drawIcons } from "./ui/icons";
 import { behaveAsAnApp, listenToDrops, popUp, setAppMenu } from "./ui/native";
 import { listenToKeys } from "./ui/shortcuts";
@@ -22,6 +25,7 @@ import { Toolbar } from "./ui/toolbar";
 const MAX_FACES = 300_000;
 // .pln and .bpn cannot be read: choosing one tells how to export it from ArchiCAD
 const FORMATS = [
+  "scene",
   "ifc",
   "udatasmith",
   "pln",
@@ -38,6 +42,7 @@ const FORMATS = [
 async function start() {
   behaveAsAnApp();
   drawIcons();
+  fillSliders();
   document.body.classList.toggle("mac", IS_MAC);
   const viewer = new Viewer(byId<HTMLCanvasElement>("view"), await loadAssets());
   viewer.canvas.dataset.api = await viewer.start();
@@ -48,11 +53,11 @@ async function start() {
     await app.show(scene, convertFileSrc(scene.path));
     await getCurrentWindow().setTitle(byId("title").textContent!);
   };
-  const openPath = (path: string) =>
-    run(async () => {
-      status("Reading the file in Python…");
-      await show(await api.sceneOpen({ path, max_faces: MAX_FACES }));
-    });
+  const openFile = async (path: string) => {
+    status("Reading the file in Python…");
+    await show(await api.sceneOpen({ path, max_faces: MAX_FACES }));
+  };
+  const openPath = (path: string) => run(() => openFile(path));
   const ask = () =>
     run(async () => {
       const filters = [{ name: "Building or 3D model", extensions: FORMATS }];
@@ -61,7 +66,19 @@ async function start() {
     });
   const house = async () => show(await api.sceneSample());
 
+  const saveAs = () =>
+    run(async () => {
+      const name = byId("title").textContent;
+      const filters = [{ name: "Scene Viewer project", extensions: ["scene"] }];
+      const path = await save({ defaultPath: `${name}.scene`, filters });
+      if (!path) return;
+      status("Saving…");
+      await app.project.saveAs(path);
+      status("Saved, with the building inside.");
+    });
+
   const { menus, tools, examples } = actionsOf(app, {
+    save: saveAs,
     file: ask,
     house: () => run(house),
     city: () => run(async () => show(await api.sceneDemo())),
@@ -74,20 +91,34 @@ async function start() {
   toolbar.show("select");
   app.onTool = (name) => toolbar.show(name);
   byId("open").onclick = ask;
+  byId("save").onclick = saveAs;
   byId("examples").onclick = () => popUp(examples);
   app.toolbox.onMenu = (e) => void popUp(menuAt(app, e));
   if (IS_MAC) await setAppMenu("Scene Viewer", menus);
   await listenToDrops(openPath);
   await house();
 
-  Object.assign(window, { sceneViewer: app }); // for e2e/steps.js
+  const keepFilm = (path: string) => api.filmKeep({ path });
+  Object.assign(window, { sceneViewer: app, keepFilm, openFile }); // for e2e/steps.js
 }
 
 /** The buttons and the keys of the commands. */
 function connect(app: App, commands: Command[]) {
   const { history } = app.editing;
-  const modes = [app.toolbox, app.walk, app.presentation];
-  listenToKeys(commands, IS_MAC, modes, () => app.deselect());
+  const modes = [app.record, app.toolbox, app.walk, app.film, app.presentation];
+  const { editing } = app;
+  const context = new ContextBar(editing, app.gizmo, [
+    { name: "Change the material (B)", icon: "paint", run: () => app.toolbox.set("paint") },
+    { name: "Make a copy (D)", icon: "copy", run: () => editing.duplicate() },
+    { name: "Back to the file", icon: "restore", run: () => editing.restore() },
+    { name: "Remove (⌫)", icon: "remove", run: () => editing.remove() },
+  ]);
+  const gizmos: Command[] = [
+    { id: "move", name: "Move", keys: "g", run: () => context.set("translate") },
+    { id: "rotate", name: "Turn", keys: "t", run: () => context.set("rotate") },
+    { id: "resize", name: "Resize", keys: "s", run: () => app.walk.on || context.set("scale") },
+  ];
+  listenToKeys([...commands, ...gizmos], IS_MAC, modes, () => app.deselect());
   for (const command of commands) {
     const button = document.getElementById(command.id);
     if (button && command.keys) button.title = `${command.name} (${keysOf(command)})`;
@@ -99,12 +130,6 @@ function connect(app: App, commands: Command[]) {
   app.onHistory = () => {
     byId<HTMLButtonElement>("undo").disabled = !history.canUndo;
     byId<HTMLButtonElement>("redo").disabled = !history.canRedo;
-  };
-  const sidebar = byId("sidebar");
-  sidebar.onclick = () => {
-    const tree = byId("tree");
-    tree.hidden = !tree.hidden;
-    sidebar.ariaPressed = String(!tree.hidden);
   };
 }
 

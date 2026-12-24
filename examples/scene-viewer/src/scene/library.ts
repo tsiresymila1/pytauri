@@ -1,4 +1,6 @@
 // What can be put around a building. The models are in assets/library.
+import { LAMPS, SHAPES, shapeOf } from "./shapes";
+
 const MODELS = import.meta.glob<string>("../assets/library/*.glb", {
   query: "?url",
   import: "default",
@@ -10,6 +12,7 @@ const PICTURES = import.meta.glob<string>("../assets/library/*.webp", {
 });
 
 export const GROUPS: { name: string; kinds: Record<string, string> }[] = [
+  { name: "Lights", kinds: LAMPS },
   {
     name: "Plants",
     kinds: {
@@ -53,6 +56,8 @@ export const GROUPS: { name: string; kinds: Record<string, string> }[] = [
   },
 ];
 
+GROUPS.push({ name: "Shapes", kinds: SHAPES });
+
 /** The kind of a model of the user: "file:/a/chair.glb". */
 export const FILE = "file:";
 
@@ -61,5 +66,7 @@ export const pictureOf = (kind: string) => PICTURES[`../assets/library/${kind}.w
 
 export function nameOf(kind: string) {
   if (kind.startsWith(FILE)) return kind.split(/[\\/]/).at(-1)!;
-  return GROUPS.map((group) => group.kinds[kind]).find(Boolean) ?? kind;
+  return (
+    GROUPS.map((group) => group.kinds[kind] ?? group.kinds[shapeOf(kind)]).find(Boolean) ?? kind
+  );
 }

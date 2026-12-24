@@ -1,56 +1,47 @@
-// The place: sky, ground, and the sun where Python says it is.
+// The place: sky, ground, weather, and the sun where Python says it is. The moon at night.
 import * as THREE from "three/webgpu";
-import {
-  color,
-  equirectUV,
-  mix,
-  positionWorld,
-  positionWorldDirection,
-  smoothstep,
-  texture,
-  uniform,
-  vec3,
-} from "three/tsl";
+import { color, float, positionWorld, smoothstep, texture, vec3 } from "three/tsl";
 import type { Assets } from "./assets";
+import { Lamps } from "./lamps";
+import { Shelter } from "./shelter";
+import { Sky } from "./sky";
+import { Weather } from "./weather";
 
 const DAY = { sky: 1.05, ambient: 0.75, sun: 4.2 };
+const MOON = { light: 0.4, ambient: 0.06, way: new THREE.Vector3(-0.45, 0.75, 0.5).normalize() };
 const GROUND = 160; // metres
 
 export class Environment {
+  readonly shelter = new Shelter();
+  readonly lamps = new Lamps();
+  readonly weather: Weather;
+  readonly ground: THREE.Mesh;
+  /** 0 by day, 1 at night. */
+  night = 0;
+  /** The sun, the moon or the clouds changed. */
+  onLight = () => {};
+  private readonly sky: Sky;
   private readonly sun = new THREE.DirectionalLight(0xffffff, DAY.sun);
   private readonly scene: THREE.Scene;
-  readonly ground: THREE.Mesh;
-  private readonly brightness = uniform(1);
   private direction = new THREE.Vector3(0.5, 0.75, 0.45).normalize(); // towards the sun
 
   constructor(scene: THREE.Scene, { sky, light, grass }: Assets) {
     this.scene = scene;
     light.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = light;
-    const picture = texture(sky, equirectUV(positionWorldDirection)).rgb;
-    const horizon = color(0x9fb2c4);
-    // under the horizon the photo is a mirror: a plain haze instead
-    const visible = mix(horizon, picture, smoothstep(-0.01, 0.03, positionWorldDirection.y));
-    scene.backgroundNode = visible.mul(this.brightness);
+    this.weather = new Weather(scene, this.shelter);
+    this.sky = new Sky(sky, this.weather.clouds);
+    this.weather.hazeOf(this.sky.haze);
+    scene.backgroundNode = this.sky.background();
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096);
     this.sun.shadow.autoUpdate = false; // nothing moves but the sun: see `refreshShadows`
     this.sun.shadow.radius = 2;
 
-    const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, transparent: true });
-    const { r, g, b } = grass.neutral;
-    const lawn = texture(grass.map, positionWorld.xz.div(grass.metres)).rgb;
-    const large = texture(grass.map, positionWorld.xz.div(37)).g.mul(g).mul(0.5).add(0.5);
-    material.colorNode = lawn
-      .mul(vec3(r, g, b))
-      .mul(large)
-      .mul(color(0x57692f));
-    // the lawn fades into the haze
-    material.opacityNode = smoothstep(GROUND * 0.98, GROUND * 0.35, positionWorld.xz.length());
     this.ground = new THREE.Mesh(
       new THREE.CircleGeometry(GROUND, 64).rotateX(-Math.PI / 2),
-      material,
+      this.lawn(grass),
     );
     this.ground.receiveShadow = true;
     scene.add(this.sun, this.sun.target, this.ground);
@@ -77,18 +68,21 @@ export class Environment {
     this.place();
   }
 
-  /** `azimuth`: degrees from the z axis pointing south, see `sunDirection`. */
+  /** `direction`: see `sunDirection`. */
   setSun(direction: THREE.Vector3) {
     this.direction = direction.clone();
-    const up = direction.y;
-    const day = THREE.MathUtils.smoothstep(up, -0.1, 0.22);
-    this.sun.intensity = DAY.sun * THREE.MathUtils.smoothstep(up, 0, 0.18);
-    this.sun.color
-      .set(0xff9a50)
-      .lerp(new THREE.Color(0xfff4e2), THREE.MathUtils.smoothstep(up, 0, 0.45));
-    this.brightness.value = 0.03 + DAY.sky * day;
-    this.scene.environmentIntensity = 0.04 + DAY.ambient * day;
     this.place();
+  }
+
+  setWeather(...weather: Parameters<Weather["set"]>) {
+    this.weather.set(...weather);
+    this.place();
+  }
+
+  /** What the weather, a roof and the lamps do to a material. */
+  surface(own: THREE.Node<"vec3">, rough: number, material: THREE.MeshStandardNodeMaterial) {
+    material.aoNode = this.shelter.sky();
+    return this.weather.weathered(own, float(rough));
   }
 
   refreshShadows() {
@@ -96,10 +90,46 @@ export class Environment {
   }
 
   private place() {
+    const { smoothstep: ease } = THREE.MathUtils;
+    const up = this.direction.y;
+    const clouds = this.weather.clouds.value;
+    const day = ease(up, -0.12, 0.22);
+    this.night = 1 - ease(up, -0.16, 0.02);
+    const byMoon = up < -0.05;
+    this.sun.intensity = byMoon
+      ? MOON.light * ease(-up, 0.05, 0.2) * (1 - 0.8 * clouds)
+      : DAY.sun * ease(up, 0, 0.18) * (1 - 0.93 * clouds);
+    if (byMoon) this.sun.color.set(0x9db8ee);
+    else this.sun.color.set(0xff9a50).lerp(new THREE.Color(0xfff4e2), ease(up, 0, 0.45));
+    this.sky.brightness.value = 0.012 + DAY.sky * day * (1 - 0.12 * clouds);
+    this.sky.night.value = this.night;
+    this.weather.light.value = 0.25 + 0.75 * day;
+    this.scene.environmentIntensity =
+      MOON.ambient * this.night + DAY.ambient * day * (1 + 0.25 * clouds);
     const { target, shadow } = this.sun;
-    const distance = shadow.camera.right * 3;
-    this.sun.position.copy(target.position).addScaledVector(this.direction, distance);
+    const way = byMoon ? MOON.way : this.direction;
+    this.sun.position.copy(target.position).addScaledVector(way, shadow.camera.right * 3);
     this.refreshShadows();
+    this.onLight();
+  }
+
+  private lawn(grass: Assets["grass"]) {
+    const material = new THREE.MeshStandardNodeMaterial({ transparent: true });
+    const { r, g, b } = grass.neutral;
+    const near = texture(grass.map, positionWorld.xz.div(grass.metres)).rgb;
+    const large = texture(grass.map, positionWorld.xz.div(37)).g.mul(g).mul(0.5).add(0.5);
+    const green = near
+      .mul(vec3(r, g, b))
+      .mul(large)
+      .mul(color(0x57692f));
+    const { albedo, roughness } = this.weather.weathered(green, float(1));
+    material.colorNode = albedo;
+    material.roughnessNode = roughness.max(0.55); // a lawn does not become a mirror
+    material.aoNode = this.shelter.sky();
+    material.emissiveNode = albedo.mul(this.lamps.light());
+    // the lawn fades into the haze
+    material.opacityNode = smoothstep(GROUND * 0.98, GROUND * 0.35, positionWorld.xz.length());
+    return material;
   }
 }
 

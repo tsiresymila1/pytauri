@@ -9,29 +9,33 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 
 - **Open an IFC file** (BIM: ArchiCAD, Revit, Allplan...), a **Datasmith export**
   (`.udatasmith`: ArchiCAD), or glTF, OBJ, STL, PLY, OFF
-- **Put trees, people, furniture and cars** around it, or your own models
-- **Change its materials** with a click, on one element or everywhere
-- **Find, select, hide** by storey and kind, or in the view; read the properties of the file
-- **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
-- **Cuts and floor plans**, with the cut walls filled, and **distances**
+- **Change the building**: move, turn, resize, copy or remove its elements, with handles or
+  numbers; give them other materials
+- **Add to it**: trees, people, furniture, cars, simple shapes, or your own models
+- **Light it**: bulbs and spots where you want, or one in every room at once
+- **Weather and night**: clouds, fog, rain that wets, snow that settles, stars and the moon
 - **Sun study**: the real sun of any day at the place of the building
 - **Visit on foot**: up the stairs, through the doors, not through the walls
-- **Photos** up to 4K, **films** of what you do, and flights through viewpoints while the sun
-  goes from one hour to another
-- **Look**: lens, exposure, white model, full screen
+- **Record** what you do, or make a **film** from a line of viewpoints, each with its hour;
+  **photos** up to 4K
+- **Find, select, hide** by storey and kind; read the properties written in the file
+- **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
+- **Cuts and floor plans**, with the cut walls filled, and **distances**
 
-What you add is kept for each building, apart from its file, and can be undone.
+The file of the building never changes. What you do is kept for each building and can be
+undone. *Save as* writes a `.scene` file with the building inside, to open elsewhere.
+Areas and volumes stay those of the file, also for the elements that you resize.
 
 | Key | | Key | |
 |---|---|---|---|
 | V | select, move objects | W | walk: arrows or W A S D, Shift to run |
-| O, H, Z | turn, slide, zoom with a drag | F | full screen |
-| M | measure | P, R | photo, record |
-| B | paint | D, ⌫ | duplicate, remove an object |
+| G, T, S | move, turn, resize; Shift for steps | F | full screen |
+| O, H, Z | turn, slide, zoom the view | P, R, K | photo, record, film |
+| M, B | measure, paint | D, ⌫ | copy, remove |
 | 0 | whole building | Escape | leave, one thing at a time |
 
-With Command (Control elsewhere): O opens, Z undoes, A selects all, D deselects. A right
-click shows what can be done there; a double click comes closer.
+With Command (Control elsewhere): O opens, S saves as, Z undoes, A selects all. A right click
+shows what can be done there; a double click comes closer, or puts a slider back.
 
 The house that opens at the start is a real IFC file, written by `tools/sample_house.py`.
 
@@ -95,7 +99,12 @@ On Linux ARM, `ifcopenshell` needs glibc 2.38 (Ubuntu 24.04 or later).
 
 - the elements are merged by material: 215 elements are 27 draw calls. Each vertex holds the
   number of its element, and a small texture says which ones are hidden or selected
-- the page draws only when something changes; a still building costs nothing
+- the page draws only when something changes. Once all is still, the picture is refined: the
+  light that bounces between surfaces and the reflections are averaged over 40 pictures, then
+  nothing is drawn any more. This needs WebGPU
+- lamps have no shadow maps: each one knows the box of its room, and lights nothing outside
+  it. In a room that is not a box, the light stops a little early or late
+- the panels float: opening one does not resize the view
 - the shapes are read on all the cores, then kept in the app cache
 
 ## Layout
@@ -114,7 +123,7 @@ src-python/scene_viewer/
 │   ├── solids.py           # volumes: is a shape closed?
 │   ├── sun.py              # position of the sun
 │   ├── convert.py, demo.py # other files, the sample city
-│   ├── project.py          # what was added to a building
+│   ├── project.py          # what was changed in a building; .scene files
 │   └── photo.py, video.py  # a picture to a file, JPEG frames -> MP4
 ├── data/house.ifc          # made by tools/sample_house.py
 └── app.py, registry.py, errors.py

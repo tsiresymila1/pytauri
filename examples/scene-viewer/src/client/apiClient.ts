@@ -37,6 +37,9 @@ export async function sunDay(
     return await pyInvoke("sun_day", body, options);
 }
 
+/**
+ * A film is first made in the cache: it is kept, or not, once it was seen.
+ */
 export async function exportBegin(
     body: Commands["export_begin"]["input"],
     options?: InvokeOptions
@@ -61,6 +64,13 @@ export async function exportFinish(
     return await pyInvoke("export_finish", body, options);
 }
 
+export async function filmKeep(
+    body: Commands["film_keep"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["film_keep"]["output"]> {
+    return await pyInvoke("film_keep", body, options);
+}
+
 /**
  * The picture is the body, raw; `x-path`, percent-encoded, says where to write it.
  */
@@ -69,20 +79,6 @@ export async function photoSave(
     options?: InvokeOptions
 ): Promise<Commands["photo_save"]["output"]> {
     return await pyInvoke("photo_save", body, options);
-}
-
-export async function projectLoad(
-    body: Commands["project_load"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["project_load"]["output"]> {
-    return await pyInvoke("project_load", body, options);
-}
-
-export async function projectSave(
-    body: Commands["project_save"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["project_save"]["output"]> {
-    return await pyInvoke("project_save", body, options);
 }
 
 export async function sceneOpen(
@@ -104,4 +100,25 @@ export async function sceneDemo(
     options?: InvokeOptions
 ): Promise<Commands["scene_demo"]["output"]> {
     return await pyInvoke("scene_demo", body, options);
+}
+
+export async function projectSaveAs(
+    body: Commands["project_save_as"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["project_save_as"]["output"]> {
+    return await pyInvoke("project_save_as", body, options);
+}
+
+export async function projectLoad(
+    body: Commands["project_load"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["project_load"]["output"]> {
+    return await pyInvoke("project_load", body, options);
+}
+
+export async function projectSave(
+    body: Commands["project_save"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["project_save"]["output"]> {
+    return await pyInvoke("project_save", body, options);
 }

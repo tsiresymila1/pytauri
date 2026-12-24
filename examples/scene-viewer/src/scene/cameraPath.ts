@@ -1,18 +1,22 @@
 // The flythrough: viewpoints, and a smooth curve through them. Each one keeps its hour, so
 // a video may go from the morning to the sunset.
 import * as THREE from "three/webgpu";
+import { Flight } from "./flight";
 import type { Viewer } from "./viewer";
 
 type Viewpoint = {
   position: THREE.Vector3;
   target: THREE.Vector3;
   hour: number;
+  /** Until the next one. */
+  seconds: number;
   picture: HTMLCanvasElement;
 };
 type Sun = { hour: number };
 
 const THUMBNAIL = { width: 128, height: 72 };
 const STOPS = 8; // around the building
+const SECONDS = 4;
 
 export class CameraPath {
   readonly viewpoints: Viewpoint[] = [];
@@ -24,17 +28,37 @@ export class CameraPath {
     this.sun = sun;
   }
 
+  /** Of the whole flight. */
+  get seconds() {
+    return this.viewpoints.slice(0, -1).reduce((sum, v) => sum + v.seconds, 0);
+  }
+
   /** Add where the camera is now. */
-  add() {
+  add(seconds = SECONDS) {
+    this.viewpoints.push(this.here(seconds));
+  }
+
+  /** The viewpoint is where the camera is now. */
+  replace(index: number) {
+    this.viewpoints[index] = this.here(this.viewpoints[index].seconds);
+  }
+
+  move(index: number, by: number) {
+    const [moved] = this.viewpoints.splice(index, 1);
+    this.viewpoints.splice(index + by, 0, moved);
+  }
+
+  private here(seconds: number): Viewpoint {
     const { camera, controls } = this.viewer;
     const ahead = camera.getWorldDirection(new THREE.Vector3());
     const distance = Math.max(1, controls.target.distanceTo(camera.position));
-    this.viewpoints.push({
+    return {
       position: camera.position.clone(),
       target: camera.position.clone().addScaledVector(ahead, distance),
       hour: this.sun.hour,
+      seconds,
       picture: this.thumbnail(),
-    });
+    };
   }
 
   /** Once around the building, from where the camera is. */
@@ -48,7 +72,7 @@ export class CameraPath {
     for (let i = 0; i <= STOPS; i++) {
       const turned = from.clone().applyAxisAngle(up, (i / STOPS) * 2 * Math.PI);
       this.show({ position: turned.add(center), target: center, hour });
-      this.add();
+      this.add(1.5);
     }
     this.show(start);
   }
@@ -75,38 +99,54 @@ export class CameraPath {
   }
 
   goTo(index: number) {
-    this.viewer.drive(null);
-    this.show(this.viewpoints[index]);
+    const { position, target, hour } = this.viewpoints[index];
+    const from = this.sun.hour;
+    const turn = (eased: number) => {
+      if (hour !== from) this.sun.hour = from + (hour - from) * eased;
+    };
+    this.viewer.drive(new Flight(this.viewer, position.clone(), target.clone(), turn));
   }
 
-  /** Put the camera at `t` in [0, 1] along the path, starting and stopping gently. */
-  seek(t: number) {
-    const eased = t * t * (3 - 2 * t);
+  /** Put the camera where it is after some seconds, starting and stopping gently. */
+  seek(time: number) {
+    const views = this.viewpoints;
+    if (views.length < 2) return;
+    const t = Math.min(1, Math.max(0, time / this.seconds));
+    let left = t * t * (3 - 2 * t) * this.seconds;
+    let index = 0;
+    while (index < views.length - 2 && left > views[index].seconds) left -= views[index++].seconds;
+    const part = Math.min(1, left / views[index].seconds);
     const at = (points: THREE.Vector3[]) =>
-      new THREE.CatmullRomCurve3(points, false, "centripetal").getPoint(eased);
-    const place = eased * (this.viewpoints.length - 1);
-    const [a, b] = [Math.floor(place), Math.ceil(place)].map((i) => this.viewpoints[i].hour);
+      new THREE.CatmullRomCurve3(points, false, "centripetal").getPoint(
+        (index + part) / (views.length - 1),
+      );
+    const [a, b] = [views[index].hour, views[index + 1].hour];
     this.show({
-      position: at(this.viewpoints.map((v) => v.position)),
-      target: at(this.viewpoints.map((v) => v.target)),
-      hour: a + (b - a) * (place % 1),
+      position: at(views.map((v) => v.position)),
+      target: at(views.map((v) => v.target)),
+      hour: a + (b - a) * part,
     });
   }
 
-  /** Fly through the path on the screen. */
-  play(seconds: number) {
-    let time = 0;
+  /** Fly on the screen, from this time. `onTime` gets each second, and `null` when it stops. */
+  play(from: number, onTime: (time: number | null) => void) {
+    let time = from >= this.seconds ? 0 : from;
     this.viewer.drive({
       step: (passed) => {
-        time += passed;
-        this.seek(Math.min(time / seconds, 1));
-        if (time >= seconds) this.viewer.drive(null);
+        time = Math.min(time + passed, this.seconds);
+        this.seek(time);
+        onTime(time);
+        if (time >= this.seconds) this.viewer.drive(null);
       },
-      stop: () => {},
+      stop: () => onTime(null),
     });
   }
 
-  private show({ position, target, hour }: Omit<Viewpoint, "picture">) {
+  stop() {
+    this.viewer.drive(null);
+  }
+
+  private show({ position, target, hour }: Pick<Viewpoint, "position" | "target" | "hour">) {
     const { camera, controls } = this.viewer;
     camera.position.copy(position);
     controls.target.copy(target);
@@ -121,7 +161,9 @@ export class CameraPath {
     const { width, height } = THUMBNAIL;
     const scale = Math.max(width / canvas.width, height / canvas.height);
     const [w, h] = [canvas.width * scale, canvas.height * scale];
+    this.viewer.overlay.visible = false;
     this.viewer.render();
+    this.viewer.overlay.visible = true;
     picture.getContext("2d")!.drawImage(canvas, (width - w) / 2, (height - h) / 2, w, h);
     return picture;
   }

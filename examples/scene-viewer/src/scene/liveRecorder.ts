@@ -35,16 +35,11 @@ export class LiveRecorder {
   }
 
   /** `widest`: in pixels. `onTime` gets the seconds of film. `onStop` is called if it stops by itself. */
-  async start(
-    path: string,
-    widest: number,
-    onTime: (seconds: number) => void,
-    onStop: (error: unknown) => void,
-  ) {
+  async start(widest: number, onTime: (seconds: number) => void, onStop: (error: unknown) => void) {
     const { width, height } = this.viewer.canvas;
     const scale = Math.min(1, widest / width);
     Object.assign(this.copy, { width: even(width * scale), height: even(height * scale) });
-    await api.exportBegin({ path, fps: FPS });
+    await api.exportBegin({ fps: FPS });
     this.end = Infinity;
     this.pausedAt = this.lost = 0;
     this.viewer.redraw(); // a still view must be drawn once to be filmed

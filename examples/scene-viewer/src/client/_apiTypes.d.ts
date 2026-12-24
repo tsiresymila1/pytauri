@@ -48,10 +48,17 @@ export type Altitude = number;
 export type Positions = SunPosition[];
 export type Sunrise = number | null;
 export type Sunset = number | null;
-export type Path1 = string;
 export type Fps = number;
 export type RootModelNoneType = null;
+export type Path1 = string;
+export type Path2 = string;
+export type MaxFaces = number;
 export type Source1 = string;
+export type Path3 = string;
+export type Meshes = number;
+export type FacesBefore = number;
+export type Faces = number;
+export type Source2 = string;
 export type Kind2 = string;
 /**
  * @minItems 3
@@ -59,12 +66,32 @@ export type Kind2 = string;
  */
 export type Position = [unknown, unknown, unknown];
 export type Turn = number;
-export type Size = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Size = [unknown, unknown, unknown];
+export type Power = number;
+export type Warmth = number;
 export type Objects = PlacedObject[];
 export type Material2 = string;
 export type Guid2 = string;
 export type Finish = string;
 export type Paints = Paint[];
+export type Hidden = string[];
+export type Guid3 = string;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Move = [unknown, unknown, unknown];
+export type Turn1 = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Size1 = [unknown, unknown, unknown];
+export type Reshaped = Reshaped1[];
 /**
  * @minItems 3
  * @maxItems 3
@@ -76,15 +103,13 @@ export type Position1 = [unknown, unknown, unknown];
  */
 export type Target = [unknown, unknown, unknown];
 export type Hour1 = number;
+export type Seconds = number;
 export type Views = View[];
-export type Source2 = string;
-export type Path2 = string;
-export type MaxFaces = number;
+export type Kind3 = string;
+export type Strength = number;
+export type Path4 = string;
 export type Source3 = string;
-export type Path3 = string;
-export type Meshes = number;
-export type FacesBefore = number;
-export type Faces = number;
+export type Source4 = string;
 
 /**
  * Commands Input and Output Schemas
@@ -118,17 +143,13 @@ export interface Commands {
     input: void | undefined;
     output: RootModelStr;
   };
+  film_keep: {
+    input: KeepIn;
+    output: RootModelStr;
+  };
   photo_save: {
     input: ArrayBuffer;
     output: RootModelStr;
-  };
-  project_load: {
-    input: ProjectOf;
-    output: Project;
-  };
-  project_save: {
-    input: ProjectIn;
-    output: RootModelNoneType;
   };
   scene_open: {
     input: OpenIn;
@@ -141,6 +162,18 @@ export interface Commands {
   scene_demo: {
     input: void | undefined;
     output: SceneInfo;
+  };
+  project_save_as: {
+    input: SaveAsIn;
+    output: RootModelStr;
+  };
+  project_load: {
+    input: ProjectOf;
+    output: Project;
+  };
+  project_save: {
+    input: ProjectIn;
+    output: RootModelNoneType;
   };
 }
 export interface ElementIn {
@@ -225,42 +258,11 @@ export interface SunPosition {
   [k: string]: unknown;
 }
 export interface ExportIn {
-  path: Path1;
   fps?: Fps;
   [k: string]: unknown;
 }
-export interface ProjectOf {
-  source: Source1;
-  [k: string]: unknown;
-}
-export interface Project {
-  objects?: Objects;
-  paints?: Paints;
-  views?: Views;
-  [k: string]: unknown;
-}
-export interface PlacedObject {
-  kind: Kind2;
-  position: Position;
-  turn: Turn;
-  size?: Size;
-  [k: string]: unknown;
-}
-export interface Paint {
-  material: Material2;
-  guid: Guid2;
-  finish: Finish;
-  [k: string]: unknown;
-}
-export interface View {
-  position: Position1;
-  target: Target;
-  hour: Hour1;
-  [k: string]: unknown;
-}
-export interface ProjectIn {
-  source: Source2;
-  project: Project;
+export interface KeepIn {
+  path: Path1;
   [k: string]: unknown;
 }
 export interface OpenIn {
@@ -269,11 +271,69 @@ export interface OpenIn {
   [k: string]: unknown;
 }
 export interface SceneInfo {
-  source: Source3;
+  source: Source1;
   path: Path3;
   meshes: Meshes;
   faces_before: FacesBefore;
   faces: Faces;
   building?: Building | null;
+  [k: string]: unknown;
+}
+export interface SaveAsIn {
+  source: Source2;
+  project: Project;
+  path: Path4;
+  [k: string]: unknown;
+}
+export interface Project {
+  objects?: Objects;
+  paints?: Paints;
+  hidden?: Hidden;
+  reshaped?: Reshaped;
+  views?: Views;
+  weather?: Weather;
+  [k: string]: unknown;
+}
+export interface PlacedObject {
+  kind: Kind2;
+  position: Position;
+  turn: Turn;
+  size?: Size;
+  power?: Power;
+  warmth?: Warmth;
+  [k: string]: unknown;
+}
+export interface Paint {
+  material: Material2;
+  guid: Guid2;
+  finish: Finish;
+  [k: string]: unknown;
+}
+export interface Reshaped1 {
+  guid: Guid3;
+  move: Move;
+  turn: Turn1;
+  size: Size1;
+  [k: string]: unknown;
+}
+export interface View {
+  position: Position1;
+  target: Target;
+  hour: Hour1;
+  seconds?: Seconds;
+  [k: string]: unknown;
+}
+export interface Weather {
+  kind?: Kind3;
+  strength?: Strength;
+  [k: string]: unknown;
+}
+export interface ProjectOf {
+  source: Source3;
+  [k: string]: unknown;
+}
+export interface ProjectIn {
+  source: Source4;
+  project: Project;
   [k: string]: unknown;
 }

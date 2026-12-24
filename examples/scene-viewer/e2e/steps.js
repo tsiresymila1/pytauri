@@ -1,3 +1,4 @@
+// What e2e/drive.py does in the page: "OUT", "PHOTO", "FILM" and "PROJECT" become file names.
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const report = (payload) =>
@@ -6,90 +7,21 @@
   const shots = [];
   try {
     const app = window.sceneViewer;
-    const { viewer, picker, selection, section, photo, record, walk, presentation } = app;
+    const { viewer, picker, selection, section, editing, walk, record } = app;
+    const { canvas, camera, controls } = viewer;
     const byId = (id) => document.getElementById(id);
-    const { canvas } = viewer;
+    const at = (x, y, z) => camera.position.clone().set(x, y, z);
     const shot = () => {
-      if (!walk.on) viewer.controls.update();
+      viewer.pause();
       viewer.render();
-      const copy = Object.assign(document.createElement("canvas"), {
-        width: canvas.width,
-        height: canvas.height,
-      });
+      const { width, height } = canvas;
+      const copy = Object.assign(document.createElement("canvas"), { width, height });
       copy.getContext("2d").drawImage(canvas, 0, 0);
       shots.push(copy.toDataURL("image/jpeg", 0.9));
+      viewer.play();
     };
-    const set = (id, value) => {
-      byId(id).value = value;
-      byId(id).dispatchEvent(new Event("input"));
-    };
-    viewer.pause();
-    seen.title = byId("title").textContent;
-    seen.stats = byId("stats").textContent;
-    seen.schedule = byId("schedule-content").innerText || byId("schedule-content").textContent;
-    seen.sunset = byId("sun-set").textContent;
-    shot();
-
-    const box = canvas.getBoundingClientRect();
-    for (let y = 0.5; y < 0.8 && !seen.hit; y += 0.05) {
-      const hit = picker.at(box.left + box.width * 0.45, box.top + box.height * y);
-      if (hit?.element != null) {
-        seen.hit = hit.element;
-        selection.set([hit.element]);
-      }
-    }
-    await sleep(700);
-    seen.details = byId("details-content").textContent;
-    shot();
-    selection.set([]);
-
-    // the edge of the terrace, 7 m, whose corners attract the pointer
-    app.toolbox.set("measure");
-    const corner = (x, z) => {
-      const at = viewer.camera.position.clone().set(x, -0.05, z);
-      const page = picker.toPage(at);
-      const e = { clientX: box.left + page.x, clientY: box.top + page.y, bubbles: true };
-      canvas.dispatchEvent(new PointerEvent("pointerdown", e));
-      canvas.dispatchEvent(new PointerEvent("pointerup", e));
-    };
-    corner(1.06, 3.12);
-    corner(7.94, 3.12); // clicks a little inside
-    seen.measure = byId("status").textContent;
-    app.toolbox.set("select");
-
-    const [first] = document.querySelectorAll("#tree > details > summary > input");
-    first.click();
-    shot();
-    first.click();
-
-    section.plan(0);
-    shot();
-    section.reset();
-    section.set("northSouth", -4.2);
-    shot();
-    section.reset();
-    set("sun-hour", "19.2");
-    shot();
-    set("sun-hour", "14.5");
-    viewer.play();
-
-    byId("add").click();
-    viewer.camera.position.multiplyScalar(0.8);
-    byId("add").click();
-    byId("duration").value = "2";
-    await app.video.export("OUT");
-
-    await photo.take("PHOTO");
-    seen.photo = byId("status").textContent;
-
-    // on foot, from the lawn to the south wall, which stands at z = 0
-    const { camera, controls } = viewer;
-    camera.position.set(8.5, 1.6, 6);
-    controls.target.set(8.5, 1.6, 0);
-    walk.set(true);
-    const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+    /** The camera, or a walker, has stopped. A slow computer draws one picture per second. */
     const settled = async () => {
-      // a slow computer draws one picture per second
       for (let last = null, i = 0; i < 60; i++) {
         const now = camera.position
           .toArray()
@@ -97,75 +29,144 @@
           .join();
         if (now === last) return;
         last = now;
-        await sleep(2000);
+        await sleep(i ? 1500 : 400);
       }
     };
+    const box = canvas.getBoundingClientRect();
+    canvas.setPointerCapture = canvas.releasePointerCapture = () => {}; // these pointers do not exist
+    const mouse = (type, x, y, z, more = {}) => {
+      const page = picker.toPage(at(x, y, z));
+      const place = { clientX: box.left + page.x, clientY: box.top + page.y, bubbles: true };
+      canvas.dispatchEvent(new PointerEvent(type, { ...place, ...more }));
+    };
+    const click = (...place) => {
+      mouse("pointerdown", ...place);
+      mouse("pointerup", ...place);
+    };
+
+    seen.title = byId("title").textContent;
+    seen.stats = byId("stats").textContent;
+    seen.schedule = byId("schedule-content").textContent;
+    seen.sunset = byId("sun-set").textContent;
+    await sleep(1000);
+    shot();
+
+    click(10.2, 1.2, 0); // the south wall
+    await sleep(1000);
+    seen.details = byId("details-content").textContent;
+    shot();
+    app.deselect();
+
+    // the edge of the terrace, 7 m, whose corners attract the pointer
+    app.toolbox.set("measure");
+    click(1.06, -0.05, 3.12); // clicks a little inside
+    click(7.94, -0.05, 3.12);
+    seen.measure = byId("status").textContent;
+    app.toolbox.set("select");
+
+    section.plan(0);
+    await settled();
+    shot();
+    section.reset();
+    await settled();
+    section.set("northSouth", -4.2);
+    shot();
+    section.reset();
+    await settled();
+
+    // a film of two views, from the afternoon to the evening
+    app.film.set(true);
+    app.film.add();
+    camera.position.multiplyScalar(0.8);
+    app.sun.hour = 19;
+    app.film.add();
+    app.film.path.viewpoints[0].seconds = 1;
+    byId("video-size").value = "1280x720";
+    app.film.refresh();
+    await app.film.export();
+    await window.keepFilm("OUT");
+    app.sun.hour = 14.5;
+    app.film.set(false);
+    await app.photo.take("PHOTO");
+
+    // on foot, from the lawn to the south wall, which stands at z = 0
+    camera.position.set(8.5, 1.6, 6);
+    controls.target.set(8.5, 1.6, 0);
+    walk.set(true);
+    const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
     await settled();
     key("keydown", "KeyW");
     await settled();
     key("keyup", "KeyW");
     seen.eyes = Math.round((camera.position.y - viewer.ground) * 100) / 100;
     seen.gap = camera.position.z;
-    seen.stood = camera.position.toArray();
-    viewer.pause();
     shot();
-    viewer.play();
     walk.set(false);
-
-    // a tree and a person on the lawn, a brick wall: with the mouse, then undone
     section.reset();
-    viewer.render();
-    canvas.setPointerCapture = canvas.releasePointerCapture = () => {}; // these pointers do not exist
-    const mouse = (type, x, z, more = {}, y = viewer.ground) => {
-      const page = picker.toPage(camera.position.clone().set(x, y, z));
-      const at = { clientX: box.left + page.x, clientY: box.top + page.y, bubbles: true };
-      canvas.dispatchEvent(new PointerEvent(type, { ...at, ...more }));
-    };
+    await settled();
+
+    // a tree and a person on the lawn, put with the mouse; the person is then dragged
     const put = async (kind, x, z) => {
       [...document.querySelectorAll("#library button")].find((b) => b.textContent === kind).click();
       for (let i = 0; i < 60 && !app.place.ghost; i++) await sleep(500); // its model is read
-      mouse("pointermove", x, z);
-      mouse("pointerdown", x, z);
-      mouse("pointerup", x, z);
+      mouse("pointermove", x, viewer.ground, z);
+      click(x, viewer.ground, z);
       await sleep(500);
     };
-    await put("Tree", -1.5, 5);
-    await put("Walking", 9.5, 4);
-    const person = app.editing.object;
-    mouse("pointerdown", 9.5, 4, {}, 1.1); // by the chest
-    mouse("pointermove", 10.5, 4, { buttons: 1 }, 1.1);
-    mouse("pointerup", 10.5, 4, {}, 1.1);
+    await put("Tree", -0.5, 4.5);
+    await put("Walking", 9.5, 3);
+    const person = editing.object;
+    mouse("pointerdown", 9.5, 1.1, 3); // by the chest
+    mouse("pointermove", 10.5, 1.1, 3, { buttons: 1 });
+    mouse("pointerup", 10.5, 1.1, 3);
     seen.objects = app.objects.all.map((o) => o.kind).join();
     seen.moved = Math.round(person.position.x * 10) / 10;
 
-    const onWall = picker.toPage(camera.position.clone().set(10.2, 1.2, 0));
-    const wall = picker.at(box.left + onWall.x, box.top + onWall.y);
+    // the south wall: bricks, taller, a copy beside; the terrace goes away
+    const wall = picker.at(
+      box.left + picker.toPage(at(10.2, 1.2, 0)).x,
+      box.top + picker.toPage(at(10.2, 1.2, 0)).y,
+    );
     const part = app.painter.partAt(wall.mesh, wall.element);
-    document.querySelector('#finishes button[title="Brick"]').click();
-    app.editing.paint(app.painter.everywhere(part.material), { id: "brick" });
-    app.toolbox.set("select");
+    editing.paint(app.painter.everywhere(part.material), { id: "brick" });
+    selection.set([wall.element]);
+    const pose = editing.pose;
+    pose.size.y = 1.5;
+    editing.drag(pose);
+    editing.drop();
+    seen.tall = Math.round(Number(byId("pose-h").value) * 100) / 100;
+    await editing.duplicate();
+    const terrace = app.building.elements.find((e) => e.name === "Terrace");
+    selection.set([terrace.id]);
+    dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace" }));
+    seen.hidden = [...app.visibility.hidden].length;
+    await app.lightRooms();
+    seen.lamps = app.objects.all.filter((o) => o.kind === "lamp:bulb").length;
+    app.deselect();
     await sleep(1500);
     seen.painted = app.painter.paints.length;
-    await report(JSON.stringify({ saved: true }));
-    app.editing.choose(null);
-    await sleep(1000);
-    viewer.pause();
     shot();
-    viewer.play();
+
+    // night, rain, and what the project keeps of all this
+    app.sun.hour = 22.5;
+    app.weather.set("rain", 0.8);
+    app.project.touch();
+    await sleep(1500);
+    shot();
+    await app.project.saveAs("PROJECT");
+    await report(JSON.stringify({ saved: true }));
     app.selectAll();
     seen.all = selection.ids.length;
     app.deselect();
-    for (let i = 0; i < 4; i++) app.editing.history.undo();
-    seen.undone = app.objects.all.length + app.painter.paints.length;
+    while (editing.history.canUndo) editing.history.undo();
+    seen.undone = app.objects.all.length + app.painter.paints.length + app.visibility.hidden.size;
+    app.weather.set("clear", 0.6);
 
-    byId("white").click();
-    await presentation.set(true);
+    await app.presentation.set(true);
     await sleep(1500);
-    viewer.pause();
+    seen.presenting = getComputedStyle(byId("panel")).visibility === "hidden";
     shot();
-    viewer.play();
-    seen.presenting = getComputedStyle(document.querySelector("aside")).display === "none";
-    await record.start("FILM");
+    await record.start();
     const start = performance.now();
     for (let i = 0; i < 20; i++) {
       camera.position.x += 0.1;
@@ -174,17 +175,15 @@
     }
     seen.filmed = (performance.now() - start) / 1000;
     await record.stop();
-    await presentation.set(false);
-    byId("white").click();
+    await window.keepFilm("FILM");
+    await app.presentation.set(false);
+
+    await window.openFile("PROJECT");
+    seen.reopened = `${app.objects.all.length} ${app.painter.paints.length} ${app.visibility.hidden.size}`;
   } catch (e) {
-    seen.error = String(e) + " " + e.stack;
+    seen.error = `${e} ${e.stack}`;
   }
-  await report(
-    JSON.stringify({
-      backend: document.getElementById("view").dataset.api,
-      ...seen,
-      status: document.getElementById("status").textContent,
-      shots,
-    }),
-  );
+  const { api } = document.getElementById("view").dataset;
+  const status = document.getElementById("status").textContent;
+  await report(JSON.stringify({ backend: api, ...seen, status, shots }));
 })();
