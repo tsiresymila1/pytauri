@@ -1,34 +1,46 @@
 // Everything around the car, built once per road.
 import * as THREE from "three/webgpu";
 import type { Track } from "../sim/track";
+import type { Assets } from "./assets";
+import { Forest } from "./forest/forest";
+import { buildGrass } from "./ground/grass";
+import { buildRoad } from "./ground/road";
+import { buildTerrain } from "./ground/terrain";
+import { terrainMaterial } from "./ground/terrainMaterial";
 import { buildRails } from "./rails";
-import { buildRoad } from "./road";
 import { buildStartLine } from "./startLine";
-import { buildTerrain } from "./terrain";
-import { buildTrees } from "./trees";
 
-export function buildWorld(track: Track): THREE.Group {
-  const world = new THREE.Group();
-  world.add(
-    buildTerrain(track),
-    buildRoad(track),
-    buildRails(track),
-    buildStartLine(track),
-    ...buildTrees(track),
-  );
-  world.traverse((o) => {
-    o.matrixAutoUpdate = false; // nothing here moves
-    o.updateMatrix();
-  });
-  return world;
-}
+export class World {
+  readonly group = new THREE.Group();
+  private readonly forest: Forest;
 
-/** Free the GPU memory of a road that is replaced. */
-export function disposeWorld(world: THREE.Group) {
-  world.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    o.geometry.dispose();
-    (o.material as THREE.Material).dispose();
-    if (o instanceof THREE.InstancedMesh) o.dispose();
-  });
+  constructor(track: Track, assets: Assets) {
+    this.forest = new Forest(track, assets);
+    this.group.add(
+      ...buildTerrain(track, terrainMaterial(assets)),
+      buildRoad(track, assets),
+      ...buildRails(track, assets),
+      buildStartLine(track),
+      buildGrass(track),
+      this.forest.group,
+    );
+    this.group.traverse((o) => {
+      o.matrixAutoUpdate = false; // nothing here moves
+      o.updateMatrix();
+    });
+  }
+
+  update(camera: THREE.Camera) {
+    this.forest.update(camera.position);
+  }
+
+  /** Free the GPU memory of a road that is replaced. */
+  dispose() {
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      (o.material as THREE.Material).dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    });
+  }
 }

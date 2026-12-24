@@ -27,13 +27,15 @@ real_init = db.init
 db.init = lambda _path: real_init(RECORDS)
 
 JS = r"""
+const VIEWS = [[2], [9], [9, [2.6, 1.1, 3.6]], [9, [-2.4, 1.2, -3.8]]];
 (async () => {
   const report = (payload) =>
     window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload });
   try {
-    const { lap, shot, backend } = window.ridgeRun;
+    const { lap, shot, bench, backend } = window.ridgeRun;
     const result = await lap();
-    await report(JSON.stringify({ backend, ...result, shots: [2, 9, 9, 9].map(shot) }));
+    const frame_ms = { "1280x720": await bench(1280, 720), "2560x1440": await bench(2560, 1440) };
+    await report(JSON.stringify({ backend, ...result, frame_ms, shots: VIEWS.map((v) => shot(...v)) }));
   } catch (e) {
     await report(JSON.stringify({ error: String(e) + " " + e.stack }));
   }

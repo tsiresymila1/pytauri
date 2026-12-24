@@ -1,24 +1,26 @@
-// The screen: renderer, camera and light, and the size they draw at.
+// The screen: renderer, camera and sky, and the size they draw at.
 import * as THREE from "three/webgpu";
-import { addLight } from "./light";
+import type { Assets } from "./assets";
+import { postProcessing } from "./postProcessing";
+import { addSky } from "./sky";
 
 export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1600);
-  readonly sun = addLight(this.scene);
+  readonly sun: THREE.DirectionalLight;
   readonly renderer: THREE.WebGPURenderer;
   /** Share of the full resolution, lowered when the GPU is late. */
   scale = 1;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGPURenderer({
-      canvas,
-      antialias: true,
-      powerPreference: "high-performance",
-    });
+  private readonly pipeline: THREE.RenderPipeline;
+
+  constructor(canvas: HTMLCanvasElement, assets: Assets) {
+    this.renderer = new THREE.WebGPURenderer({ canvas, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 0.8;
+    this.sun = addSky(this.scene, assets);
+    this.pipeline = postProcessing(this.renderer, this.scene, this.camera);
     addEventListener("resize", () => this.fit());
     this.fit();
   }
@@ -50,6 +52,6 @@ export class View {
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    this.pipeline.render();
   }
 }

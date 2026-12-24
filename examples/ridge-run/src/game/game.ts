@@ -1,12 +1,12 @@
 // Ties the parts together: the race, the picture, the sound, the page.
-import type * as THREE from "three/webgpu";
 import * as api from "../client/apiClient";
+import type { Assets } from "../scene/assets";
 import { Cars } from "../scene/cars";
 import { ChaseCamera } from "../scene/chaseCamera";
 import { FrameRate } from "../scene/frameRate";
-import { aimSun } from "../scene/light";
+import { aimSun } from "../scene/sky";
 import type { View } from "../scene/view";
-import { buildWorld, disposeWorld } from "../scene/world";
+import { World } from "../scene/world";
 import { DT } from "../sim/car";
 import { parseTrack } from "../sim/track";
 import { clock } from "../ui/dom";
@@ -21,6 +21,7 @@ export class Game {
   /** Settles when Python has the last record. */
   saved: Promise<void> = Promise.resolve();
   private readonly view: View;
+  private readonly assets: Assets;
   private readonly cars: Cars;
   private readonly camera: ChaseCamera;
   private readonly frameRate: FrameRate;
@@ -33,13 +34,14 @@ export class Game {
     (seed) => this.drive(seed),
     (seed) => this.load(seed),
   );
-  private world: THREE.Group | null = null;
+  private world: World | null = null;
   private seed = -1;
   private last = performance.now();
   private debt = 0; // seconds the physics is behind the screen
 
-  constructor(view: View) {
+  constructor(view: View, assets: Assets) {
     this.view = view;
+    this.assets = assets;
     this.cars = new Cars(view.scene);
     this.camera = new ChaseCamera(view.camera);
     this.frameRate = new FrameRate(view, hud.performance);
@@ -56,7 +58,7 @@ export class Game {
         lap: (time_ms, isRecord) => this.onLap(time_ms, isRecord),
       });
       this.seed = seed;
-      this.replaceWorld(buildWorld(track));
+      this.replaceWorld(new World(track, this.assets));
       await this.view.warmUp();
       this.showMenu();
       this.menu.busy(false);
@@ -98,6 +100,7 @@ export class Game {
       pose.y,
       pose.z + Math.cos(pose.yaw) * 25,
     );
+    this.world?.update(this.view.camera);
     if (running) hud.update(Math.abs(car.forward), lapTime);
     this.sound.update(car, input.throttle, running);
     this.view.render();
@@ -145,13 +148,13 @@ export class Game {
     this.menu.describe(`${(car.track.length / 1000).toFixed(1)} km. ${text}.`);
   }
 
-  private replaceWorld(world: THREE.Group) {
+  private replaceWorld(world: World) {
     if (this.world) {
-      this.view.scene.remove(this.world);
-      disposeWorld(this.world);
+      this.view.scene.remove(this.world.group);
+      this.world.dispose();
     }
     this.world = world;
-    this.view.scene.add(world);
+    this.view.scene.add(world.group);
     this.camera.snap();
   }
 }

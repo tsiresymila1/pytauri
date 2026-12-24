@@ -11,7 +11,8 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
   numpy in under 0.1 s and sent as 250 kB of binary
 - **Your ghost**: the best lap of each road is saved in SQLite and drives against you
 - Keyboard (by position, so ZQSD works too) or gamepad; engine and tyres are synthesised
-- No model, texture or sound file: everything is generated
+- The car, the firs and the mountain are modelled in code; the materials and the sky are
+  photographs from [Poly Haven](https://polyhaven.com) (CC0, 5 MB in all)
 
 ## Run it
 
@@ -21,13 +22,25 @@ uv sync
 uv run pytauri-next dev
 ```
 
+## The picture
+
+- physically based materials lit by a photographed HDR sky, which reflects in the paint
+- the road shader draws the lines, their wear and the darker tracks of the tyres; the
+  ground blends grass, rock and gravel by slope and distance to the road
+- firs made of cards that show real branches
+- 45 000 tufts of grass placed, sized and bent by the vertex shader: no work for the CPU
+- 4x antialiasing, bloom, tone mapping and grading in one WebGPU pipeline
+
 ## What keeps it fast
 
-- physics at a fixed 120 Hz with interpolated rendering: same car on every screen
-- terrain, road and rails are one mesh each; trees are instanced per 128 m tile, so tiles
-  out of view cost nothing: about 100 draw calls and 150 000 triangles a frame
+4.3 ms a frame at 1280x720 and 7.4 ms at 2560x1440 on an M1 Pro, GPU included
+(`e2e/drive.py` measures it).
+
+- terrain and firs are cut in tiles, so the ones out of view cost nothing; far tiles use
+  firs with fewer branches; everything that repeats is instanced (120 to 210 draw calls)
 - one 2048 px shadow map that follows the car
-- shaders compiled before the start, no allocation in the physics step
+- physics at a fixed 120 Hz with interpolated rendering: same car on every screen
+- shaders compiled before the start
 - the resolution drops when the GPU is late and comes back when it can (top right corner)
 
 ## Layout
@@ -39,10 +52,16 @@ src-python/ridge_run/
 ├── api/                 # track_load (bytes), record_get, record_save
 └── app.py, registry.py, db.py, errors.py
 src/
-├── physics.ts           # the car and the autopilot, no rendering
-├── world.ts             # meshes, light
-├── track.ts, sound.ts
-└── main.ts              # game loop, camera, menu
+├── main.ts              # entry point
+├── sim/                 # track, car, autopilot: numbers only, no 3D
+├── game/                # rules, ghost, controls, sound; game.ts ties it all
+├── scene/               # the picture
+│   ├── ground/          # terrain, road, grass
+│   ├── forest/          # the firs
+│   ├── car/             # body, paint, wheels
+│   └── view, sky, rails, chaseCamera, postProcessing...
+├── ui/                  # menu, HUD
+└── e2e.ts               # hooks of e2e/drive.py
 ```
 
 ## Test

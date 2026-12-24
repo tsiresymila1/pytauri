@@ -11,8 +11,8 @@ SPACING = 4.0
 """Metres between two points of the centre line."""
 MIN_RADIUS = 24.0
 MAX_GRADE = 0.10
-CELL = 8.0
-GRID = 192
+CELL = 4.0
+GRID = 384
 """The terrain is a GRID x GRID heightfield of CELL metre cells, centred on the origin."""
 TREES = 6000
 
@@ -21,6 +21,7 @@ TREES = 6000
 class Track:
     road: Floats  # (n, 3)
     heights: Floats  # (GRID, GRID), rows along z
+    distance: Floats  # same grid: metres to the road
     trees: Floats  # (m, 4): x, y, z, scale
 
 
@@ -28,14 +29,14 @@ def generate(seed: int) -> Track:
     rng = np.random.default_rng(seed)
     road = _road(rng)
     heights, distance = _terrain(rng, road)
-    return Track(road, heights, _trees(rng, heights, distance))
+    return Track(road, heights, distance, _trees(rng, heights, distance))
 
 
 def pack(track: Track) -> bytes:
     """Little endian: uint32 [road points, grid, trees], float32 cell, then the arrays."""
     head = np.array([len(track.road), GRID, len(track.trees)], "<u4").tobytes()
     cell = np.array([CELL], "<f4").tobytes()
-    arrays = (track.road, track.heights, track.trees)
+    arrays = (track.road, track.heights, track.distance, track.trees)
     return head + cell + b"".join(a.astype("<f4").tobytes() for a in arrays)
 
 
@@ -85,7 +86,7 @@ def _terrain(rng: np.random.Generator, road: Floats) -> tuple[Floats, Floats]:
     axis = (np.arange(GRID) - (GRID - 1) / 2) * CELL
     x, z = np.meshgrid(axis, axis)
     hills = np.zeros_like(x)
-    for octave in range(6):
+    for octave in range(8):
         for _ in range(4):
             angle, f = rng.uniform(0, 2 * np.pi), 0.0035 * 1.9**octave
             wave = x * np.cos(angle) + z * np.sin(angle)
@@ -98,7 +99,7 @@ def _terrain(rng: np.random.Generator, road: Floats) -> tuple[Floats, Floats]:
         nearest = d2.argmin(1)
         distance[row] = np.sqrt(d2[np.arange(GRID), nearest])
         level[row] = road[nearest, 1]
-    blend = np.clip((distance - 18) / 90, 0, 1)
+    blend = np.clip((distance - 14) / 90, 0, 1)
     blend = blend * blend * (3 - 2 * blend)
     heights = (level - 0.8) * (1 - blend) + hills * blend
     return heights.astype(np.float32), distance.astype(np.float32)
@@ -110,7 +111,7 @@ def _trees(rng: np.random.Generator, heights: Floats, distance: Floats) -> Float
     u, v = (cell - np.floor(cell)).T
     near = distance[i, j]
     # dense by the road, sparse far away: that is where the player looks
-    keep = (near > 22) & (rng.uniform(0, 1, len(cell)) < np.exp(-near / 160))
+    keep = (near > 17) & (rng.uniform(0, 1, len(cell)) < np.exp(-near / 160))
     i, j, u, v, cell = i[keep], j[keep], u[keep], v[keep], cell[keep]
     y = (
         heights[i, j] * (1 - u) * (1 - v)

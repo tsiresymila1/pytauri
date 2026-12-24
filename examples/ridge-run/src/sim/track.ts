@@ -10,6 +10,7 @@ export type Track = {
   grid: number;
   cell: number;
   heights: Float32Array;
+  distance: Float32Array; // metres to the road, same grid
   trees: Float32Array; // x, y, z, scale
   treeCount: number;
 };
@@ -29,11 +30,25 @@ export function parseTrack(buffer: ArrayBuffer): Track {
   };
   const road = floats(n * 3);
   const heights = floats(grid * grid);
+  const distance = floats(grid * grid);
   const trees = floats(treeCount * 4);
   const { tangent, length } = tangents(road, n);
   const step = length / n;
   const curvature = curvatures(tangent, n, step);
-  return { n, road, tangent, curvature, step, length, grid, cell, heights, trees, treeCount };
+  return {
+    n,
+    road,
+    tangent,
+    curvature,
+    step,
+    length,
+    grid,
+    cell,
+    heights,
+    distance,
+    trees,
+    treeCount,
+  };
 }
 
 /** The point `offset` metres left of the centre line at `i`, raised by `up`. */
