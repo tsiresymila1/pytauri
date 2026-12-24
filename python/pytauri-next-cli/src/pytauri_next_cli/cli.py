@@ -466,14 +466,19 @@ def dev(  # noqa: C901, PLR0912, PLR0915
             yield_on_timeout=True,
             rust_timeout=500,
         ):
-            code = runner.poll()
-            if code is not None:
-                _log(f"app exited with code {code}")
-                return code
+            if runner is not None:
+                code = runner.poll()
+                if code is not None:
+                    if code == 0:  # the window was closed: the dev session ends
+                        _log("app closed")
+                        return 0
+                    # a Python error: keep watching, the next saved file restarts the app
+                    _log(f"app crashed (exit code {code}): fix the error, save a file to restart")
+                    runner = None
             if not changes:
                 continue
             paths = sorted({Path(p) for _, p in changes})
-            if cold or any(is_config_file(p, project.tauri_dir) for p in paths):
+            if runner is None or cold or any(is_config_file(p, project.tauri_dir) for p in paths):
                 _log("restarting: " + ", ".join(p.name for p in paths))
                 _stop(runner)
                 runner = start()
