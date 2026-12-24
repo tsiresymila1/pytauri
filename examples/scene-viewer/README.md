@@ -10,6 +10,8 @@ rendered with **WebGPU** in the system webview, with the geometry prepared by **
 - **Open a model** (glTF/GLB, OBJ, STL, PLY, OFF): Python loads it with
   [trimesh](https://trimesh.org), simplifies meshes above 300 000 triangles and writes a
   `.glb` in the app cache; the page loads it by URL (asset protocol, no JSON)
+- **IFC (BIM) files** with `uv sync --extra ifc` ([ifcopenshell](https://ifcopenshell.org), ~150 MB:
+  move it to `dependencies` to ship it in the app)
 - **Demo scene**: a procedural city block, built in Python
 - **Camera path**: add viewpoints, play a smooth flythrough
 - **Export MP4**: the page renders each frame (1280×720), sends it as raw JPEG bytes,
@@ -53,6 +55,5 @@ uv run pytauri-next build --smoke e2e/drive.py   # the same on the bundled app (
 
 ## Going further
 
-- IFC (BIM) files: add `ifcopenshell` and convert in `services/convert.py`
 - Materials and HDRI lighting: `PMREMGenerator` + an `.hdr` in `public/`
 - Large models: LODs computed in Python, `THREE.LOD` in the page

@@ -2,7 +2,7 @@
 name = "scene-viewer"
 version = "0.1.0"
 description = "A 3D model viewer: WebGPU rendering, Python mesh processing and video export (pytauri-next example)"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "pytauri-next-wheel >= 0.9.14",  # brings pytauri-next
     "pydantic >= 2",
@@ -12,6 +12,10 @@ dependencies = [
     "imageio-ffmpeg>=0.8.2",
 ]
 
+[project.optional-dependencies]
+# IFC (BIM) files: `uv sync --extra ifc`; move it to `dependencies` to ship it (~150 MB)
+ifc = ["ifcopenshell >= 0.8"]
+
 [project.gui-scripts]
 scene-viewer = "scene_viewer:main"
 
@@ -20,6 +24,7 @@ dev = ["pytauri-next-cli", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --deb
 
 [tool.pytauri-next]
 app = "scene_viewer:main"
+python = "3.12"  # the bundled Python: a standard (GIL) build, not free-threaded
 # the typed TypeScript client of the commands, updated by `dev` and `build`
 ts-client = "src/client"
 

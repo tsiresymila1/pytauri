@@ -16,6 +16,7 @@ width = 1280
 height = 800
 minWidth = 900
 minHeight = 600
+backgroundThrottling = "disabled"  # an export goes on when the window is hidden (macOS 14+)
 
 # What the built page may load: its own files, the calls to Python (ipc:) and the
 # files of `convertFileSrc()` (asset:). A script injected into the page (e.g. through

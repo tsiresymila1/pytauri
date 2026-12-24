@@ -103,6 +103,15 @@ proc = subprocess.Popen(
 )
 ```
 
+macOS suspends the rendering of a hidden window or a locked screen, and the export with it.
+Keep it running (macOS 14+):
+
+```toml
+# app.toml
+[[app.windows]]
+backgroundThrottling = "disabled"
+```
+
 JPEG frames weigh about twenty times less than raw RGBA, which keeps the IPC fast.
 
 ## Heavy computation

@@ -4,6 +4,7 @@
 import * as THREE from "three/webgpu";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { convertFileSrc } from "pytauri-next";
 import { open, save } from "pytauri-next/dialog";
 import { revealItemInDir } from "pytauri-next/opener";
@@ -20,6 +21,7 @@ const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
 renderer.setPixelRatio(window.devicePixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
 await renderer.init();
 const webgpu = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
 $("backend").textContent = webgpu ? "WebGPU" : "WebGL 2 (no WebGPU here)";
@@ -27,7 +29,10 @@ $("backend").textContent = webgpu ? "WebGPU" : "WebGL 2 (no WebGPU here)";
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb8c6d4);
 scene.fog = new THREE.Fog(0xb8c6d4, 120, 400);
-scene.add(new THREE.HemisphereLight(0xdde8ff, 0x3a3530, 1.4));
+// image-based light: soft ambient and reflections on PBR materials, no file to ship
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.25;
+scene.add(new THREE.HemisphereLight(0xdde8ff, 0x3a3530, 0.5));
 const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -135,7 +140,7 @@ $("add").onclick = () => {
 };
 $("play").onclick = () => (playStart = performance.now());
 
-renderer.setAnimationLoop(() => {
+function tick() {
   if (playStart !== null) {
     const t = (performance.now() - playStart) / 1000 / duration();
     pose(Math.min(t, 1));
@@ -144,7 +149,8 @@ renderer.setAnimationLoop(() => {
     controls.update();
   }
   renderer.render(scene, camera);
-});
+}
+renderer.setAnimationLoop(tick);
 
 // --- video export: render each frame here, encode in Python ----------------------
 
@@ -179,10 +185,7 @@ async function exportVideo(path: string, fps: number): Promise<string> {
     bar.hidden = true;
     renderer.setPixelRatio(window.devicePixelRatio);
     resize();
-    renderer.setAnimationLoop(() => {
-      controls.update();
-      renderer.render(scene, camera);
-    });
+    renderer.setAnimationLoop(tick);
   }
 }
 
@@ -207,11 +210,11 @@ $("demo").onclick = () => run(async () => show(await api.sceneDemo()));
 $("open").onclick = () =>
   run(async () => {
     const path = await open({
-      filters: [{ name: "3D model", extensions: ["glb", "gltf", "obj", "stl", "ply", "off"] }],
+      filters: [{ name: "3D model", extensions: ["glb", "gltf", "obj", "stl", "ply", "off", "ifc"] }],
     });
     if (!path) return;
     status("Preparing the model in Python…");
-    show(await api.sceneOpen({ path, max_faces: 300_000 }));
+    await show(await api.sceneOpen({ path, max_faces: 300_000 }));
   });
 
 renderKeys();

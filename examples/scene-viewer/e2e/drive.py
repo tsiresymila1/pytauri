@@ -32,7 +32,6 @@ JS = r"""
     window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload });
   try {
     const click = (id) => document.getElementById(id).click();
-    for (let i = 0; i < 100 && !document.getElementById("stats").textContent; i++) await sleep(100);
     click("add");
     document.getElementById("view").dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true }));
     await sleep(800);
@@ -67,7 +66,17 @@ def drive(handle: Any) -> None:
             time.sleep(1)
         else:
             raise RuntimeError("no main window after 60s")
-        time.sleep(4)  # page, WebGPU init and the demo scene
+        # wait for the page: WebGPU ready and the demo scene shown (`sceneViewer` set)
+        ready = threading.Event()
+        Listener.listen(handle, "e2e-ready", lambda _: ready.set())
+        for _ in range(120):
+            window.eval(
+                'window.sceneViewer && window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event: "e2e-ready", payload: ""})'
+            )
+            if ready.wait(0.5):
+                break
+        else:
+            raise RuntimeError("the page did not get ready in 60s")
         window.eval(JS)
         time.sleep(90)
     except BaseException:

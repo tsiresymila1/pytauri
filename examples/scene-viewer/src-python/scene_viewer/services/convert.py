@@ -7,8 +7,9 @@ import trimesh
 from pydantic import BaseModel
 
 from scene_viewer.errors import SceneError
+from scene_viewer.services import ifc
 
-FORMATS = ("glb", "gltf", "obj", "stl", "ply", "off")
+FORMATS = ("glb", "gltf", "obj", "stl", "ply", "off", "ifc")
 MAX_FACES = 300_000
 """Above this, meshes are simplified: a laptop GPU stays smooth."""
 
@@ -24,6 +25,17 @@ def _faces(scene: trimesh.Scene) -> int:
     return sum(len(g.faces) for g in scene.geometry.values() if hasattr(g, "faces"))
 
 
+def _load(src: Path) -> trimesh.Scene:
+    try:
+        if src.suffix.lower() == ".ifc":
+            return ifc.load(src)
+        return trimesh.load(src, force="scene")
+    except SceneError:
+        raise
+    except Exception as e:  # any parser error: a bad file for the user
+        raise SceneError(f"cannot read {src.name}: {e}") from None
+
+
 def to_glb(src: Path, out_dir: Path, max_faces: int = MAX_FACES) -> SceneInfo:
     """Convert `src` into `out_dir/<hash>.glb`; reused while the source is unchanged."""
     if src.suffix.lower().lstrip(".") not in FORMATS:
@@ -35,10 +47,7 @@ def to_glb(src: Path, out_dir: Path, max_faces: int = MAX_FACES) -> SceneInfo:
         f"{src.resolve()}|{stat.st_mtime_ns}|{max_faces}".encode()
     ).hexdigest()
     out = out_dir / f"{key[:16]}.glb"
-    try:
-        scene = trimesh.load(src, force="scene")
-    except Exception as e:  # any parser error: a bad file for the user
-        raise SceneError(f"cannot read {src.name}: {e}") from None
+    scene = _load(src)
     before = _faces(scene)
     if before == 0:
         raise SceneError(f"{src.name} has no mesh")
