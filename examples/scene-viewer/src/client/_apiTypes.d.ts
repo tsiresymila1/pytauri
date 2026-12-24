@@ -51,9 +51,36 @@ export type Sunset = number | null;
 export type Path1 = string;
 export type Fps = number;
 export type RootModelNoneType = null;
+export type Source1 = string;
+export type Kind2 = string;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Position = [unknown, unknown, unknown];
+export type Turn = number;
+export type Size = number;
+export type Objects = PlacedObject[];
+export type Material2 = string;
+export type Guid2 = string;
+export type Finish = string;
+export type Paints = Paint[];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Position1 = [unknown, unknown, unknown];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Target = [unknown, unknown, unknown];
+export type Hour1 = number;
+export type Views = View[];
+export type Source2 = string;
 export type Path2 = string;
 export type MaxFaces = number;
-export type Source1 = string;
+export type Source3 = string;
 export type Path3 = string;
 export type Meshes = number;
 export type FacesBefore = number;
@@ -94,6 +121,14 @@ export interface Commands {
   photo_save: {
     input: ArrayBuffer;
     output: RootModelStr;
+  };
+  project_load: {
+    input: ProjectOf;
+    output: Project;
+  };
+  project_save: {
+    input: ProjectIn;
+    output: RootModelNoneType;
   };
   scene_open: {
     input: OpenIn;
@@ -194,13 +229,47 @@ export interface ExportIn {
   fps?: Fps;
   [k: string]: unknown;
 }
+export interface ProjectOf {
+  source: Source1;
+  [k: string]: unknown;
+}
+export interface Project {
+  objects?: Objects;
+  paints?: Paints;
+  views?: Views;
+  [k: string]: unknown;
+}
+export interface PlacedObject {
+  kind: Kind2;
+  position: Position;
+  turn: Turn;
+  size?: Size;
+  [k: string]: unknown;
+}
+export interface Paint {
+  material: Material2;
+  guid: Guid2;
+  finish: Finish;
+  [k: string]: unknown;
+}
+export interface View {
+  position: Position1;
+  target: Target;
+  hour: Hour1;
+  [k: string]: unknown;
+}
+export interface ProjectIn {
+  source: Source2;
+  project: Project;
+  [k: string]: unknown;
+}
 export interface OpenIn {
   path: Path2;
   max_faces?: MaxFaces;
   [k: string]: unknown;
 }
 export interface SceneInfo {
-  source: Source1;
+  source: Source3;
   path: Path3;
   meshes: Meshes;
   faces_before: FacesBefore;

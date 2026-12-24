@@ -105,7 +105,7 @@ export class Walk implements Driver {
   }
 
   private look(e: PointerEvent) {
-    if (!(e.buttons & 1)) return;
+    if (!(e.buttons & 3)) return;
     this.yaw += e.movementX * DRAG;
     this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * DRAG, -1.4, 1.4);
     this.aim();

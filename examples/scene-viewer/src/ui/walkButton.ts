@@ -1,6 +1,6 @@
 // On foot or not.
+import type * as THREE from "three/webgpu";
 import type { Building } from "../building";
-import type { Picker } from "../scene/picker";
 import type { Viewer } from "../scene/viewer";
 import { Walk } from "../scene/walk";
 import { byId, status } from "./dom";
@@ -11,13 +11,9 @@ export class WalkButton {
   private doors = new Set<number>();
   private walk: Walk | null = null;
 
-  constructor(viewer: Viewer, picker: Picker) {
+  constructor(viewer: Viewer) {
     this.viewer = viewer;
     this.button.onclick = () => this.set(!this.on);
-    viewer.canvas.addEventListener("dblclick", (e) => {
-      const hit = this.walk && picker.at(e.clientX, e.clientY);
-      if (hit) this.walk!.goTo(hit.point);
-    });
   }
 
   show(building: Building | null) {
@@ -27,6 +23,10 @@ export class WalkButton {
 
   get on() {
     return this.walk !== null;
+  }
+
+  goTo(point: THREE.Vector3) {
+    this.walk?.goTo(point);
   }
 
   set(on: boolean) {

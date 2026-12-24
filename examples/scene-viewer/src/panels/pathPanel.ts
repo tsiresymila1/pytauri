@@ -10,6 +10,8 @@ import { clock } from "./sunPanel";
 export class PathPanel {
   private readonly viewer: Viewer;
   private readonly path: CameraPath;
+  /** Viewpoints were added or removed. */
+  onChange = () => {};
 
   constructor(viewer: Viewer, path: CameraPath) {
     this.viewer = viewer;
@@ -28,6 +30,7 @@ export class PathPanel {
   }
 
   refresh() {
+    this.onChange();
     byId("keys").replaceChildren(...this.path.viewpoints.map((_, i) => this.row(i)));
     this.enable(this.path.viewpoints.length >= 2);
   }

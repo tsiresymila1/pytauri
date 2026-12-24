@@ -27,6 +27,8 @@ export class Viewer {
   readonly environment: Environment;
   states = new ElementStates(1);
   model = new THREE.Group();
+  /** What was put around the building, see `Objects`. */
+  readonly extras = new THREE.Group();
   /** Around the building, without its land. */
   readonly box = new THREE.Box3();
   /** Called after each frame that is drawn. */
@@ -47,6 +49,7 @@ export class Viewer {
     this.assets = assets;
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
+    this.controls.maxPolarAngle = Math.PI * 0.53; // hardly under the horizon: not under the lawn
     this.controls.addEventListener("change", () => this.redraw());
     this.renderer = new THREE.WebGPURenderer({ canvas });
     this.renderer.shadowMap.enabled = true;
@@ -54,7 +57,7 @@ export class Viewer {
     this.renderer.toneMappingExposure = 0.85;
     this.environment = new Environment(this.scene, assets);
     this.pipeline = picture(this.renderer, this.scene, this.camera);
-    this.scene.add(this.model);
+    this.scene.add(this.model, this.extras);
   }
 
   /** Tells which API draws. */
@@ -76,7 +79,8 @@ export class Viewer {
     this.replace(scene);
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      if (building) o.material = realMaterial(o.material, this.assets, this.states, this.section);
+      o.userData.material = o.material.name;
+      if (building) o.material = realMaterial(o.material, this.assets, this);
       o.castShadow = !o.material.transparent;
       o.receiveShadow = true;
     });
@@ -91,7 +95,7 @@ export class Viewer {
     this.drive(null);
     const size = this.box.getSize(new THREE.Vector3()).length() || 1;
     const center = this.box.getCenter(new THREE.Vector3());
-    const back = Math.max(1, 1.15 / this.camera.aspect); // further in a narrow window
+    const back = Math.max(1.05, 1.35 / this.camera.aspect); // further in a narrow window
     this.controls.target.copy(center);
     this.camera.position
       .copy(center)
@@ -99,6 +103,17 @@ export class Viewer {
     this.camera.near = size / 500;
     this.camera.far = size * 40;
     this.camera.updateProjectionMatrix();
+    this.redraw();
+  }
+
+  /** Closer to this, from the same side. */
+  frame(box: THREE.Box3) {
+    this.drive(null);
+    const { target } = this.controls;
+    const away = this.camera.position.clone().sub(target).normalize();
+    const size = Math.max(1, box.getSize(new THREE.Vector3()).length());
+    box.getCenter(target);
+    this.camera.position.copy(target).addScaledVector(away, size * 1.6);
     this.redraw();
   }
 

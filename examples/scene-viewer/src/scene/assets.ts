@@ -25,6 +25,14 @@ export type Photo = {
 
 export type Assets = Awaited<ReturnType<typeof loadAssets>>;
 
+/** A photo laid side by side with itself. */
+export function repeated(map: THREE.Texture) {
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = SHARPNESS;
+  return map;
+}
+
 export async function loadAssets() {
   const loader = new THREE.TextureLoader();
   const picture = async (url: string) => {
@@ -40,8 +48,7 @@ export async function loadAssets() {
     ...mean: number[]
   ): Promise<Photo> => {
     const map = await picture(url);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = SHARPNESS;
+    repeated(map);
     const [r, g, b] = mean.map((v) => v / 255);
     const average = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
     return {

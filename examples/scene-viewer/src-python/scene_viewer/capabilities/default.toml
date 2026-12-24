@@ -1,4 +1,12 @@
 identifier = "default"
 description = "Capability for the main window"
 windows = ["main"]
-permissions = ["core:default", "core:window:allow-set-fullscreen", "pytauri-next:default"]
+permissions = [
+  "core:default",
+  "core:window:allow-set-fullscreen",
+  "core:window:allow-set-title",
+  # the title bar region (macOS overlay): drag it, and double-click to maximize
+  "core:window:allow-start-dragging",
+  "core:window:allow-toggle-maximize",
+  "pytauri-next:default",
+]

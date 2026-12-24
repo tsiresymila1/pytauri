@@ -8,10 +8,15 @@ import { byId, status } from "../ui/dom";
 export class RecordButton {
   private readonly recorder: LiveRecorder;
   private readonly button = byId<HTMLButtonElement>("record");
+  private readonly pause = byId<HTMLButtonElement>("pause");
 
   constructor(viewer: Viewer) {
     this.recorder = new LiveRecorder(viewer);
-    this.button.onclick = () => this.toggle();
+    this.button.onclick = byId("record-view").onclick = () => this.toggle();
+    this.pause.onclick = () => {
+      this.recorder.pause(!this.recorder.paused);
+      this.pause.ariaPressed = String(this.recorder.paused);
+    };
   }
 
   async toggle() {
@@ -29,8 +34,9 @@ export class RecordButton {
 
   async start(file: string) {
     const time = (s: number) =>
-      this.show(`Stop ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
-    await this.recorder.start(file, time, (e) => this.failed(e));
+      this.show(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+    const widest = Number(byId<HTMLSelectElement>("record-size").value);
+    await this.recorder.start(file, widest, time, (e) => this.failed(e));
     this.button.ariaPressed = "true";
     this.lock(true);
   }
@@ -58,11 +64,14 @@ export class RecordButton {
 
   /** One video at a time; a photo would change the size of the film. */
   private lock(on: boolean) {
-    byId("video").inert = on;
+    this.pause.hidden = !on;
+    this.pause.ariaPressed = "false";
+    byId("record-view-label").textContent = on ? "Stop and save" : "Record the view…";
+    byId("flight").inert = byId("photos").inert = on;
     byId<HTMLButtonElement>("photo").disabled = on;
   }
 
   private show(text: string) {
-    this.button.textContent = text;
+    byId("record-label").textContent = text;
   }
 }

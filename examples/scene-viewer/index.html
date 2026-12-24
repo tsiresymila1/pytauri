@@ -4,53 +4,71 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Scene Viewer</title>
   </head>
   <body>
-    <header>
-      <strong id="title">Scene Viewer</strong>
-      <span id="stats"></span>
-      <span class="space"></span>
-      <button id="measure" type="button" aria-pressed="false">Measure</button>
-      <button id="whole" type="button">Reset view</button>
-      <button id="house" type="button">Sample house</button>
-      <button id="city" type="button">Sample city</button>
-      <button id="open" type="button" class="primary">Open a file…</button>
+    <header data-tauri-drag-region>
+      <button id="sidebar" type="button" class="quiet" data-icon="sidebar" aria-pressed="true" title="Elements" aria-label="Elements"></button>
+      <div id="heading" data-tauri-drag-region>
+        <strong id="title" data-tauri-drag-region>Scene Viewer</strong>
+        <span id="stats" data-tauri-drag-region></span>
+      </div>
+      <div id="tools" role="toolbar" aria-label="Tools"></div>
+      <div class="end">
+        <button id="undo" type="button" class="quiet" data-icon="undo" title="Undo" aria-label="Undo" disabled></button>
+        <button id="redo" type="button" class="quiet" data-icon="redo" title="Redo" aria-label="Redo" disabled></button>
+        <button id="examples" type="button">Examples</button>
+        <button id="open" type="button" class="primary" data-icon="open">Open</button>
+      </div>
     </header>
     <main>
       <nav id="tree" aria-label="Elements of the building"></nav>
       <div id="stage">
         <canvas id="view"></canvas>
         <svg id="measures" aria-hidden="true"></svg>
+        <p id="status" role="status"></p>
         <div id="bar" role="toolbar" aria-label="View">
-          <button id="walk" type="button" aria-pressed="false" title="Visit on foot (V)">Walk</button>
-          <button id="photo" type="button" title="Photo (P)">Photo</button>
-          <button id="record" type="button" aria-pressed="false" title="Film the view (R)">Record</button>
-          <button id="present" type="button" aria-pressed="false" title="Full screen (F), Escape to leave">Full screen</button>
+          <button id="whole" type="button" title="See the whole building">Whole view</button>
+          <button id="walk" type="button" data-icon="walk" aria-pressed="false">Walk</button>
+          <button id="photo" type="button" data-icon="camera">Photo</button>
+          <button id="record" type="button" data-icon="record" aria-pressed="false"><span id="record-label">Record</span></button>
+          <button id="pause" type="button" data-icon="pause" aria-pressed="false" aria-label="Pause" title="Pause" hidden></button>
+          <button id="present" type="button" data-icon="screen" aria-pressed="false">Full screen</button>
         </div>
       </div>
-      <aside>
-        <div id="tabs" role="tablist" aria-label="Panels">
-          <button role="tab" aria-controls="details">Element</button>
-          <button role="tab" aria-controls="schedule">Schedule</button>
-          <button role="tab" aria-controls="section">Section</button>
-          <button role="tab" aria-controls="sun">Sun</button>
-          <button role="tab" aria-controls="look">Look</button>
-          <button role="tab" aria-controls="video">Media</button>
-        </div>
-        <section id="details" role="tabpanel"><div id="details-content"></div></section>
-        <section id="schedule" role="tabpanel">
-          <div id="schedule-content"></div>
-          <button id="schedule-export" type="button">Save as CSV…</button>
+      <aside id="panel">
+        <section id="details" role="tabpanel" class="text"><div id="details-content"></div></section>
+        <section id="materials" role="tabpanel">
+          <p class="hint">Choose a material, then click what it covers.</p>
+          <label class="check"><input id="everywhere" type="checkbox" /> Everywhere this material is</label>
+          <div id="finishes" class="cards"></div>
+          <h2>Paint</h2>
+          <div class="paints">
+            <div id="paints"></div>
+            <input id="paint-color" type="color" value="#7a9e87" aria-label="Another colour" title="Another colour" />
+          </div>
+          <button id="original" type="button" aria-pressed="false">Back to the file's material</button>
         </section>
-        <section id="section" role="tabpanel">
-          <h2>Floor plans</h2>
-          <div id="section-plans" class="stack"></div>
-          <h2>Cut</h2>
-          <div id="section-sliders" class="stack"></div>
+        <section id="objects" role="tabpanel">
+          <div id="object" class="stack">
+            <h2 id="object-name"></h2>
+            <label>Turn <output id="object-turn-value"></output>
+              <input id="object-turn" type="range" min="0" max="359" />
+            </label>
+            <label>Size <output id="object-size-value"></output>
+              <input id="object-size" type="range" min="25" max="300" />
+            </label>
+            <div class="pair">
+              <button id="object-copy" type="button">Duplicate</button>
+              <button id="object-remove" type="button">Remove</button>
+            </div>
+          </div>
+          <div id="library" class="stack"></div>
+          <button id="object-file" type="button">From a file…</button>
         </section>
         <section id="sun" role="tabpanel">
-          <h2 id="sun-place"></h2>
+          <p id="sun-place" class="hint"></p>
           <label>Day <input id="sun-date" type="date" required /></label>
           <label>Solar time <output id="sun-time"></output>
             <input id="sun-hour" type="range" min="0" max="24" step="0.05" />
@@ -71,40 +89,77 @@
           <label>Exposure <output id="exposure-value"></output>
             <input id="exposure" type="range" min="-2" max="2" step="0.1" value="0" />
           </label>
-          <label>White model <input id="white" type="checkbox" /></label>
+          <label class="check"><input id="white" type="checkbox" /> White model</label>
+        </section>
+        <section id="section" role="tabpanel">
+          <h2>Floor plans</h2>
+          <div id="section-plans" class="stack"></div>
+          <h2>Cut</h2>
+          <div id="section-sliders" class="stack"></div>
+        </section>
+        <section id="schedule" role="tabpanel">
+          <div id="schedule-content" class="text"></div>
+          <button id="schedule-export" type="button">Save as CSV…</button>
         </section>
         <section id="video" role="tabpanel">
-          <h2>Photo</h2>
-          <label>Size
-            <select id="photo-size">
-              <option value="1920x1080">Full HD</option>
-              <option value="3840x2160" selected>4K</option>
-              <option value="2160x2160">Square</option>
-              <option value="1080x1920">Portrait</option>
+          <h2>Record the view</h2>
+          <p class="hint">Films what you do: turn, walk, move the sun. The panels are not in the film.</p>
+          <label>Width
+            <select id="record-size">
+              <option value="1280">HD</option>
+              <option value="1920" selected>Full HD</option>
+              <option value="3840">As on the screen</option>
             </select>
           </label>
-          <button id="photo-save" type="button">Take a photo…</button>
-          <h2>Video</h2>
-          <p class="hint">Turn to a viewpoint, then add it. The video flies through them in order, and the sun goes from the hour of one to the next.</p>
-          <ol id="keys"></ol>
-          <button id="add" type="button">Add this viewpoint</button>
-          <button id="around" type="button">Turn around the building</button>
-          <label>Size
-            <select id="video-size">
-              <option value="1280x720">HD</option>
-              <option value="1920x1080" selected>Full HD</option>
-              <option value="3840x2160">4K</option>
-            </select>
-          </label>
-          <label>Duration, seconds <input id="duration" type="number" min="1" max="120" value="8" /></label>
-          <label>Images per second <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
-          <button id="play" type="button">Play</button>
-          <button id="export" type="button" class="primary">Save as MP4…</button>
-          <progress id="progress" max="1" value="0" hidden></progress>
+          <button id="record-view" type="button" class="primary"><span id="record-view-label">Record the view…</span></button>
+          <div id="photos" class="stack">
+            <h2>Photo</h2>
+            <label>Size
+              <select id="photo-size">
+                <option value="1920x1080">Full HD</option>
+                <option value="3840x2160" selected>4K</option>
+                <option value="2160x2160">Square</option>
+                <option value="1080x1920">Portrait</option>
+              </select>
+            </label>
+            <button id="photo-save" type="button">Take a photo…</button>
+          </div>
+          <div id="flight" class="stack">
+            <h2>Flight</h2>
+            <p class="hint">Goes from one viewpoint to the next, and the sun from one hour to the next.</p>
+            <ol id="keys"></ol>
+            <div class="pair">
+              <button id="add" type="button">Add this view</button>
+              <button id="around" type="button">Turn around</button>
+            </div>
+            <label>Size
+              <select id="video-size">
+                <option value="1280x720">HD</option>
+                <option value="1920x1080" selected>Full HD</option>
+                <option value="3840x2160">4K</option>
+              </select>
+            </label>
+            <label>Seconds <input id="duration" type="number" min="1" max="120" value="8" /></label>
+            <label>Images per second <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
+            <div class="pair">
+              <button id="play" type="button">Play</button>
+              <button id="export" type="button">Save as MP4…</button>
+            </div>
+            <progress id="progress" max="1" value="0" hidden></progress>
+          </div>
         </section>
       </aside>
+      <div id="rail" role="tablist" aria-label="Panels" aria-orientation="vertical">
+        <button role="tab" type="button" aria-controls="details" data-icon="info">Element</button>
+        <button role="tab" type="button" aria-controls="materials" data-icon="paint">Materials</button>
+        <button role="tab" type="button" aria-controls="objects" data-icon="tree">Objects</button>
+        <button role="tab" type="button" aria-controls="sun" data-icon="sun">Sun</button>
+        <button role="tab" type="button" aria-controls="look" data-icon="aperture">Look</button>
+        <button role="tab" type="button" aria-controls="section" data-icon="cut">Cuts</button>
+        <button role="tab" type="button" aria-controls="schedule" data-icon="table">Schedule</button>
+        <button role="tab" type="button" aria-controls="video" data-icon="film">Media</button>
+      </div>
     </main>
-    <footer><span id="status" role="status"></span><span id="backend"></span></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

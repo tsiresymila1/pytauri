@@ -1,30 +1,23 @@
-// Entry point: creates the view and the panels, and opens models. Python reads the files,
-// measures them and prepares the geometry: a .glb in the app cache, loaded by URL (no JSON).
+// Entry point: opens models, and connects the application to the window. Python reads the
+// files, measures them and prepares the geometry: a .glb in the app cache, loaded by URL.
 import { convertFileSrc } from "pytauri-next";
 import { open } from "pytauri-next/dialog";
-import { type Building, type OpenScene, Selection } from "./building";
+import { getCurrentWindow } from "pytauri-next/window";
+import { actionsOf, menuAt } from "./actions";
+import { App } from "./app";
+import type { OpenScene } from "./building";
 import * as api from "./client/apiClient";
-import { DetailsPanel } from "./panels/detailsPanel";
-import { LookPanel } from "./panels/lookPanel";
-import { PathPanel } from "./panels/pathPanel";
-import { PhotoPanel } from "./panels/photoPanel";
-import { RecordButton } from "./panels/recordButton";
-import { SchedulePanel } from "./panels/schedulePanel";
-import { SectionPanel } from "./panels/sectionPanel";
-import { SunPanel } from "./panels/sunPanel";
-import { TreePanel } from "./panels/treePanel";
 import { loadAssets } from "./scene/assets";
-import { CameraPath } from "./scene/cameraPath";
-import { Measures } from "./scene/measure";
-import { Picker } from "./scene/picker";
 import { Viewer } from "./scene/viewer";
-import "./style.css";
+import "./style/base.css";
+import "./style/panels.css";
+import "./style/view.css";
+import { type Command, IS_MAC, keysOf } from "./ui/commands";
 import { byId, status } from "./ui/dom";
-import { listenToPointer } from "./ui/pointer";
-import { Presentation } from "./ui/presentation";
+import { drawIcons } from "./ui/icons";
+import { behaveAsAnApp, listenToDrops, popUp, setAppMenu } from "./ui/native";
 import { listenToKeys } from "./ui/shortcuts";
-import { Tabs } from "./ui/tabs";
-import { WalkButton } from "./ui/walkButton";
+import { Toolbar } from "./ui/toolbar";
 
 const MAX_FACES = 300_000;
 // .pln and .bpn cannot be read: choosing one tells how to export it from ArchiCAD
@@ -41,99 +34,78 @@ const FORMATS = [
   "ply",
   "off",
 ];
-const STEP = 0.2; // metres from the ground up to the floor
 
 async function start() {
+  behaveAsAnApp();
+  drawIcons();
+  document.body.classList.toggle("mac", IS_MAC);
   const viewer = new Viewer(byId<HTMLCanvasElement>("view"), await loadAssets());
-  byId("backend").textContent = await viewer.start();
-  const selection = new Selection();
-  const picker = new Picker(viewer);
-  const measures = new Measures(picker, byId<SVGSVGElement>("measures"));
-  const pointer = listenToPointer(viewer, picker, measures, selection);
-  const tabs = new Tabs(byId("tabs"));
-  const tree = new TreePanel(viewer, selection);
-  const details = new DetailsPanel(selection);
-  const schedule = new SchedulePanel();
-  const section = new SectionPanel(viewer);
-  const sun = new SunPanel(viewer);
-  const path = new CameraPath(viewer, sun);
-  const video = new PathPanel(viewer, path);
-  const photo = new PhotoPanel(viewer);
-  const record = new RecordButton(viewer);
-  const walk = new WalkButton(viewer, picker);
-  const presentation = new Presentation();
-  new LookPanel(viewer);
-  byId("photo").onclick = () => photo.ask();
-  listenToKeys(
-    {
-      f: () => presentation.set(!presentation.on),
-      v: () => walk.set(!walk.on),
-      p: () => byId("photo").click(),
-      r: () => record.toggle(),
-    },
-    [pointer, walk, presentation],
-    () => selection.set(null),
-  );
+  viewer.canvas.dataset.api = await viewer.start();
+  const app = new App(viewer);
 
-  selection.onChange((element) => {
-    viewer.states.select(element?.id ?? null);
-    viewer.redraw();
-    if (element) tabs.open("details");
+  const run = (task: () => Promise<void>) => void task().catch((e) => status(String(e)));
+  const show = async (scene: OpenScene) => {
+    await app.show(scene, convertFileSrc(scene.path));
+    await getCurrentWindow().setTitle(byId("title").textContent!);
+  };
+  const openPath = (path: string) =>
+    run(async () => {
+      status("Reading the file in Python…");
+      await show(await api.sceneOpen({ path, max_faces: MAX_FACES }));
+    });
+  const ask = () =>
+    run(async () => {
+      const filters = [{ name: "Building or 3D model", extensions: FORMATS }];
+      const file = await open({ filters });
+      if (file) openPath(file);
+    });
+  const house = async () => show(await api.sceneSample());
+
+  const { menus, tools, examples } = actionsOf(app, {
+    file: ask,
+    house: () => run(house),
+    city: () => run(async () => show(await api.sceneDemo())),
   });
+  connect(
+    app,
+    menus.flatMap((m) => m.commands).filter((c) => c !== null),
+  );
+  const toolbar = new Toolbar(tools);
+  toolbar.show("select");
+  app.onTool = (name) => toolbar.show(name);
+  byId("open").onclick = ask;
+  byId("examples").onclick = () => popUp(examples);
+  app.toolbox.onMenu = (e) => void popUp(menuAt(app, e));
+  if (IS_MAC) await setAppMenu("Scene Viewer", menus);
+  await listenToDrops(openPath);
+  await house();
 
-  async function show(scene: OpenScene) {
-    status("Loading…");
-    const building = scene.building ?? null;
-    await viewer.load(convertFileSrc(scene.path), building, building && groundLevel(building));
-    pointer.set(false);
-    walk.show(building);
-    details.open(scene);
-    selection.reset(building?.elements ?? []);
-    tree.show(building);
-    section.show(building);
-    path.clear();
-    video.refresh();
-    byId("title").textContent = building?.name ?? "";
-    byId("stats").textContent = describe(scene);
-    await Promise.all([schedule.show(building), sun.show(building)]);
-    status("");
-  }
-
-  async function openFile() {
-    const file = await open({ filters: [{ name: "Building or 3D model", extensions: FORMATS }] });
-    if (!file) return;
-    status("Reading the file in Python…");
-    await show(await api.sceneOpen({ path: file, max_faces: MAX_FACES }));
-  }
-
-  const run = (task: () => Promise<void>) => task().catch((e) => status(String(e)));
-  const openHouse = () => run(async () => show(await api.sceneSample()));
-  byId("house").onclick = openHouse;
-  byId("city").onclick = () => run(async () => show(await api.sceneDemo()));
-  byId("open").onclick = () => run(openFile);
-  byId("whole").onclick = () => section.reset();
-  await openHouse();
-
-  // for e2e/drive.py, which cannot answer the native dialogs
-  const exportVideo = (file: string) => video.export(file);
-  const tools = { viewer, picker, selection, section, photo, record, walk, presentation };
-  Object.assign(window, { sceneViewer: { exportVideo, ...tools } });
+  Object.assign(window, { sceneViewer: app }); // for e2e/steps.js
 }
 
-/** Under the storey that is closest to zero: others are cellars. `null`: under the whole model. */
-function groundLevel({ storeys, elements }: Building): number | null {
-  if (!storeys.length || elements.some((e) => e.kind === "Site")) return null; // it has its own ground
-  const levels = storeys.map((s) => s.elevation);
-  return levels.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) - STEP;
-}
-
-function describe({ building, faces, faces_before }: OpenScene) {
-  const triangles = `${faces.toLocaleString()} triangles`;
-  if (building)
-    return `${building.elements.length} elements, ${building.rooms.length} rooms, ${triangles}`;
-  return faces < faces_before
-    ? `${triangles}, simplified from ${faces_before.toLocaleString()}`
-    : triangles;
+/** The buttons and the keys of the commands. */
+function connect(app: App, commands: Command[]) {
+  const { history } = app.editing;
+  const modes = [app.toolbox, app.walk, app.presentation];
+  listenToKeys(commands, IS_MAC, modes, () => app.deselect());
+  for (const command of commands) {
+    const button = document.getElementById(command.id);
+    if (button && command.keys) button.title = `${command.name} (${keysOf(command)})`;
+  }
+  byId("undo").onclick = () => history.undo();
+  byId("redo").onclick = () => history.redo();
+  byId("photo").onclick = () => app.photo.ask();
+  byId("whole").onclick = () => app.section.reset();
+  app.onHistory = () => {
+    byId<HTMLButtonElement>("undo").disabled = !history.canUndo;
+    byId<HTMLButtonElement>("redo").disabled = !history.canRedo;
+  };
+  const sidebar = byId("sidebar");
+  sidebar.onclick = () => {
+    const tree = byId("tree");
+    tree.hidden = !tree.hidden;
+    sidebar.ariaPressed = String(!tree.hidden);
+  };
 }
 
 start().catch((e) => {

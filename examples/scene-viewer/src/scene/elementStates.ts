@@ -23,10 +23,10 @@ export class ElementStates {
     this.texture.needsUpdate = true;
   }
 
-  /** Only this one, or none. */
-  select(id: number | null) {
+  /** Only these ones. */
+  select(ids: Iterable<number>) {
     for (let i = SELECTED; i < this.data.length; i += 4) this.data[i] = 0;
-    if (id !== null) this.data[id * 4 + SELECTED] = 255;
+    for (const id of ids) this.data[id * 4 + SELECTED] = 255;
     this.texture.needsUpdate = true;
   }
 

@@ -71,6 +71,20 @@ export async function photoSave(
     return await pyInvoke("photo_save", body, options);
 }
 
+export async function projectLoad(
+    body: Commands["project_load"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["project_load"]["output"]> {
+    return await pyInvoke("project_load", body, options);
+}
+
+export async function projectSave(
+    body: Commands["project_save"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["project_save"]["output"]> {
+    return await pyInvoke("project_save", body, options);
+}
+
 export async function sceneOpen(
     body: Commands["scene_open"]["input"],
     options?: InvokeOptions

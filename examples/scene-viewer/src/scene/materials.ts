@@ -12,8 +12,9 @@ import {
   vec2,
   vec3,
 } from "three/tsl";
-import { type Assets, type Photo, SHARPNESS } from "./assets";
+import { type Assets, type Photo, repeated, SHARPNESS } from "./assets";
 import type { ElementStates } from "./elementStates";
+import type { Finish } from "./finishes";
 import { styled } from "./look";
 import type { Section } from "./section";
 
@@ -28,38 +29,60 @@ const ROUGHNESS: Record<string, number> = {
   paint: 0.7,
 };
 
+type Context = { states: ElementStates; section: Section };
+type Color = THREE.Node<"vec3">;
+type Shine = { roughness: number; metalness: number };
+
 /** `original`: from the .glb, named "look|name" by services/merged.py. */
 export function realMaterial(
   original: THREE.MeshStandardMaterial,
   { photos }: Assets,
-  states: ElementStates,
-  section: Section,
+  context: Context,
 ): THREE.Material {
   const [look] = original.name.split("|");
-  const own = original.color.clone().convertSRGBToLinear(); // the file has the colours of a screen
+  const { r, g, b } = original.color.clone().convertSRGBToLinear(); // it has the colours of a screen
+  const own = vec3(r, g, b);
+  if (look === "glass") return glass(own, context);
   const photo = photos[look as keyof typeof photos];
-  const { shown, selected } = states.nodes();
   const picture = original.map ? architectsPicture(original.map) : photo && photograph(photo);
-  const albedo = picture ? picture.mul(vec3(own.r, own.g, own.b)) : vec3(own.r, own.g, own.b);
+  const metalness = look === "metal" ? 0.6 : 0;
+  const shine = { roughness: ROUGHNESS[look] ?? 0.8, metalness };
+  return solid(picture ? picture.mul(own) : own, shine, context);
+}
 
-  const material = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide });
+/** Something else than what the file says. */
+export function finishMaterial(finish: Finish, context: Context, onLoad: () => void) {
+  const { r, g, b } = new THREE.Color(finish.color ?? "#ffffff");
+  const own = vec3(r, g, b);
+  if (finish.glass) return glass(own, context);
+  const { roughness, metalness = 0, picture, metres = 1 } = finish;
+  if (!picture) return solid(own, { roughness, metalness }, context);
+  const map = repeated(new THREE.TextureLoader().load(picture, onLoad));
+  const photo = { map, metres, strength: 1, neutral: new THREE.Color(1, 1, 1) };
+  return solid(photograph(photo), { roughness, metalness }, context);
+}
+
+function glass(own: Color, { states, section }: Context) {
+  const { shown, selected } = states.nodes();
+  const material = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.04 });
   material.maskNode = shown.and(section.kept);
-  if (look === "glass") {
-    material.transparent = true;
-    material.depthWrite = false;
-    material.opacityNode = mix(float(0.28), 0.7, selected);
-    material.colorNode = mix(vec3(own.r, own.g, own.b).mul(0.5), color(SELECTION), selected);
-    material.roughness = 0.04;
-    return material;
-  }
+  material.transparent = true;
+  material.depthWrite = false;
+  material.opacityNode = mix(float(0.28), 0.7, selected);
+  material.colorNode = mix(own.mul(0.5), color(SELECTION), selected);
+  return material;
+}
+
+function solid(albedo: Color, shine: Shine, { states, section }: Context) {
+  const { shown, selected } = states.nodes();
+  const material = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, ...shine });
+  material.maskNode = shown.and(section.kept);
   // a solid is closed: seeing the back of a face means looking into a cut
   const outside = frontFacing.or(section.cutting.not()).select(float(1), 0);
   material.colorNode = mix(styled(albedo), color(SELECTION), selected.mul(0.65)).mul(outside);
   material.emissiveNode = color(CUT)
     .mul(outside.oneMinus())
     .add(color(SELECTION).mul(selected).mul(0.12).mul(outside));
-  material.roughness = ROUGHNESS[look] ?? 0.8;
-  material.metalness = look === "metal" ? 0.6 : 0;
   return material;
 }
 

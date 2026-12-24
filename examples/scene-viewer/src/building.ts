@@ -13,21 +13,33 @@ export function envelope({ elements }: Building): Set<number> {
   return new Set((walls.length ? walls : elements).map((e) => e.id));
 }
 
-type Listener = (element: Element | null) => void;
+type Listener = (elements: Element[]) => void;
 
-/** One element at most. Whoever changes it, the view and the panels follow. */
+/** Whoever changes it, the view and the panels follow. */
 export class Selection {
   private readonly listeners: Listener[] = [];
   private elements: Element[] = [];
+  private chosen = new Set<number>();
 
   reset(elements: Element[]) {
     this.elements = elements;
-    this.set(null);
+    this.set([]);
   }
 
-  set(id: number | null) {
-    const element = id === null ? null : this.elements[id];
-    for (const listener of this.listeners) listener(element);
+  get ids(): number[] {
+    return [...this.chosen];
+  }
+
+  set(ids: Iterable<number>) {
+    this.chosen = new Set(ids);
+    const elements = this.ids.map((id) => this.elements[id]);
+    for (const listener of this.listeners) listener(elements);
+  }
+
+  /** Add it, or take it away. */
+  toggle(id: number) {
+    const others = this.ids.filter((other) => other !== id);
+    this.set(others.length < this.chosen.size ? others : [...others, id]);
   }
 
   onChange(listener: Listener) {

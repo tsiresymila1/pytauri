@@ -1,6 +1,6 @@
 // The building as a tree: storeys, kinds of elements, elements. Boxes hide, names select.
 import { type Building, type Element, readable, type Selection } from "../building";
-import type { Viewer } from "../scene/viewer";
+import type { Visibility } from "../visibility";
 import { byId, h } from "../ui/dom";
 
 const PLURALS: Record<string, string> = {
@@ -11,18 +11,21 @@ const PLURALS: Record<string, string> = {
 };
 
 export class TreePanel {
-  private readonly viewer: Viewer;
+  private readonly visibility: Visibility;
   private readonly selection: Selection;
   private readonly rows = new Map<number, HTMLButtonElement>();
+  private readonly boxes = new Map<HTMLInputElement, number[]>();
 
-  constructor(viewer: Viewer, selection: Selection) {
-    this.viewer = viewer;
+  constructor(visibility: Visibility, selection: Selection) {
+    this.visibility = visibility;
     this.selection = selection;
-    selection.onChange((element) => this.mark(element));
+    selection.onChange((elements) => this.mark(elements));
+    visibility.onChange(() => this.tick());
   }
 
   show(building: Building | null) {
     this.rows.clear();
+    this.boxes.clear();
     const tree = byId("tree");
     if (!building) {
       tree.replaceChildren(
@@ -60,14 +63,9 @@ export class TreePanel {
   private branch(name: string, elements: Element[], open: boolean, children: Node[]) {
     const box = h("input", { type: "checkbox", checked: true });
     box.setAttribute("aria-label", `Show ${name}`);
-    box.onchange = () => {
-      this.viewer.states.show(
-        elements.map((e) => e.id),
-        box.checked,
-      );
-      for (const inner of branch.querySelectorAll("input")) inner.checked = box.checked;
-      this.viewer.redrawAll();
-    };
+    const ids = elements.map((e) => e.id);
+    this.boxes.set(box, ids);
+    box.onchange = () => this.visibility.show(ids, box.checked);
     const count = h("span", { className: "count" }, String(elements.length));
     const branch = h(
       "details",
@@ -80,15 +78,30 @@ export class TreePanel {
 
   private leaf(element: Element) {
     const name = h("button", { type: "button", textContent: element.name });
-    name.onclick = () => this.selection.set(element.id);
+    name.onclick = (e) =>
+      e.metaKey || e.ctrlKey || e.shiftKey
+        ? this.selection.toggle(element.id)
+        : this.selection.set([element.id]);
     this.rows.set(element.id, name);
     return h("li", {}, name);
   }
 
-  private mark(element: Element | null) {
-    for (const [id, row] of this.rows) row.classList.toggle("selected", id === element?.id);
-    if (!element) return;
-    const row = this.rows.get(element.id);
+  /** A box is half ticked when some of its elements are hidden. */
+  private tick() {
+    const { hidden } = this.visibility;
+    for (const [box, ids] of this.boxes) {
+      const gone = ids.filter((id) => hidden.has(id)).length;
+      box.checked = gone < ids.length;
+      box.indeterminate = gone > 0 && gone < ids.length;
+    }
+    for (const [id, row] of this.rows) row.classList.toggle("hidden", hidden.has(id));
+  }
+
+  private mark(elements: Element[]) {
+    const ids = new Set(elements.map((e) => e.id));
+    for (const [id, row] of this.rows) row.classList.toggle("selected", ids.has(id));
+    if (elements.length !== 1) return;
+    const row = this.rows.get(elements[0].id);
     for (let p = row?.closest("details"); p; p = p.parentElement?.closest("details")) p.open = true;
     row?.scrollIntoView({ block: "nearest" });
   }

@@ -9,25 +9,29 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 
 - **Open an IFC file** (BIM: ArchiCAD, Revit, Allplan...), a **Datasmith export**
   (`.udatasmith`: ArchiCAD), or glTF, OBJ, STL, PLY, OFF
-- **Find and select** by storey and kind of element, or by a click; read the properties
-  written in the file
+- **Put trees, people, furniture and cars** around it, or your own models
+- **Change its materials** with a click, on one element or everywhere
+- **Find, select, hide** by storey and kind, or in the view; read the properties of the file
 - **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
-- **Sections and floor plans**, with the cut walls filled
-- **Distances** between two points; corners attract the pointer
+- **Cuts and floor plans**, with the cut walls filled, and **distances**
 - **Sun study**: the real sun of any day at the place of the building
 - **Visit on foot**: up the stairs, through the doors, not through the walls
-- **Full screen**: only the building, for a presentation
-- **Photos** up to 4K, whatever the size of the window
-- **Films**: record what you do in the view, or fly through viewpoints, up to 4K, while the
-  sun goes from one hour to another
-- **Look**: lens, exposure, white model
+- **Photos** up to 4K, **films** of what you do, and flights through viewpoints while the sun
+  goes from one hour to another
+- **Look**: lens, exposure, white model, full screen
 
-| Key | |
-|---|---|
-| V | visit on foot: arrows or W A S D, Shift to run, drag to look, double-click to go there |
-| F | full screen |
-| P, R | photo, record |
-| Escape | leave |
+What you add is kept for each building, apart from its file, and can be undone.
+
+| Key | | Key | |
+|---|---|---|---|
+| V | select, move objects | W | walk: arrows or W A S D, Shift to run |
+| O, H, Z | turn, slide, zoom with a drag | F | full screen |
+| M | measure | P, R | photo, record |
+| B | paint | D, ⌫ | duplicate, remove an object |
+| 0 | whole building | Escape | leave, one thing at a time |
+
+With Command (Control elsewhere): O opens, Z undoes, A selects all, D deselects. A right
+click shows what can be done there; a double click comes closer.
 
 The house that opens at the start is a real IFC file, written by `tools/sample_house.py`.
 
@@ -98,7 +102,7 @@ On Linux ARM, `ifcopenshell` needs glibc 2.38 (Ubuntu 24.04 or later).
 
 ```text
 src-python/scene_viewer/
-├── api/                    # commands: scene, building, export
+├── api/                    # commands: scene, building, project, export
 ├── services/
 │   ├── building.py         # a building, whatever file it comes from
 │   ├── ifc.py, ifc_data.py # IFC: the shapes; storeys, properties, place
@@ -110,14 +114,17 @@ src-python/scene_viewer/
 │   ├── solids.py           # volumes: is a shape closed?
 │   ├── sun.py              # position of the sun
 │   ├── convert.py, demo.py # other files, the sample city
+│   ├── project.py          # what was added to a building
 │   └── photo.py, video.py  # a picture to a file, JPEG frames -> MP4
 ├── data/house.ifc          # made by tools/sample_house.py
 └── app.py, registry.py, errors.py
 src/
-├── main.ts                 # connects everything
+├── main.ts, app.ts         # the window; the parts of the application
+├── actions.ts, editing.ts  # menus and keys; objects and materials, with undo
+├── tools/                  # what the left button does: select, measure, paint, place
 ├── scene/                  # the 3D: viewer, materials, section, walk, recorder...
-├── panels/                 # tree, element, schedule, section, sun, look, media
-└── ui/                     # small helpers for the page
+├── panels/                 # elements, materials, objects, sun, media...
+└── ui/                     # native menus, keys, toolbar, icons
 ```
 
 ## Test
@@ -129,4 +136,4 @@ uv run python e2e/drive.py scene_viewer          # the real app: select, measure
 uv run pytauri-next build --smoke e2e/drive.py   # the same on the bundled app (macOS)
 ```
 
-Photographs of the materials and of the sky: [Poly Haven](https://polyhaven.com), CC0.
+Credits: [src/assets](src/assets/README.md).

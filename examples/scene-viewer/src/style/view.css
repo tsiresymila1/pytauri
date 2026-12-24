@@ -1,0 +1,110 @@
+/* The building, what floats over it, and the full screen. */
+#stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#view,
+#measures {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#measures {
+  pointer-events: none;
+}
+#measures line {
+  stroke: var(--yellow);
+  stroke-width: 2.5;
+}
+#measures circle {
+  fill: #1b2329;
+  stroke: var(--yellow);
+  stroke-width: 2;
+}
+#measures rect {
+  fill: var(--yellow);
+}
+#measures text {
+  fill: #1b2329;
+  text-anchor: middle;
+  font-weight: 650;
+}
+
+#status,
+#bar {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  background: rgb(27 35 41 / 0.86);
+  color: #f2f5f7;
+  transition: opacity 0.3s;
+}
+#status {
+  top: 14px;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 7px;
+  pointer-events: none;
+}
+#status:empty {
+  display: none;
+}
+#bar {
+  bottom: 16px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+}
+#bar button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+#bar button:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.12);
+}
+#bar button[aria-pressed="true"] {
+  background: var(--yellow);
+  color: #1b2329;
+}
+#record svg {
+  color: #ff5b50;
+  fill: currentcolor;
+}
+#bar #record[aria-pressed="true"] {
+  background: #d23a30;
+  color: #fff;
+}
+#record[aria-pressed="true"] svg {
+  color: #fff;
+}
+
+.presenting {
+  grid-template-rows: 1fr;
+}
+.presenting :is(header, #tree, #panel, #rail) {
+  display: none;
+}
+.presenting main {
+  grid-template-columns: 1fr;
+}
+.resting :is(#bar, #status) {
+  opacity: 0;
+}
+.resting #view {
+  cursor: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

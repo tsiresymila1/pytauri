@@ -19,7 +19,7 @@ const GROUND = 160; // metres
 export class Environment {
   private readonly sun = new THREE.DirectionalLight(0xffffff, DAY.sun);
   private readonly scene: THREE.Scene;
-  private readonly ground: THREE.Mesh;
+  readonly ground: THREE.Mesh;
   private readonly brightness = uniform(1);
   private direction = new THREE.Vector3(0.5, 0.75, 0.45).normalize(); // towards the sun
 
@@ -59,7 +59,7 @@ export class Environment {
   /** Fit the ground and the shadows to a model. */
   surround(box: THREE.Box3, ground: number) {
     const center = box.getCenter(new THREE.Vector3());
-    const half = box.getSize(new THREE.Vector3()).length() * 0.75;
+    const half = box.getSize(new THREE.Vector3()).length() * 0.9;
     this.ground.position.set(center.x, ground, center.z);
     this.ground.scale.setScalar(Math.max(1, half / 25));
     this.sun.target.position.copy(center);

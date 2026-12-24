@@ -53,6 +53,19 @@ export class CameraPath {
     this.show(start);
   }
 
+  /** Viewpoints that were kept: their pictures are taken again. */
+  restore(views: Omit<Viewpoint, "picture">[]) {
+    const { camera, controls } = this.viewer;
+    const { hour } = this.sun;
+    const now = { position: camera.position.clone(), target: controls.target.clone(), hour };
+    this.clear();
+    for (const view of views) {
+      this.show(view);
+      this.viewpoints.push({ ...view, picture: this.thumbnail() });
+    }
+    if (views.length) this.show(now);
+  }
+
   remove(index: number) {
     this.viewpoints.splice(index, 1);
   }

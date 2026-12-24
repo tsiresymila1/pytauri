@@ -4,7 +4,6 @@ import { encode } from "./capture";
 import type { Viewer } from "./viewer";
 
 const FPS = 30;
-const WIDEST = 1920;
 const even = (n: number) => 2 * Math.round(n / 2); // H.264 wants it
 
 export class LiveRecorder {
@@ -12,6 +11,8 @@ export class LiveRecorder {
   private readonly copy = document.createElement("canvas");
   private filming: Promise<void> | null = null;
   private end = Infinity; // when it was stopped, on the clock of the page
+  private pausedAt = 0; // 0: it is not paused
+  private lost = 0; // milliseconds of pause
 
   constructor(viewer: Viewer) {
     this.viewer = viewer;
@@ -22,13 +23,30 @@ export class LiveRecorder {
     return this.filming !== null;
   }
 
-  /** `onTime` gets the seconds of film. `onStop` is called if it stops by itself. */
-  async start(path: string, onTime: (seconds: number) => void, onStop: (error: unknown) => void) {
+  get paused() {
+    return this.pausedAt > 0;
+  }
+
+  /** What happens until it goes on is not in the film. */
+  pause(on: boolean) {
+    if (on === this.paused) return;
+    if (!on) this.lost += performance.now() - this.pausedAt;
+    this.pausedAt = on ? performance.now() : 0;
+  }
+
+  /** `widest`: in pixels. `onTime` gets the seconds of film. `onStop` is called if it stops by itself. */
+  async start(
+    path: string,
+    widest: number,
+    onTime: (seconds: number) => void,
+    onStop: (error: unknown) => void,
+  ) {
     const { width, height } = this.viewer.canvas;
-    const scale = Math.min(1, WIDEST / width);
+    const scale = Math.min(1, widest / width);
     Object.assign(this.copy, { width: even(width * scale), height: even(height * scale) });
     await api.exportBegin({ path, fps: FPS });
     this.end = Infinity;
+    this.pausedAt = this.lost = 0;
     this.viewer.redraw(); // a still view must be drawn once to be filmed
     this.filming = this.film(onTime);
     this.filming.catch((error) => {
@@ -39,6 +57,7 @@ export class LiveRecorder {
 
   /** Returns the path of the film. */
   async stop(): Promise<string> {
+    this.pause(false);
     this.end = performance.now();
     await this.filming;
     this.filming = null;
@@ -51,11 +70,18 @@ export class LiveRecorder {
    */
   private async film(onTime: (seconds: number) => void) {
     const start = performance.now();
-    const now = () => (Math.min(performance.now(), this.end) - start) / 1000;
+    const now = () => {
+      const time = Math.min(performance.now(), this.end, this.pausedAt || Infinity);
+      return (time - start - this.lost) / 1000;
+    };
     let written = 0;
     // one more turn after the end: the last picture stays until then
     for (let last = false; !last;) {
       last = this.end < Infinity;
+      if (this.paused) {
+        await new Promise((ok) => setTimeout(ok, 50));
+        continue;
+      }
       const picture = await encode(this.copy);
       const due = Math.max(written + 1, Math.floor(now() * FPS));
       for (; written < due; written++) await api.exportFrame(picture);

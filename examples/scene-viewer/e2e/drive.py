@@ -35,11 +35,18 @@ for name, file in FILES.items():
     JS = JS.replace(f'"{name}"', json.dumps(str(file)))
 
 result: dict[str, Any] = {}
+saved: dict[str, int] = {}
 
 
 def drive(handle: Any) -> None:
     def on_report(event: Any) -> None:
-        result.update(json.loads(json.loads(event.payload)))
+        report = json.loads(json.loads(event.payload))
+        if report.get("saved"):  # half way: what the app has written by itself
+            file = next((TMP / "projects").glob("*.json"), None)
+            project = json.loads(file.read_text("utf-8")) if file else {}
+            saved.update({k: len(project.get(k, [])) for k in ("objects", "views")})
+            return
+        result.update(report)
         handle.exit(0)
 
     try:
@@ -70,6 +77,9 @@ def drive(handle: Any) -> None:
         traceback.print_exc()
     handle.exit(1)
 
+
+# not among the projects of the person who runs this
+importlib.import_module(f"{package}.api.project")._folder = lambda _: TMP / "projects"
 
 real_factory = wheel_lib.builder_factory
 
@@ -125,10 +135,16 @@ checks = {
     "distance measured": result.get("measure") == "7.000 m",
     "element selected": "GUID" in result.get("details", ""),
     # a flat colour compresses to a few kB
-    "pictures drawn": len(sizes) == 8 and min(sizes) > 30,
+    "pictures drawn": len(sizes) == 9 and min(sizes) > 30,
     "video exported": result.get("status", "").startswith("Video saved"),
     "60 frames": count == 60,
     "frames not black": brightness > 30,
+    "objects placed and moved": result.get("objects") == "tree,person-walking"
+    and 10 < result.get("moved", 0) < 13,
+    "wall painted": result.get("painted", 0) > 0,
+    "all selected": result.get("all") == 43,
+    "all undone": result.get("undone") == 0,
+    "project saved": saved == {"objects": 2, "views": 2},
     "photo in 4K": photo_size(PHOTO) == (3840, 2160),
     "walked to the wall": result.get("eyes") == 1.65
     and 0.2 < result.get("gap", 0) < 0.6,
