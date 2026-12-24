@@ -17,6 +17,13 @@ import rockNormal from "../assets/rock_normal.webp";
 import skyLight from "../assets/sky.hdr?url";
 import skyPicture from "../assets/sky.jpg";
 
+/**
+ * Anisotropic filtering: a sharp road in the distance. Not on Linux: without a graphics
+ * driver (virtual machines), Mesa takes minutes to compile it, and WebKit hides which
+ * driver draws.
+ */
+const SHARPNESS = navigator.userAgent.includes("Linux") ? 1 : 8;
+
 export type Assets = Awaited<ReturnType<typeof loadAssets>>;
 
 export async function loadAssets() {
@@ -25,7 +32,7 @@ export async function loadAssets() {
     const texture = await loader.loadAsync(url);
     texture.colorSpace = colorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 8;
+    texture.anisotropy = SHARPNESS;
     return texture;
   };
   const material = async (color: string, normal: string) => ({
