@@ -9,6 +9,16 @@
     const app = window.sceneViewer;
     const { viewer, picker, selection, section, editing, walk, record } = app;
     const { canvas, camera, controls } = viewer;
+    // macOS stops the frames of a window that another one covers: a timer takes over
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (call) => {
+      let done = false;
+      const once = (time) => done || ((done = true), call(time));
+      frame(once);
+      return setTimeout(() => once(performance.now()), 50);
+    };
+    viewer.pause();
+    viewer.play();
     const byId = (id) => document.getElementById(id);
     const at = (x, y, z) => camera.position.clone().set(x, y, z);
     const shot = () => {

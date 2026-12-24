@@ -2,8 +2,7 @@
 // from above. Rain and snow stop there, and less light of the sky comes in below.
 import * as THREE from "three/webgpu";
 import { float, ivec2, positionWorld, smoothstep, textureLoad, uniform, vec2 } from "three/tsl";
-import { elementOf } from "./elementStates";
-import type { ElementStates } from "./elementStates";
+import type { Triangles } from "./triangles";
 
 const SIDE = 384; // points along each side
 const MARGIN = 2; // metres around the building
@@ -29,29 +28,11 @@ export class Shelter {
   }
 
   /** Look at the building from above again: something was hidden, or moved. */
-  update(model: THREE.Object3D, box: THREE.Box3, states: ElementStates | null) {
+  update(triangles: Triangles, box: THREE.Box3) {
     this.corner.value.set(box.min.x - MARGIN, box.min.z - MARGIN);
     this.size.value.set(box.max.x - box.min.x, box.max.z - box.min.z).addScalar(2 * MARGIN);
     this.clear();
-    model.updateMatrixWorld(true);
-    model.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !o.visible || o.material.transparent) return;
-      const { position } = o.geometry.attributes;
-      const { index } = o.geometry;
-      const count = index ? index.count : position.count;
-      const corners = [0, 1, 2].map(() => new THREE.Vector3());
-      for (let i = 0; i < count; i += 3) {
-        const first = index ? index.getX(i) : i;
-        const element = states && elementOf(o, first);
-        if (element != null && !states!.isShown(element)) continue;
-        corners.forEach((corner, k) =>
-          corner
-            .fromBufferAttribute(position, index ? index.getX(i + k) : i + k)
-            .applyMatrix4(o.matrixWorld),
-        );
-        this.draw(corners);
-      }
-    });
+    triangles.each((a, b, c) => this.draw(a, b, c));
     this.spread();
     this.map.needsUpdate = true;
   }
@@ -81,25 +62,39 @@ export class Shelter {
     this.map.needsUpdate = true;
   }
 
-  /** A triangle, on the grid. */
-  private draw([a, b, c]: THREE.Vector3[]) {
+  /** A triangle, on the grid, row by row. */
+  private draw(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
     const [x, z] = [this.corner.value.x, this.corner.value.y];
     const [sx, sz] = [SIDE / this.size.value.x, SIDE / this.size.value.y];
-    const [ax, az, bx, bz, cx, cz] = [a, b, c].flatMap((p) => [(p.x - x) * sx, (p.z - z) * sz]);
+    const [ax, bx, cx] = [(a.x - x) * sx, (b.x - x) * sx, (c.x - x) * sx];
+    const [az, bz, cz] = [(a.z - z) * sz, (b.z - z) * sz, (c.z - z) * sz];
     const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
     if (Math.abs(area) < 1e-6) return; // a wall: it covers nothing
-    const low = (...v: number[]) => Math.max(0, Math.floor(Math.min(...v)));
-    const high = (...v: number[]) => Math.min(SIDE - 1, Math.ceil(Math.max(...v)));
-    for (let j = low(az, bz, cz); j <= high(az, bz, cz); j++)
-      for (let i = low(ax, bx, cx); i <= high(ax, bx, cx); i++) {
-        const [px, pz] = [i + 0.5, j + 0.5];
-        const u = ((bx - px) * (cz - pz) - (bz - pz) * (cx - px)) / area;
-        const v = ((cx - px) * (az - pz) - (cz - pz) * (ax - px)) / area;
-        if (u < -0.001 || v < -0.001 || u + v > 1.001) continue;
-        const height = u * a.y + v * b.y + (1 - u - v) * c.y;
+    // the height is a plane over the grid
+    const alongX = ((b.y - a.y) * (cz - az) - (c.y - a.y) * (bz - az)) / area;
+    const alongZ = ((c.y - a.y) * (bx - ax) - (b.y - a.y) * (cx - ax)) / area;
+    const first = Math.max(0, Math.ceil(Math.min(az, bz, cz) - 0.5));
+    const last = Math.min(SIDE - 1, Math.floor(Math.max(az, bz, cz) - 0.5));
+    for (let j = first; j <= last; j++) {
+      let [low, high] = [Infinity, -Infinity];
+      const cross = (px: number, pz: number, qx: number, qz: number) => {
+        const t = (j + 0.5 - pz) / (qz - pz);
+        if (!(t >= 0 && t <= 1)) return;
+        const at = px + (qx - px) * t;
+        low = Math.min(low, at);
+        high = Math.max(high, at);
+      };
+      cross(ax, az, bx, bz);
+      cross(bx, bz, cx, cz);
+      cross(cx, cz, ax, az);
+      const from = Math.max(0, Math.ceil(low - 0.5));
+      const to = Math.min(SIDE - 1, Math.floor(high - 0.5));
+      for (let i = from; i <= to; i++) {
+        const height = a.y + (i + 0.5 - ax) * alongX + (j + 0.5 - az) * alongZ;
         const at = (j * SIDE + i) * 4;
         if (height > this.data[at]) this.data[at] = height;
       }
+    }
   }
 
   /** From the edge of a roof to its middle, less and less sky. */

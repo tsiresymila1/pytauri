@@ -1,7 +1,6 @@
 // A visit on foot: at the height of the eyes, on the floors and the stairs, not through
 // the walls. Doors let one through.
 import * as THREE from "three/webgpu";
-import { Surroundings } from "./surroundings";
 import type { Driver, Viewer } from "./viewer";
 
 const EYES = 1.65; // metres
@@ -26,7 +25,7 @@ const KEYS: Record<string, "ahead" | "back" | "left" | "right" | "turnLeft" | "t
 };
 
 export class Walk implements Driver {
-  private readonly surroundings: Surroundings;
+  private readonly doors: ReadonlySet<number>;
   private readonly viewer: Viewer;
   private readonly onStop: () => void;
   private readonly pressed = new Set<string>();
@@ -37,7 +36,7 @@ export class Walk implements Driver {
   constructor(viewer: Viewer, doors: Set<number>, onStop: () => void) {
     this.viewer = viewer;
     this.onStop = onStop;
-    this.surroundings = new Surroundings(viewer, doors);
+    this.doors = doors;
     viewer.controls.enabled = false;
     this.enter();
     const { signal } = this.listening;
@@ -139,7 +138,7 @@ export class Walk implements Driver {
     const { position } = this.viewer.camera;
     for (const height of [STEP + 0.05, 1.3]) {
       const from = position.clone().setY(position.y - EYES + height);
-      const hit = this.surroundings.hit(from, direction, BODY + way.length());
+      const hit = this.viewer.triangles.hit(from, direction, BODY + way.length(), this.doors);
       if (hit && Math.abs(hit.normal.y) < 0.7) return hit.normal;
     }
     return null;
@@ -159,7 +158,7 @@ export class Walk implements Driver {
   private floor(far: number): number | null {
     const { position } = this.viewer.camera;
     const from = position.clone().setY(position.y - EYES + STEP + 0.1);
-    const hit = this.surroundings.hit(from, DOWN, far, true);
+    const hit = this.viewer.triangles.hit(from, DOWN, far);
     return hit && from.y - hit.distance;
   }
 

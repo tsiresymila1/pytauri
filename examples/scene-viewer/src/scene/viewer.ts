@@ -12,6 +12,7 @@ import { Environment } from "./environment";
 import { FREE, realMaterial } from "./materials";
 import { Pace } from "./pace";
 import { Picture } from "./picture";
+import { Triangles } from "./triangles";
 import { Section } from "./section";
 
 /** What moves the camera in place of the mouse: a walk, a flight. */
@@ -43,14 +44,12 @@ export class Viewer {
   readonly onDraw: (() => void)[] = [];
   /** The height of the lawn. */
   ground = 0;
-  /** Goes up when elements are hidden or shown. */
-  version = 0;
+  private sorted: Triangles | null = null;
   private driver: Driver | null = null;
   private readonly assets: Assets;
   private readonly renderer: THREE.WebGPURenderer;
   private readonly scene = new THREE.Scene();
   private readonly picture: Picture;
-  private elements = false;
   private stops = 0;
   private stale = true;
   private readonly pace = new Pace();
@@ -109,8 +108,7 @@ export class Viewer {
     });
     if (building) this.box.copy(boxOf(scene, envelope(building)));
     else this.box.setFromObject(scene);
-    this.elements = Boolean(building);
-    this.environment.shelter.update(scene, this.box, building ? this.states : null);
+    this.rebuilt();
     this.ground = ground ?? this.box.min.y - 0.01;
     this.environment.surround(this.box, this.ground);
     this.framing.lookAtModel(false);
@@ -145,16 +143,21 @@ export class Viewer {
     this.stale = true;
   }
 
+  /** What there is to meet in the building, as it is now. */
+  get triangles(): Triangles {
+    return (this.sorted ??= new Triangles(this));
+  }
+
   /** Something else casts a shadow. */
   redrawAll() {
-    this.version++;
     this.environment.refreshShadows();
     this.redraw();
   }
 
   /** Elements were hidden, shown or moved: the rain comes in elsewhere. */
   rebuilt() {
-    this.environment.shelter.update(this.model, this.box, this.elements ? this.states : null);
+    this.sorted = null;
+    this.environment.shelter.update(this.triangles, this.box);
     this.redrawAll();
   }
 

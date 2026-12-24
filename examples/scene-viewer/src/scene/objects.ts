@@ -2,6 +2,7 @@
 // cost two draw calls.
 import * as THREE from "three/webgpu";
 import { texture, vec3 } from "three/tsl";
+import type { Triangles } from "./triangles";
 import { styled } from "./look";
 import { finishOf } from "./finishes";
 import { type Lamp, roomAround } from "./lamps";
@@ -27,6 +28,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export class Objects {
   private items: Placed[] = [];
+  /** What the lamps were last set for. */
+  private lit: { lamps: string; triangles: Triangles | null } = { lamps: "", triangles: null };
   private readonly viewer: Viewer;
   private readonly elements: (guid: string) => THREE.Mesh[];
   private readonly kinds = new Map<string, Promise<Drawn>>();
@@ -82,7 +85,7 @@ export class Objects {
     this.light();
   }
 
-  /** Lamps were moved or changed. Looking for the walls takes time: not while dragging. */
+  /** Lamps were moved or changed. Looking for the walls takes time: only when needed. */
   light() {
     const lamps = this.items.flatMap((item): Lamp[] => {
       const { kind, position, power, warmth } = item;
@@ -91,8 +94,11 @@ export class Objects {
       const top = position.clone().setY(position.y + STREET.height * item.size.y);
       return [{ position: top, power: STREET.power, warmth: STREET.warmth, spot: false }];
     });
-    const { model, environment } = this.viewer;
-    environment.lamps.set(lamps, (from) => roomAround(from, model));
+    const { triangles, environment } = this.viewer;
+    const same = JSON.stringify(lamps);
+    if (same === this.lit.lamps && triangles === this.lit.triangles) return;
+    this.lit = { lamps: same, triangles };
+    environment.lamps.set(lamps, (from) => roomAround(from, triangles));
     this.viewer.redraw();
   }
 

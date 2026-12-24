@@ -1,25 +1,27 @@
 // Finds the rooms: on each storey, the walls are drawn on a grid as an architect would cut
 // them, and what the outside cannot reach is a room. Works for files that do not list them.
 import * as THREE from "three/webgpu";
-import { elementOf } from "./elementStates";
+import type { Triangles } from "./triangles";
 import type { Viewer } from "./viewer";
 
 const CELL = 0.15; // metres
 const CUT = 1.1; // metres over the floor: doors and windows close the room
 const SMALL = 1.8; // m2: a cupboard, a shaft
+const APART = 3.8; // metres between two lamps of a room
+const ALONG_WALL = 0.9; // metres: closer to a wall, a second lamp is of no use
 const HIGH = 6; // metres: no ceiling above this is a courtyard
+const UP = new THREE.Vector3(0, 1, 0);
 const [FREE, WALL, OUT] = [0, 1, 2];
 
 /** Under the middle of the ceiling of each room. */
 export function lampPlaces(viewer: Viewer, floors: number[]): THREE.Vector3[] {
   return floors.flatMap((floor) => {
     const grid = new Grid(viewer.box);
-    drawWalls(viewer, floor + CUT, grid);
+    drawWalls(viewer.triangles, floor + CUT, grid);
     return grid.rooms().flatMap(({ x, z }) => {
       const eye = new THREE.Vector3(x, floor + CUT, z);
-      const up = new THREE.Raycaster(eye, new THREE.Vector3(0, 1, 0), 0, HIGH);
-      const [ceiling] = up.intersectObject(viewer.model, true).filter((h) => h.object.visible);
-      return ceiling ? [ceiling.point.clone().setY(ceiling.point.y - 0.25)] : [];
+      const ceiling = viewer.triangles.hit(eye, UP, HIGH);
+      return ceiling ? [eye.setY(eye.y + ceiling.distance - 0.25)] : [];
     });
   });
 }
@@ -47,7 +49,7 @@ class Grid {
     }
   }
 
-  /** The point of each room that is the furthest from its walls. */
+  /** For each room, points far from its walls: one, or several when it is large. */
   rooms() {
     this.fill(0);
     const far = this.distances();
@@ -55,14 +57,21 @@ class Grid {
     for (let start = 0; start < this.cells.length; start++) {
       if (this.cells[start] !== FREE) continue;
       const room = this.fill(start);
-      if (room.length * CELL * CELL < SMALL) continue;
-      const best = room.reduce((a, b) => (far[b] > far[a] ? b : a));
-      found.push({
-        x: this.box.min.x + ((best % this.wide) + 0.5) * CELL,
-        z: this.box.min.z + (Math.floor(best / this.wide) + 0.5) * CELL,
-      });
+      if (room.length * CELL * CELL >= SMALL) found.push(...this.spread(room, far));
     }
     return found;
+  }
+
+  /** The most open point first, then others that the first ones do not reach. */
+  private spread(room: number[], far: Float32Array) {
+    const points: { x: number; z: number }[] = [];
+    for (const cell of room.sort((a, b) => far[b] - far[a])) {
+      if (points.length && far[cell] * CELL < ALONG_WALL) break;
+      const x = this.box.min.x + ((cell % this.wide) + 0.5) * CELL;
+      const z = this.box.min.z + (Math.floor(cell / this.wide) + 0.5) * CELL;
+      if (points.every((p) => Math.hypot(p.x - x, p.z - z) > APART)) points.push({ x, z });
+    }
+    return points;
   }
 
   /** All the free cells around this one. */
@@ -105,26 +114,13 @@ class Grid {
 }
 
 /** Where the triangles cross a height. */
-function drawWalls({ model, states }: Viewer, height: number, grid: Grid) {
-  const corners = [0, 1, 2].map(() => new THREE.Vector3());
-  model.updateMatrixWorld(true);
-  model.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || !o.visible) return;
-    const { position } = o.geometry.attributes;
-    const { index } = o.geometry;
-    const at = (i: number) => (index ? index.getX(i) : i);
-    for (let i = 0; i < (index ? index.count : position.count); i += 3) {
-      const element = elementOf(o, at(i));
-      if (element !== null && !states.isShown(element)) continue;
-      corners.forEach((c, k) =>
-        c.fromBufferAttribute(position, at(i + k)).applyMatrix4(o.matrixWorld),
-      );
-      const cut = corners.flatMap((a, k) => {
-        const b = corners[(k + 1) % 3];
-        if (a.y < height === b.y < height) return [];
-        return [a.clone().lerp(b, (height - a.y) / (b.y - a.y))];
-      });
-      if (cut.length === 2) grid.line(cut[0], cut[1]);
-    }
+function drawWalls(triangles: Triangles, height: number, grid: Grid) {
+  triangles.each((...corners) => {
+    const cut = corners.flatMap((a, k) => {
+      const b = corners[(k + 1) % 3];
+      if (a.y < height === b.y < height) return [];
+      return [a.clone().lerp(b, (height - a.y) / (b.y - a.y))];
+    });
+    if (cut.length === 2) grid.line(cut[0], cut[1]);
   });
 }
