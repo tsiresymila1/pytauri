@@ -10,7 +10,7 @@ pytauri-next android build      # the release for Google Play (AAB); --apk for a
 ```
 
 ::: warning Experimental
-Tested on emulators with Android 14 (arm64 and x86_64), not yet on many phones. Apps are built on Windows,
+Tested on emulators with Android 14 (arm64 and x86_64), not yet on a real phone. Apps are built on Windows,
 macOS and Linux. iOS is not supported.
 :::
 
