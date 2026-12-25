@@ -175,6 +175,7 @@ def main() -> None:
             "libpytauri_host.so": library,
             "proguard.pro": proguard,
             **{f"java/{name}": data for name, data in generated.items()},
+            **{f"java/{p.name}": p.read_bytes() for p in (HOST / "java").glob("*.kt")},
             **kotlin_modules(),
         }
         files = python | {f"{PREFIX}/{name}": data for name, data in host.items()}

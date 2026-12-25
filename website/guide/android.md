@@ -107,6 +107,12 @@ the window in `app.toml`. A game can use the whole screen and leave room itself,
 edge-to-edge = true
 ```
 
+## When the app starts again
+
+Android may stop an app in the background, and starts it from the beginning after Back, or after some
+changes of the settings. Python then starts again too: save what matters when it changes, with the
+[store](store.md) or [SQL](sql.md), not when the app closes.
+
 ## Camera, sensors: Kotlin plugins
 
 What only Android's API gives is written in Kotlin, in an `android/` directory of any Python package: your

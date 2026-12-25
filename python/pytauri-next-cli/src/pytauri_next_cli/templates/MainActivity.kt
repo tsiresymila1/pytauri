@@ -13,7 +13,7 @@ import androidx.core.view.WindowInsetsCompat
 private val BACKGROUND: String? = {{color}}
 private const val EDGE_TO_EDGE = {{edge_to_edge}}
 
-class MainActivity : TauriActivity() {
+class MainActivity : HostActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)

@@ -126,12 +126,19 @@ jobs:
           script: |
             uv run --with "$CLI" pytauri-next android run --release --no-logs
             sleep 20
+            # Android creates the activity again: opened again, then the style of the bars
+            adb shell input keyevent BACK
+            sleep 5
+            adb shell am start -n com.example.app/pytauri.host.MainActivity
+            sleep 15
+            adb shell cmd overlay enable --user 0 com.android.internal.systemui.navbar.threebutton
+            sleep 20
             adb logcat -d -v time > full.txt
             adb logcat -d -b crash | tail -80
             adb logcat -d -v brief python:V pytauri:V AndroidRuntime:E '*:S' | tee log.txt
             adb exec-out screencap -p > screen.png
             grep -q "Python started" log.txt
-            ! grep -q "python exited\|Traceback\|FATAL" log.txt
+            ! grep -q "failed\|Traceback\|FATAL" log.txt
             adb shell pidof com.example.app
 
       - uses: actions/upload-artifact@v4
