@@ -1,8 +1,8 @@
 name: Demo release (Scene Viewer)
 
 # Build Scene Viewer for Linux and Windows and put it in a draft release:
-#   git tag demo/scene-viewer/v0.3.0 && git push fork demo/scene-viewer/v0.3.0
-# No extra is in it: neither the reader of Datasmith files, under the GPLv3, nor the MCP server.
+#   git tag demo/scene-viewer/v0.4.0 && git push fork demo/scene-viewer/v0.4.0
+# No extra is in it: not the reader of Datasmith files, under the GPLv3.
 # Then add the .dmg built on a Mac, check, and publish. Never as "latest": the updates of
 # Video Downloader read the latest release.
 

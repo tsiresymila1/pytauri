@@ -1,7 +1,7 @@
 # Releasing Scene Viewer
 
 1. Set the version in `pyproject.toml` and `src-python/scene_viewer/app.toml`.
-2. `git tag demo/scene-viewer/v0.3.0 && git push fork demo/scene-viewer/v0.3.0`: the workflow
+2. `git tag demo/scene-viewer/v0.4.0 && git push fork demo/scene-viewer/v0.4.0`: the workflow
    builds and tests on Linux and Windows, and makes a draft with the notes below.
 3. On a Mac: `uv run pytauri-next build --smoke e2e/drive.py`, then add the `.dmg` to the draft.
 4. Check, and publish. Never as "latest".
@@ -10,14 +10,29 @@
 
 A viewer and a workshop for architects, made with Python and WebGPU.
 
+**New in 0.4**
+
+- A chat with the **AI agent** of your computer: Claude Code, Codex or OpenCode, with your own
+  account, models and skills. It makes, furnishes, lights and pictures buildings in the window.
+  Give it pictures, PDF, office files or a video
+- **ArchiCAD**: the window no longer freezes while a project is opened
+- **Rooms** that the file does not list are measured between the walls: area, size, perimeter
+  and height. With ArchiCAD, the texts of your plans name them
+- **Light**: lamps for the size and the use of each room, balconies and terraces included
+- Truer colours and materials, by the names of the surfaces of ArchiCAD; sand around the building
+
+**All that it does**
+
 - Open **IFC** buildings (ArchiCAD, Revit, Allplan...) and 3D models, or the project that is
-  open in ArchiCAD, in one click
+  open in ArchiCAD, in one click. This needs the free
+  [Tapir](https://github.com/ENZYME-APD/tapir-archicad-automation) add-on
 - Move, resize, copy and remove elements, give them other materials, furnish, plant, light
 - Weather, night, sun study; visits on foot; a street with neighbours and passers-by
 - Photos up to 4K, films, and a presentation board: a PDF with plans, elevations and a section
   at a true scale, and the quantities
-- A chat with the **AI agent** of your computer (Claude Code, Codex or OpenCode), which makes,
-  furnishes and pictures buildings in the window
+
+Rooms and quantities are measured on the shapes: check before you order anything. The chat was
+tried on macOS only so far.
 
 Not signed: on macOS, right-click the app and choose *Open* the first time; on Windows, *More
 info* then *Run anyway*. Linux needs WebKitGTK 4.1.
