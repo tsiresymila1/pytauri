@@ -533,6 +533,61 @@ def build_root(
     return out
 
 
+def dependencies(root: Path) -> list[str]:
+    """`[project] dependencies` of the app."""
+    data = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))
+    return [str(d) for d in data.get("project", {}).get("dependencies", [])]
+
+
+def new_packages(
+    requirements: list[str],
+    installed: Path,
+    out: Path,
+    abi: Abi,
+    *,
+    env: dict[str, str],
+    config: Settings,
+    wheels: list[Path],
+    pytauri_src: Path | None,
+) -> list[str] | None:
+    """Install in `out` the packages of `requirements` that `installed` does not have.
+
+    For `android dev`: `installed` is the site-packages of the APK. Returns their names, or
+    `None` if they need another APK, for their Kotlin.
+    """
+    if out.exists():
+        shutil.rmtree(out)
+    ours = [] if pytauri_src is None else [str(src_wheel(pytauri_src, abi))]
+    install(
+        [*requirements, *ours],
+        out,
+        abi,
+        env=env,
+        wheels=wheels,
+        index_urls=config.index_urls,
+    )
+    old = {p.name for p in installed.glob("*.dist-info")}
+    added: list[str] = []
+    keep: set[str] = set()
+    for info in sorted(out.glob("*.dist-info")):
+        if info.name in old:
+            continue
+        added.append(info.name.removesuffix(".dist-info").replace("-", " "))
+        for line in (info / "RECORD").read_text("utf-8").splitlines():
+            name = line.rsplit(",", 2)[0].strip('"')
+            if name.endswith("android/plugin.toml"):
+                return None
+            keep.add(name)
+        keep |= {p.relative_to(out).as_posix() for p in info.iterdir()}
+    for path in sorted(out.rglob("*"), reverse=True):
+        if path.is_file():
+            if path.relative_to(out).as_posix() not in keep:
+                path.unlink()
+        elif not any(path.iterdir()):
+            path.rmdir()
+    return added
+
+
 def stage(root: Path, abi: Abi, jni_libs: Path) -> None:
     """Put a Python root in the Gradle project, all of it as "libraries" of `abi`.
 

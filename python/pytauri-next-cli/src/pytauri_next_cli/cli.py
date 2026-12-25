@@ -34,8 +34,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
@@ -46,6 +46,7 @@ from watchfiles import watch
 
 from pytauri_next_cli import (
     _android_python,
+    _dev,
     android,
     capabilities,
     sidecar,
@@ -328,6 +329,79 @@ def is_config_file(path: Path, tauri_dir: Path) -> bool:
         return False
 
 
+def _free_port(project: Project) -> Project:
+    """The project, with another port for its dev server if its own is taken.
+
+    Without this, the app would show the page of the other project that uses it.
+    """
+    port = urlsplit(project.dev_url or "").port
+    if port is None or project.dev_url is None or project.before_dev is None:
+        return project
+    _free_dev_port(project.dev_url, project.before_dev.cwd)
+    for _ in range(10):  # the one just stopped may take a moment
+        if not _dev.port_in_use(port):
+            return project
+        time.sleep(0.1)
+    moved = _dev.move_port(project.dev_url, project.before_dev.script, port)
+    if moved is None:
+        raise CliError(
+            f"port {port} (`devUrl` in app.toml) is used by another program: stop it, or "
+            "name another port in `devUrl` and `beforeDevCommand`"
+        )
+    url, script = moved
+    _log(f"port {port} is used by another program: using {url}")
+    return replace(
+        project, dev_url=url, before_dev=replace(project.before_dev, script=script)
+    )
+
+
+def _start_frontend(project: Project) -> subprocess.Popen[Any] | None:
+    """Run `beforeDevCommand`."""
+    if project.before_dev is None:
+        return None
+    _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
+    # a pipe that stays open, and closes with us, even killed: Vite then stops too. Not the
+    # terminal, whose keys are ours
+    return _spawn(
+        project.before_dev.script, project.before_dev.cwd, stdin=subprocess.PIPE
+    )
+
+
+_DEPENDENCIES = ("pyproject.toml", "uv.lock")
+
+
+def _sync(project: Project) -> None:
+    """After `uv add` changed the project: wait for the end of the installation."""
+    uv = shutil.which("uv")
+    lock = project.root / "uv.lock"
+    if uv and lock.is_file() and not os.environ.get("UV_NO_SYNC"):
+        # it waits for the lock of the project, then has nothing left to do
+        cmd = [uv, "sync", "--inexact", "--quiet"]
+        subprocess.run(cmd, cwd=project.root, check=False)
+
+
+def _broken(paths: Iterable[Path]) -> bool:
+    """Whether one of the `.py`, `.toml` or `.json` cannot be parsed: says where."""
+    for path in paths:
+        try:
+            if path.suffix == ".py":
+                compile(path.read_bytes(), str(path), "exec", dont_inherit=True)
+            elif path.suffix == ".toml":
+                _toml(path.read_text("utf-8"))
+            elif path.suffix == ".json":
+                json.loads(path.read_text("utf-8"))
+        except OSError:
+            continue  # deleted
+        except (SyntaxError, ValueError) as e:
+            line = getattr(e, "lineno", None)
+            where = f"{path}:{line}" if line else str(path)
+            _log(
+                f"{where}: {getattr(e, 'msg', e)}. The app goes on with the previous code"
+            )
+            return True
+    return False
+
+
 def _runner_cmd(project: Project) -> list[str]:
     """The command running the app in dev: in a dev `.app` on macOS (see `_macos_dev_app`)."""
     if sys.platform == "darwin":
@@ -398,6 +472,8 @@ def _macos_dev_app(project: Project) -> Path | None:
     info = {
         "CFBundleExecutable": product,
         "CFBundleIdentifier": identifier,
+        # the window is often behind the editor: macOS would slow it down
+        "NSAppSleepDisabled": True,
         "CFBundleName": product,
         "CFBundleDisplayName": product,
         "CFBundlePackageType": "APPL",
@@ -410,38 +486,39 @@ def _macos_dev_app(project: Project) -> Path | None:
     return exe
 
 
-def _free_dev_port(dev_url: str) -> None:
-    """Stop a dev server left behind by a previous run that was killed (its parent is gone, PPID 1).
+def _free_dev_port(dev_url: str, cwd: Path) -> None:
+    """Stop the dev server of this project that a killed `dev` left behind.
 
-    Only orphaned `node` processes whose command mentions vite or npm are stopped: a live
-    server of another run is never touched, and the port is then reported as busy.
+    Only a server that was started in `cwd`, and whose `dev` is gone: one of another project,
+    or started by hand, is never touched.
     """
     port = urlsplit(dev_url).port
-    if port is None or sys.platform == "win32":
+    if port is None or sys.platform == "win32" or shutil.which("lsof") is None:
         return
-    try:
-        pids = subprocess.run(
-            ["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.split()
-    except FileNotFoundError:
-        return
-    for pid in pids:
-        info = subprocess.run(
-            ["ps", "-o", "ppid=,command=", "-p", pid],
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
-        ppid, _, command = info.partition(" ")
-        if ppid.strip() == "1" and ("vite" in command or "npm" in command):
-            _log(f"stopping the dev server left behind on port {port} (pid {pid})")
-            try:
-                os.kill(int(pid), 15)
-            except (ProcessLookupError, ValueError):
-                pass
+
+    def output(*cmd: str) -> str:
+        return subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
+
+    for found in output("lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN").split():
+        directory = output("lsof", "-a", "-p", found, "-d", "cwd", "-Fn")
+        if f"n{cwd.resolve()}" not in directory.splitlines():
+            continue
+        pid, group = found, ""  # npm runs sh, that runs vite: up to the first one
+        while True:
+            parent, _, command = (
+                output("ps", "-o", "ppid=,command=", "-p", pid).strip().partition(" ")
+            )
+            if re.search(r"pytauri-next\S* (android )?dev", command) or not re.search(
+                r"node|npm|yarn|bun|vite|\bsh\b", command
+            ):
+                break  # a terminal, or `pytauri-next dev`: it is in use
+            group = pid
+            if parent == "1":
+                _log(f"stopping the dev server left behind on port {port}")
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(os.getpgid(int(group)), signal.SIGTERM)
+                break
+            pid = parent
 
 
 def dev(  # noqa: C901, PLR0912, PLR0915
@@ -455,6 +532,8 @@ def dev(  # noqa: C901, PLR0912, PLR0915
     args: list[str] | None = None,
 ) -> int:
     """Run the app with the frontend dev server; hot reload `.py`, restart on config."""
+    if project.before_dev is None or not project.before_dev.wait:
+        project = _free_port(project)
     frontend = None
     runner: subprocess.Popen[str] | None = None
 
@@ -467,10 +546,8 @@ def dev(  # noqa: C901, PLR0912, PLR0915
         if project.ts_client is not None and gen_ts(project) != 0:
             _log("warning: the TypeScript client was not generated")
         if project.before_dev is not None:
-            if project.dev_url is not None:
-                _free_dev_port(project.dev_url)
-            _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
-            frontend = _spawn(project.before_dev.script, project.before_dev.cwd)
+            frontend = _start_frontend(project)
+            assert frontend is not None
             if project.before_dev.wait:
                 if frontend.wait() != 0:
                     raise CliError("beforeDevCommand failed")
@@ -517,49 +594,78 @@ def dev(  # noqa: C901, PLR0912, PLR0915
             return runner.wait()
         mode = "cold restart" if cold else "hot reload"
         _log(f"watching {project.root} ({mode} on .py, cold restart on app config)")
+        _log(_dev.HELP)
 
         def interesting(_change: object, path: str) -> bool:
             p = Path(path)
             if _IGNORED_DIRS.intersection(p.parts):
                 return False
-            return p.suffix == ".py" or is_config_file(p, project.tauri_dir)
+            return (
+                p.suffix == ".py"
+                or is_config_file(p, project.tauri_dir)
+                or (p.parent == project.root and p.name in _DEPENDENCIES)
+            )
 
-        watch_dirs = {project.root, project.tauri_dir}
-        for changes in watch(
-            *watch_dirs,
-            watch_filter=interesting,
-            yield_on_timeout=True,
-            rust_timeout=500,
-        ):
-            if runner is not None:
-                code = runner.poll()
-                if code is not None:
-                    if code == 0:  # the window was closed: the dev session ends
-                        _log("app closed")
-                        return 0
-                    # a Python error: keep watching, the next saved file restarts the app
-                    _log(
-                        f"app crashed (exit code {code}): fix the error, save a file to restart"
-                    )
-                    runner = None
-            if not changes:
-                continue
-            paths = sorted({Path(p) for _, p in changes})
-            if (
-                runner is None
-                or cold
-                or any(is_config_file(p, project.tauri_dir) for p in paths)
+        waiting: set[Path] = set()  # changed, but not running yet: an error to fix
+        with _dev.Keys().listen() as keys:
+            for changes in watch(
+                project.root,
+                project.tauri_dir,
+                watch_filter=interesting,
+                yield_on_timeout=True,
+                rust_timeout=300,
             ):
-                _log("restarting: " + ", ".join(p.name for p in paths))
-                _stop(runner)
-                runner = start()
-            else:
-                assert runner.stdin is not None
-                try:
-                    runner.stdin.write(json.dumps([str(p) for p in paths]) + "\n")
-                    runner.stdin.flush()
-                except BrokenPipeError:
-                    pass
+                key = keys.pop()
+                if key == "q":
+                    return 0
+                if key == "h":
+                    _log(_dev.HELP)
+                if frontend is not None and frontend.poll() is not None:
+                    _log(f"the dev server stopped (exit code {frontend.returncode})")
+                    frontend = None
+                if runner is not None:
+                    code = runner.poll()
+                    if code is not None:
+                        if code == 0:  # the window was closed: the dev session ends
+                            _log("app closed")
+                            return 0
+                        # a Python error: keep watching, the next saved file restarts the app
+                        _log(
+                            f"app crashed (exit code {code}): fix the error, save a file to restart"
+                        )
+                        runner = None
+                waiting |= {Path(p) for _, p in changes}
+                if key != "r" and (not changes or _broken(waiting)):
+                    continue
+                paths, waiting = sorted(waiting), set()
+                dependencies = [p for p in paths if p.name in _DEPENDENCIES]
+                if (
+                    key == "r"
+                    or runner is None
+                    or cold
+                    or dependencies
+                    or any(is_config_file(p, project.tauri_dir) for p in paths)
+                ):
+                    if dependencies:
+                        _sync(project)
+                    what = ", ".join(sorted({p.name for p in paths}))
+                    _log(f"restarting: {what}" if what else "restarting")
+                    _stop(runner)
+                    if frontend is None and not (
+                        project.before_dev is None or project.before_dev.wait
+                    ):
+                        frontend = _start_frontend(project)
+                        if project.dev_url is not None:
+                            _wait_for_url(project.dev_url, frontend, timeout=120)
+                    runner = start()
+                else:
+                    assert runner.stdin is not None
+                    try:
+                        line = json.dumps([str(p) for p in paths])
+                        runner.stdin.write(line + "\n")
+                        runner.stdin.flush()
+                    except BrokenPipeError:
+                        pass
         return 0
     except KeyboardInterrupt:
         return 130
@@ -1683,25 +1789,52 @@ def _android_ensure_apk(
     *,
     rebuild: bool = False,
 ) -> None:
-    """Build and install the debug APK, unless the one on the device is up to date."""
-    stamp = project.target / "android" / f"dev-{device.serial}.json"
+    """Bring the debug APK of the device up to date, or only the packages next to it."""
+    target = device.target()
+    work = project.target / "android"
+    stamp = work / f"dev-{device.serial}.json"
+    config = _android_python.settings(project.root)
+    requirements = _android_python.dependencies(project.root)
 
-    def current() -> list[str]:
+    def current() -> list[Any]:
         fingerprint = android.build_fingerprint(
             project.root, project.tauri_dir, args.wheels, src
         )
         return [fingerprint, device.installed_at()]
 
     installed = json.loads(stamp.read_text("utf-8")) if stamp.is_file() else None
-    if not rebuild and installed == current():
-        _log("the installed APK is up to date")
-        return
-    out = _android_build(
-        project, args, src, [device.target()], release=False, aab=False
-    )
+    site = work / target / "lib" / "python3.14" / "site-packages"
+    if (
+        not rebuild
+        and installed is not None
+        and installed[:2] == current()
+        and site.is_dir()
+    ):
+        if installed[2:] == [requirements]:
+            _log("the installed APK is up to date")
+            return
+        _log("the dependencies changed: installing them for Android")
+        added = _android_python.new_packages(
+            requirements,
+            site,
+            work / "dev-site",
+            android.ABIS[target],
+            env=android.sdk_env(),
+            config=config,
+            wheels=[*args.wheels, android.CACHE / "wheels"],
+            pytauri_src=src,
+        )
+        if added is not None:
+            android.push_packages(device, work / "dev-site")
+            _log("on the device: " + (", ".join(added) or "nothing new"))
+            stamp.write_text(json.dumps([*installed[:2], requirements]), "utf-8")
+            return
+        _log("one of them needs another APK")
+    out = _android_build(project, args, src, [target], release=False, aab=False)
     device.install(out)
+    android.push_packages(device, None)
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(json.dumps(current()), "utf-8")
+    stamp.write_text(json.dumps([*current(), requirements]), "utf-8")
 
 
 def _android_dev(  # noqa: C901, PLR0912, PLR0915
@@ -1717,11 +1850,14 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
     """
     if project.dev_url is None:
         raise CliError("`android dev` needs `build.devUrl` in app.toml")
-    port = urlsplit(project.dev_url).port
-    if port is None:
+    if urlsplit(project.dev_url).port is None:
         raise CliError(f"no port in devUrl {project.dev_url}")
     package_dir = _android_package_dir(project)
     _android_ensure_apk(project, args, src, device, rebuild=args.rebuild)
+    project = _free_port(project)
+    dev_url = project.dev_url
+    assert dev_url is not None
+    port = urlsplit(dev_url).port
 
     frontend = logs = None
     ended = threading.Event()  # the app's Python side is over
@@ -1729,79 +1865,137 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
     def on_exit(code: int) -> None:
         ended.set()
         what = "app closed" if code == 0 else f"app crashed (exit code {code})"
-        _log(f"{what}: save a file to start it again, Ctrl+C to stop")
+        _log(f"{what}: save a file or press r to start it again, q to stop")
 
     def on_sigterm(_signum: int, _frame: object) -> None:
         raise KeyboardInterrupt  # run the cleanup below
 
     env = {
         "PYTAURI_NEXT_APP": project.app,
-        "PYTAURI_NEXT_DEV_URL": project.dev_url,
+        "PYTAURI_NEXT_DEV_URL": dev_url,
         "PYTAURI_NEXT_DEV": "1",
     }
 
     def start() -> None:
+        nonlocal logs, frontend
+        if project.before_dev is not None and (
+            frontend is None or frontend.poll() is not None
+        ):
+            frontend = _start_frontend(project)
+            _log(f"waiting for {dev_url}")
+            _wait_for_url(dev_url, frontend, timeout=120)
+        # `localhost:<port>` on the device is the dev server of this computer; forgotten
+        # by a device that was unplugged
+        device.run("reverse", f"tcp:{port}", f"tcp:{port}")
         device.stop()
         android.push_dev(device, package_dir, env)
         ended.clear()
+        if logs is None or logs.poll() is not None:
+            logs = _android_logs(device, on_exit)
         device.restart()
 
+    def native(path: Path) -> bool:
+        return path.suffix == ".kt" or path.parent.name == "android"
+
+    def interesting(_change: object, path: str) -> bool:
+        p = Path(path)
+        if p.parent == project.root:
+            return p.name == "pyproject.toml"
+        if package_dir not in p.parents or _IGNORED_DIRS.intersection(p.parts):
+            return False
+        parts = p.relative_to(package_dir).parts
+        # not the built page, nor what editors write next to a file
+        return (
+            parts[0] != "frontend"
+            and not p.name.startswith(".")
+            and p.suffix not in _TEMPORARY
+        )
+
+    def apply(paths: list[Path], key: str | None) -> None:
+        """Bring the app up to date; raises if it cannot."""
+        config = [p for p in paths if is_config_file(p, project.tauri_dir)]
+        dependencies = any(p.name in _DEPENDENCIES for p in paths)
+        kotlin = any(native(p) for p in paths)
+        if config or dependencies or kotlin or key == "b":
+            _android_ensure_apk(project, args, src, device, rebuild=key == "b")
+        cold = key or config or dependencies or kotlin or args.cold
+        if cold or ended.is_set() or not device.running():
+            what = ", ".join(sorted({p.name for p in paths}))
+            _log(f"restarting: {what}" if what else "restarting")
+            start()
+        else:
+            android.push_changes(device, package_dir, paths)
+        if any(p.suffix == ".py" for p in paths) and project.ts_client is not None:
+            gen_ts(project)
+
     signal.signal(signal.SIGTERM, on_sigterm)
+    help_keys = f"{_dev.HELP}   b: build the APK again"
     try:
         if project.ts_client is not None and gen_ts(project) != 0:
             _log("warning: the TypeScript client was not generated")
-        if project.before_dev is not None:
-            _free_dev_port(project.dev_url)
-            _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
-            frontend = _spawn(project.before_dev.script, project.before_dev.cwd)
-        _log(f"waiting for {project.dev_url}")
-        _wait_for_url(project.dev_url, frontend, timeout=120)
-        # `localhost:<port>` on the device is the dev server of this computer
-        device.run("reverse", f"tcp:{port}", f"tcp:{port}")
-        logs = _android_logs(device, on_exit)
         start()
         mode = "cold restart" if args.cold else "hot reload"
         _log(f"started {device.package} on {device.serial}")
         _log(f"watching {package_dir} ({mode} on .py, cold restart on app config)")
+        _log(help_keys)
 
-        def interesting(_change: object, path: str) -> bool:
-            p = Path(path)
-            if "__pycache__" in p.parts:
-                return False
-            return (
-                p.suffix == ".py" or native(p) or is_config_file(p, project.tauri_dir)
-            )
-
-        def native(path: Path) -> bool:
-            return path.suffix == ".kt" or path.name == "plugin.toml"
-
-        for changes in watch(package_dir, watch_filter=interesting):
-            paths = sorted({Path(p) for _, p in changes})
-            if any(native(p) for p in paths):
-                _log("Kotlin changed: building the APK again")
-                try:
-                    _android_ensure_apk(project, args, src, device)
-                except (AndroidError, CliError) as e:
-                    _log(f"{e}: fix it and save again")
+        waiting: set[Path] = set()  # changed, but not on the device yet
+        lost = False
+        with _dev.Keys().listen() as keys:
+            for changes in watch(
+                project.root,
+                package_dir,
+                watch_filter=interesting,
+                yield_on_timeout=True,
+                rust_timeout=300,
+            ):
+                key = keys.pop()
+                if key == "q":
+                    return 0
+                if key == "h":
+                    _log(help_keys)
+                if key not in ("r", "b"):
+                    key = None
+                waiting |= {Path(p) for _, p in changes}
+                if not lost and logs is not None and logs.poll() is not None:
+                    lost = not device.connected()
+                    if lost:
+                        _log(
+                            f"{device.serial} is gone: plug it again, the app will restart"
+                        )
+                    else:  # adb was restarted
+                        logs = _android_logs(device, on_exit)
+                if lost:
+                    if not device.connected():
+                        continue
+                    lost, key = False, key or "r"
+                    _log(f"{device.serial} is back")
+                if key is None and (not waiting or not changes or _broken(waiting)):
                     continue
-            cold = args.cold or any(p.suffix != ".py" for p in paths)
-            if cold or ended.is_set() or not device.running():
-                _log("restarting: " + ", ".join(p.name for p in paths))
-                start()
-            else:
-                android.push_changes(device, package_dir, paths)
-            if project.ts_client is not None and gen_ts(project) != 0:
-                _log("the TypeScript client was not updated")
+                try:
+                    apply(sorted(waiting), key)
+                    waiting.clear()
+                except (AndroidError, CliError) as e:
+                    lost = not device.connected()
+                    _log(
+                        f"{device.serial} is gone: plug it again, the app will restart"
+                        if lost
+                        else f"{e}\n  Fix it and save again, or press r"
+                    )
         return 0
     except KeyboardInterrupt:
         return 130
     finally:
-        if logs is not None:  # started: the app runs what is in its APK again
+        # started: the app runs what is in its APK again
+        if logs is not None and device.connected():
             device.stop()
             device.end_dev()
             device.run("reverse", "--remove", f"tcp:{port}", check=False)
         _stop(logs)
         _stop(frontend)
+
+
+_TEMPORARY = {".swp", ".swx", ".tmp", ".bak", ".pyc", ".orig"}
 
 
 def _capability_command(tauri_dir: Path, args: argparse.Namespace) -> int:

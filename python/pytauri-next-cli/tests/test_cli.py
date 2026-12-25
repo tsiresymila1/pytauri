@@ -1,4 +1,3 @@
-import importlib
 import json
 import os
 import subprocess
@@ -9,7 +8,6 @@ from typing import Any
 
 import pytest
 from pytauri_next_cli._gents import events_client, events_schema
-from pytauri_next_cli._runner import hot_reload
 from pytauri_next_cli.bundle import (
     _prune,  # pyright: ignore[reportPrivateUsage]
     sitecustomize_source,
@@ -21,36 +19,6 @@ from pytauri_next_cli.tools import ToolError, add_plugin, remove_plugin
 
 class Registry(UserDict[str, Any]):
     """Stand-in for `pytauri.ipc.Commands`."""
-
-
-def test_hot_reload_keeps_live_registry(tmp_path: Path, monkeypatch: Any) -> None:
-    monkeypatch.setattr(sys, "modules", dict(sys.modules))
-    monkeypatch.syspath_prepend(str(tmp_path))
-    # the registry class must survive the reload, like `pytauri.ipc.Commands`
-    monkeypatch.setitem(sys.modules, "registry_mod", type(sys)("registry_mod"))
-    sys.modules["registry_mod"].Registry = Registry  # type: ignore[attr-defined]
-
-    app = tmp_path / "hot_app.py"
-    app.write_text(
-        "from registry_mod import Registry\n"
-        "commands = Registry()\n"
-        "commands['greet'] = lambda: 'v1'\n"
-    )
-    hot_app = importlib.import_module("hot_app")
-
-    live = hot_app.commands
-    app.write_text(
-        "from registry_mod import Registry\n"
-        "commands = Registry()\n"
-        "commands['greet'] = lambda: 'v2'\n"
-        "commands['added'] = lambda: 'new'\n"
-    )
-    assert hot_reload([app], (Registry,)) == ["hot_app"]
-    assert hot_app.commands is live  # same object the invoke handler holds
-    assert live["greet"]() == "v2"
-    assert live["added"]() == "new"
-
-    assert hot_reload([tmp_path / "not_imported.py"], (Registry,)) == []
 
 
 def test_is_config_file(tmp_path: Path) -> None:

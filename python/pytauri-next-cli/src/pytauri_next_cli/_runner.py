@@ -5,15 +5,12 @@ Started by the CLI as `python -m pytauri_next_cli._runner` with:
 - `PYTAURI_NEXT_APP`: the entry point, `module:function`
 - `PYTAURI_NEXT_DEV_URL`: the frontend dev server, used as `frontendDist`
 
-It reads lists of changed `.py` files (one JSON array per line) on stdin and
-hot reloads them: the modules are re-executed with `importlib.reload`, then
-every `Commands` registry of a reloaded module gets the new handlers while
-staying the same object. `Commands` looks handlers up at invoke time, so the
-running app, its windows and the frontend state are kept.
+It reads lists of changed `.py` files (one JSON array per line) on stdin, and hot reloads
+them (see `_hot_reload`): the running app, its windows and the frontend state are kept.
 
-The other module globals start again from the module's code. A module that holds
-state (a connection, a cache) defines `__hot_reload__(previous)` to take it back:
-it is called after the reload with the globals as they were before.
+The names of a module keep their value when their code did not change. A module can also do
+it by hand, or close what was replaced, in `__hot_reload__(previous)`: it is called after the
+reload with the globals as they were before.
 """
 
 from __future__ import annotations
@@ -21,118 +18,19 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import signal
 import sys
 import threading
 import traceback
-from collections import UserDict
-from collections.abc import Iterable
 from pathlib import Path
-from types import ModuleType
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any
 
-__all__ = ["hot_reload"]
+if TYPE_CHECKING:
+    from pytauri_next_cli._hot_reload import Reloader
 
 
 def _log(msg: str) -> None:
     print(f"\033[35m[pytauri-next]\033[0m {msg}", file=sys.stderr, flush=True)
-
-
-def _modules_for(paths: Iterable[Path]) -> list[ModuleType]:
-    wanted = {p.resolve() for p in paths}
-    found: list[ModuleType] = []
-    for mod in list(sys.modules.values()):
-        file = getattr(mod, "__file__", None)
-        if file and Path(file).resolve() in wanted:
-            found.append(mod)
-    return found
-
-
-def _take_commands(
-    mod: ModuleType, live_types: tuple[type[UserDict[Any, Any]], ...]
-) -> list[tuple[UserDict[Any, Any], dict[Any, Any]]]:
-    """Unregister the commands defined in `mod`, whose reload registers them again.
-
-    A registry is often created in one module (`registry.py`) and filled by others
-    (`api/track.py`): without this, `@commands.command()` refuses a name it already has.
-    Returns the registries concerned, with their content before.
-    """
-    if not live_types:
-        return []
-    registries = {
-        id(value): value
-        for module in list(sys.modules.values())
-        for value in list(getattr(module, "__dict__", {}).values())
-        if isinstance(value, live_types)
-    }
-    taken: list[tuple[UserDict[Any, Any], dict[Any, Any]]] = []
-    for registry in registries.values():
-        content = dict(registry.data)
-        own = [
-            name
-            for name, command in content.items()
-            if getattr(getattr(command, "handler", None), "__module__", None)
-            == mod.__name__
-        ]
-        if own:
-            taken.append((registry, content))
-        for name in own:
-            del registry.data[name]
-            # `Commands(experimental_gen_ts=True)`: the recorded types, for gen-ts
-            recorded: dict[Any, Any] | None = getattr(
-                registry, "_experimental_gen_ts", None
-            )
-            if recorded is not None:
-                recorded.pop(name, None)
-    return taken
-
-
-def hot_reload(
-    paths: Iterable[Path], live_types: tuple[type[UserDict[Any, Any]], ...]
-) -> list[str]:
-    """Reload the modules of `paths`, keeping instances of `live_types` alive.
-
-    For each module attribute that was an instance of `live_types` before the
-    reload, the old instance is refilled with the new instance's content and put
-    back, so references held elsewhere (e.g. an invoke handler) see the new code.
-
-    Returns the names of the reloaded modules. Raises if a module fails to reload;
-    modules reloaded before the failure stay reloaded.
-    """
-    reloaded: list[str] = []
-    for mod in _modules_for(paths):
-        live: dict[str, UserDict[Any, Any]] = {
-            k: v for k, v in vars(mod).items() if isinstance(v, live_types)
-        }
-        previous = dict(vars(mod))
-        taken = _take_commands(mod, live_types)
-        try:
-            importlib.reload(mod)
-        except BaseException:
-            for registry, content in taken:  # the previous code goes on
-                registry.data.clear()
-                registry.data.update(content)
-            raise
-        for name, old in live.items():
-            new: object = getattr(mod, name, None)
-            if new is not old and isinstance(new, type(old)):
-                old.data.clear()
-                old.data.update(cast("UserDict[Any, Any]", new).data)
-                # `Commands(experimental_gen_ts=True)`: the recorded types, for gen-ts
-                recorded: object = getattr(
-                    cast("object", new), "_experimental_gen_ts", None
-                )
-                if recorded is not None:
-                    old.__dict__["_experimental_gen_ts"] = recorded
-                setattr(mod, name, old)
-        hook = vars(mod).get("__hot_reload__")
-        if callable(hook):
-            try:
-                hook(previous)
-            except Exception:
-                traceback.print_exc()
-                _log(f"`{mod.__name__}.__hot_reload__` failed: its state starts empty")
-        reloaded.append(mod.__name__)
-    return reloaded
 
 
 def _merge(target: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
@@ -187,22 +85,45 @@ def _regen_ts_client() -> None:
         _log("could not update the TypeScript client")
 
 
-def _watch_stdin() -> None:
-    from pytauri.ipc import Commands  # noqa: PLC0415
-
+def _watch_stdin(reloader: Reloader, app: str) -> None:
     for line in sys.stdin:
         paths = [Path(p) for p in json.loads(line)]
         try:
-            names = hot_reload(paths, (Commands,))
+            result = reloader.reload(paths)
+        except SyntaxError as e:
+            traceback.print_exception(type(e), e, None)
+            _log("still running the previous code")
+            continue
         except Exception:
             traceback.print_exc()
-            _log("hot reload failed, still running the previous code")
+            _log("hot reload failed, still running the previous code (r: restart)")
             continue
-        if names:
-            _log("hot reloaded " + ", ".join(names))
-            _regen_ts_client()
-        else:
-            _log("changed files are not imported by the app, nothing to reload")
+        for warning in result.warnings:
+            _log(f"warning: {warning}")
+        if not result.modules:
+            _log("nothing to reload: " + ", ".join(p.name for p in paths))
+            continue
+        _log("hot reloaded " + ", ".join(result.modules))
+        restarted = _restart_background(result.replaced)
+        if restarted:
+            _log("restarted the background tasks " + ", ".join(restarted))
+        module, _, function = app.partition(":")
+        main = getattr(sys.modules.get(module), function, None)
+        if any(new is main for new in result.replaced.values()):
+            _log(
+                f"`{function}` already ran: press r to restart the app with the new one"
+            )
+        _regen_ts_client()
+    # the pipe is closed: `dev` was killed, and cannot stop us
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+def _restart_background(replaced: dict[Any, Any]) -> list[str]:
+    """`run(background=[...])`: start the new code of the tasks, instead of the old one."""
+    from pytauri_wheel import lib  # noqa: PLC0415
+
+    restart = getattr(lib, "restart_background", None)  # pytauri-next-wheel >= 0.9.18
+    return [] if restart is None else restart(replaced)
 
 
 def _listen_for_debugger(port: int) -> None:
@@ -238,7 +159,13 @@ def main() -> int:
 
     module_name, _, func_name = app.partition(":")
     func = getattr(importlib.import_module(module_name), func_name)
-    threading.Thread(target=_watch_stdin, daemon=True).start()
+    from pytauri.ipc import Commands  # noqa: PLC0415
+
+    from pytauri_next_cli._hot_reload import Reloader  # noqa: PLC0415
+
+    reloader = Reloader((Commands,))
+    reloader.remember([module_name.partition(".")[0]])
+    threading.Thread(target=_watch_stdin, args=(reloader, app), daemon=True).start()
     # the app must run on the main thread (required by the macOS event loop)
     code = func()
     return code if isinstance(code, int) else 0

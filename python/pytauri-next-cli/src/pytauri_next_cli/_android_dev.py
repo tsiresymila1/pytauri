@@ -13,6 +13,7 @@ A debug build of the Android host runs `main.py` when it exists; a release build
 
 from __future__ import annotations
 
+import ctypes
 import importlib.util
 import json
 import os
@@ -48,12 +49,33 @@ class Changes:
                 yield json.dumps([str(p) for p in paths])
 
 
+def load_libraries(directory: Path) -> None:
+    """Load the libraries that the packages in `directory` share (`opt/lib/*.so`).
+
+    In an APK, Android finds them by their names; here, only if they are loaded already.
+    """
+    left = sorted(directory.glob("opt/lib/*.so"))
+    for _ in range(len(left)):  # some need the others
+        for path in list(left):
+            try:
+                ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
+                left.remove(path)
+            except OSError as e:
+                error = e
+        if not left:
+            return
+    if left:
+        print(f"{left[0].name}: {error}", file=sys.stderr)
+
+
 def main() -> int:
     """Run the app from `files/dev`, hot reloading what the CLI copies there."""
     root = Path(__file__).resolve().parent
     os.environ.update(json.loads((root / "env.json").read_text("utf-8")))
     os.chdir(root)
-    sys.path.insert(0, str(root))
+    # the packages added since the APK was built, before those in it
+    sys.path[:0] = [str(root), str(root.parent / "dev-site")]
+    load_libraries(root.parent / "dev-site")
     changes = root / "changes"
     changes.touch()
     sys.stdin = Changes(changes)  # type: ignore[assignment] # pyright: ignore[reportAttributeAccessIssue]

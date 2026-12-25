@@ -77,7 +77,9 @@ except OSError as e:
 dev = HOME / "dev" / "main.py"
 if BACKGROUND:
     if DEBUG and dev.is_file():  # the code of `android dev`
-        sys.path.insert(0, str(dev.parent))
+        sys.path[:0] = [str(dev.parent), str(HOME / "dev-site")]
+        runner = runpy.run_path(str(dev), run_name="runner")
+        runner["load_libraries"](HOME / "dev-site")
     importlib.import_module(MODULE)  # declares the tasks
     sys.exit(importlib.import_module("pytauri_wheel.background").main())
 elif DEBUG and dev.is_file():  # `pytauri-next android dev`

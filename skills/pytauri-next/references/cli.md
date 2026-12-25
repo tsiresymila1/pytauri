@@ -33,7 +33,10 @@ closes: start it for the user, or in the background, rather than waiting on it.
 
 ## `dev`: state across hot reloads
 
-Changed modules are re-executed: their globals start again and `setup` does not run again.
-A module holding state defines `__hot_reload__(previous: dict)` and takes it back from
-`previous` (the globals before the reload). `dev` warns when a newer CLI or wheel is on
+Only the changed statements of a module run again, and what depends on them, also in the modules that
+import them: other globals keep their value. Running coroutines keep their old code, but the tasks of
+`run(background=[...])`, which restart. `r` + Enter on its standard input restarts the app (needed for
+`main()`, `setup`, `lifespan`), `q` stops it. A module can define `__hot_reload__(previous: dict)` to close
+what was replaced. A busy `devUrl` port is replaced by the next free one. After `uv add`, the app restarts
+by itself (on Android too, without building the APK). `dev` warns when a newer CLI or wheel is on
 PyPI (once a day; off with `PYTAURI_NEXT_NO_UPDATE_CHECK=1`).

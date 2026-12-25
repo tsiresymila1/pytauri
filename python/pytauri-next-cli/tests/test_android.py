@@ -152,17 +152,26 @@ def test_dev_files_and_changes_name_the_same_paths(tmp_path: Path) -> None:
     class Recorder:
         sent: ClassVar[list[tuple[str, bytes]]] = []
 
-        def run_as(self, script: str, data: bytes) -> None:
+        def run_as(self, script: str, data: bytes = b"") -> None:
             self.sent.append((script, data))
 
     gone = package / "gone.py"
     android.push_changes(
         cast("android.Device", Recorder()), package, [package / "api" / "a.py", gone]
     )
-    (_, archive), (_, line) = Recorder.sent
+    (deleted, _), (_, archive), (_, line) = Recorder.sent
+    assert deleted == "rm -rf files/dev/my_app/gone.py"
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         assert tar.getnames() == ["my_app/api/a.py"]
     assert json.loads(line) == ["my_app/api/a.py"]
+
+
+def test_the_archives_can_be_read_by_android() -> None:
+    name = "a/" * 80 + "x.py"  # longer than the 100 characters of the old format
+    data = android.tar({name: b"x"})
+    assert b"PaxHeader" not in data
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        assert archive.getnames() == [name]
 
 
 def test_changes_waits_for_whole_lines_and_drops_the_pyc(tmp_path: Path) -> None:
@@ -190,14 +199,19 @@ def test_fingerprint_ignores_the_python_of_the_app(tmp_path: Path) -> None:
     def fingerprint() -> str:
         return android.build_fingerprint(tmp_path, app, [], None)
 
-    (tmp_path / "pyproject.toml").write_text("a", "utf-8")
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text('[project]\ndependencies = ["a"]\n', "utf-8")
     before = fingerprint()
     (app / "app.py").write_text("x", "utf-8")
+    assert fingerprint() == before
+    # the packages go next to the APK, not in it
+    pyproject.write_text('[project]\ndependencies = ["a", "b"]\n', "utf-8")
     assert fingerprint() == before
     (app / "camera" / "android" / "Camera.kt").write_text("x", "utf-8")
     kotlin = fingerprint()
     assert kotlin != before
-    (tmp_path / "pyproject.toml").write_text("b", "utf-8")
+    # a plugin has permissions, and maybe Kotlin
+    (app / "app.toml").write_text("[plugins.camera]\n", "utf-8")
     assert fingerprint() != kotlin
 
 

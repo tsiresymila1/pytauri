@@ -32,14 +32,19 @@ An emulator that crawls draws in software: start it with `emulator -avd NAME -gp
 
 ## Hot reload
 
-`android dev` builds the APK once, then only when a dependency, a Kotlin file or the project changes.
+`android dev` builds the APK once. Then changes go to the device in a second or two, without another one:
 
 | You change | What happens |
 | --- | --- |
 | The frontend | Vite updates the page |
-| A `.py` | The module is reloaded; the page and its state stay |
+| A `.py` | [Hot reload](../reference/cli.md#hot-reload); the page and its state stay |
+| `uv add`, `uv remove` | The new packages are copied to the device, native ones too, and the app restarts |
 | `app.toml`, `capabilities/` | The app restarts |
-| Kotlin | The APK is built again, and the app restarts |
+| Kotlin, a new `[plugins.x]` | The APK is built again, and the app restarts |
+
+`r` restarts the app, `b` builds the APK again, `q` stops. If the phone is unplugged, `dev` waits for it.
+
+A [background service](phone.md#in-the-background) keeps the code it started with until the app restarts.
 
 ## Packages
 

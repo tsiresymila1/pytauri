@@ -18,6 +18,9 @@
   classes. Commands return their answer, and do not run on the main thread.
 - BREAKING (Android, experimental): `AndroidPlugin.call(on_event=)` is replaced by `stream()` and
   `listen()`; `request_permission()` takes the names of Android.
+- `pytauri-next dev` (needs pytauri-next-cli 0.9.11): a hot reload reaches the modules that import what
+  changed, keeps the state of the others, and restarts the background tasks; the app no longer sleeps
+  behind the editor on macOS.
 - Android: Back leaves the app running; the page is ready about 15% sooner.
 
 ### Fixed

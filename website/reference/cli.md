@@ -86,9 +86,19 @@ pytauri-next dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--
 
 | Change | Effect |
 |---|---|
-| `.py` file | hot reload: changed modules are re-imported in the running app and `Commands` get the new handlers |
+| `.py` file | [hot reload](#hot-reload): what changed runs again in the running app, in under a second |
 | `app.toml`, `capabilities/` | app restart |
+| `uv add`, `uv remove` | app restart, once the packages are installed |
 | frontend | handled by the dev server (HMR) |
+
+| Key | |
+|---|---|
+| `r` | restart the app, with an empty state |
+| `q`, `Ctrl+C` | stop the app and the dev server |
+| `h` | help |
+
+A file with a syntax error is not sent: the message gives the line, and the app goes on with the previous
+code. If the app crashes, saving a file starts it again.
 
 | Option | |
 |---|---|
@@ -99,22 +109,30 @@ pytauri-next dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--
 | `--debug [PORT]` | let a debugger attach (debugpy, port 5678); see [Debugging](../guide/debugging.md) |
 | `-- ARGS` | arguments for the app (`sys.argv[1:]`) |
 
-`Ctrl+C` stops the app and the dev server. Closing the app window stops `dev` too.
+Closing the app window stops `dev` too.
 
-If an earlier `dev` was killed and left its dev server on the `devUrl` port, the next run
-stops it first (macOS and Linux). Only an orphaned Vite or npm process is stopped.
+If another program uses the port of `devUrl`, the next free one is taken, for `devUrl` and in
+`beforeDevCommand`: several projects can run at the same time. A dev server of this project that a killed
+`dev` left behind is stopped first (macOS and Linux).
 
-A hot reload re-executes the changed modules, so their globals start again. A module that
-holds state (a database engine, a cache) takes it back with `__hot_reload__`, called after
-the reload with the globals as they were before:
+### Hot reload
+
+Only the statements that changed run again, and those that use them at module level: the other names of
+the module keep their value (a connection, a cache). The modules that import what changed get it too, and
+commands that use a changed model are registered again. If the new code fails, nothing changes.
+
+What is running ends with its old code. The tasks of `run(background=[...])` start again with the new
+one; for `main()`, `setup` and `lifespan`, press `r`.
+
+To close what a reload replaces, define `__hot_reload__`, called after it with the globals as they were:
 
 ```python
-engine = None  # opened by `setup`, which does not run again
+engine = create_engine(URL)
 
 
 def __hot_reload__(previous: dict) -> None:
-    global engine
-    engine = previous["engine"]
+    if previous["engine"] is not engine:  # the line above changed
+        previous["engine"].dispose()
 ```
 
 `dev` also says when a newer `pytauri-next-cli` or `pytauri-next-wheel` is out, with the

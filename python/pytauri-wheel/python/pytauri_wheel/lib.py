@@ -413,10 +413,13 @@ def _tauri_config(src_dir: Path, app_config: Mapping[str, Any]) -> dict[str, Any
     # the wheel is built with devtools, for `dev`: shipped apps get no web inspector
     # unless a window asks for it (`devtools = true` in `[[app.windows]]`)
     dev = os.environ.get("PYTAURI_NEXT_DEV") == "1"
+    # behind the editor, the page must go on: hot reload, timers (macOS 14)
+    throttling = {"backgroundThrottling": "disabled"} if dev else {}
     if "app" in config:
         app = config["app"] = dict(config["app"])
         app["windows"] = [
-            {"devtools": dev, **window} for window in app.get("windows", [])
+            {"devtools": dev, **throttling, **window}
+            for window in app.get("windows", [])
         ]
     enabled, _ = _enabled(app_config)
     # an empty table only enables the plugin: plugins without a config reject `{}`;
@@ -842,6 +845,27 @@ def _start_portal() -> tuple[BlockingPortal, threading.Thread]:
     return ready.result(), thread
 
 
+_restart: Optional[
+    tuple[dict[Any, CancelScope], Callable[[Background, Background], Any]]
+] = None
+
+
+def restart_background(replaced: Mapping[Any, Any]) -> list[str]:
+    """After a hot reload (`pytauri-next dev`): run the new code of the background tasks.
+
+    `replaced`: old function -> new function. Returns the names of the tasks concerned.
+    """
+    if _restart is None:
+        return []
+    running, restart = _restart
+    names: list[str] = []
+    for old, new in replaced.items():
+        if old in running:
+            names.append(getattr(new, "__name__", str(new)))
+            restart(old, new)
+    return names
+
+
 async def _supervise(
     background: Sequence[Background],
     handle: AppHandle,
@@ -854,15 +878,32 @@ async def _supervise(
     One task failing does not stop the others. The cancel scope given to `run` only
     covers the tasks: `lifespan` exits normally after them.
     """
+    global _restart
     started = False
+    loop = asyncio.get_running_loop()
+    scopes: dict[Any, CancelScope] = {}
+
+    async def run(task: Background) -> None:
+        with CancelScope() as scopes[task]:
+            await _guarded(task, handle)
+
     try:
         async with lifespan(handle) if lifespan is not None else nullcontext():
             with CancelScope() as scope:
                 started = True
                 task_status.started(scope)
                 async with create_task_group() as group:
+
+                    def restart(old: Background, new: Background) -> None:
+                        scopes.pop(old).cancel()
+                        group.start_soon(run, new)
+
                     for task in background:
-                        group.start_soon(_guarded, task, handle)
+                        group.start_soon(run, task)
+                    _restart = (
+                        scopes,
+                        lambda old, new: loop.call_soon_threadsafe(restart, old, new),
+                    )
     except Exception:
         if not started:
             raise  # entering `lifespan` failed: `run()` raises it

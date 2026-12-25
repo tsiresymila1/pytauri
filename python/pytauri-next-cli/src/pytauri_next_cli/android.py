@@ -873,6 +873,10 @@ class Device:
         """Stop the app."""
         self.run("shell", "am", "force-stop", self.package)
 
+    def connected(self) -> bool:
+        """Whether `adb` reaches it."""
+        return self.run("get-state", check=False).strip() == "device"
+
     def running(self) -> bool:
         """Whether the app has a process."""
         return bool(self.run("shell", "pidof", self.package, check=False).strip())
@@ -917,7 +921,8 @@ def app_files(package_dir: Path) -> list[Path]:
 def tar(files: dict[str, bytes]) -> bytes:
     """A tar archive of `files` (name -> content)."""
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w") as archive:
+    # not the default format, whose long names the `tar` of Android refuses
+    with tarfile.open(fileobj=buffer, mode="w", format=tarfile.GNU_FORMAT) as archive:
         for name, content in files.items():
             info = tarfile.TarInfo(name)
             info.size = len(content)
@@ -935,6 +940,7 @@ def dev_files(package_dir: Path, env: dict[str, str]) -> dict[str, bytes]:
         "changes": b"",
         "pytauri_next_cli/__init__.py": b"",
         "pytauri_next_cli/_runner.py": (here / "_runner.py").read_bytes(),
+        "pytauri_next_cli/_hot_reload.py": (here / "_hot_reload.py").read_bytes(),
     }
     for path in app_files(package_dir):
         files[path.relative_to(package_dir.parent).as_posix()] = path.read_bytes()
@@ -950,31 +956,46 @@ def push_dev(device: Device, package_dir: Path, env: dict[str, str]) -> None:
 
 
 def push_changes(device: Device, package_dir: Path, paths: list[Path]) -> None:
-    """Copy the changed `.py` files to the device, then tell the app to reload them."""
-    files = {
-        p.relative_to(package_dir.parent).as_posix(): p.read_bytes()
-        for p in paths
-        if p.is_file()
-    }
-    if not files:
-        return  # deleted: nothing to reload
-    device.run_as("tar -x -f - -C files/dev", data=tar(files))
-    device.run_as(
-        "cat >> files/dev/changes", data=(json.dumps(list(files)) + "\n").encode()
-    )
+    """Copy the changed files to the device, then tell the app to reload the `.py`."""
+
+    def name(path: Path) -> str:
+        return path.relative_to(package_dir.parent).as_posix()
+
+    files = {name(p): p.read_bytes() for p in paths if p.is_file()}
+    gone = [name(p) for p in paths if not p.exists()]
+    if gone:
+        quoted = " ".join(shlex.quote(f"files/dev/{n}") for n in gone)
+        device.run_as(f"rm -rf {quoted}")
+    if files:
+        device.run_as("tar -x -f - -C files/dev", data=tar(files))
+    modules = [n for n in files if n.endswith(".py")]
+    if modules:
+        line = json.dumps(modules) + "\n"
+        device.run_as("cat >> files/dev/changes", data=line.encode())
+
+
+def push_packages(device: Device, site: Path | None) -> None:
+    """Replace the packages that are not in the APK; `None`: the APK has them all."""
+    device.run_as("rm -rf files/dev-site && mkdir -p files/dev-site")
+    if site is not None:
+        files = {
+            p.relative_to(site).as_posix(): p.read_bytes()
+            for p in site.rglob("*")
+            if p.is_file()
+        }
+        device.run_as("tar -x -f - -C files/dev-site", data=tar(files))
 
 
 def build_fingerprint(
     root: Path, app_dir: Path, wheels: list[Path], pytauri_src: Path | None
 ) -> str:
-    """What the dev APK is built from, the app's own Python and frontend excepted.
+    """What the dev APK is built from, but the app's code, its frontend and its packages.
 
-    `android dev` copies the app's sources to the device: the APK is only built again
-    when a dependency, a Kotlin file, the host or pytauri itself (a checkout) changes.
+    `android dev` copies these to the device: the APK is only built again when a Kotlin
+    file, a plugin of `app.toml`, the Android project or pytauri itself (a checkout) changes.
     """
     host = root / HOST_DIR
-    paths = [root / "pyproject.toml", root / "uv.lock"]
-    paths += [host / "build.gradle.kts", host / "app" / "build.gradle.kts"]
+    paths = [host / "build.gradle.kts", host / "app" / "build.gradle.kts"]
     paths += sorted((host / "app" / "src" / "main" / "java").rglob("*.kt"))
     paths += sorted((host / "app" / "src" / "main" / "res").rglob("*"))
     paths += sorted(p for p in app_dir.rglob("*") if _is_native(p))
@@ -983,7 +1004,18 @@ def build_fingerprint(
     if pytauri_src is not None:
         paths += sorted((pytauri_src / SRC_WHEELS).glob("*.whl"))
         paths += sorted((pytauri_src / "python/pytauri/src").rglob("*.py"))
-    digest = hashlib.sha256()
+    config = app_config(app_dir) if (app_dir / "app.toml").is_file() else {}
+    windows = config.get("app", {}).get("windows", [])
+    used = {
+        **{
+            k: config.get(k)
+            for k in ("identifier", "productName", "version", "plugins")
+        },
+        "icon": config.get("bundle", {}).get("icon"),
+        "color": windows[0].get("backgroundColor") if windows else None,
+        "settings": str(settings(root)),
+    }
+    digest = hashlib.sha256(json.dumps(used, sort_keys=True, default=str).encode())
     for path in paths:
         if path.is_file() and "__pycache__" not in path.parts:
             digest.update(f"{path}\0".encode())
