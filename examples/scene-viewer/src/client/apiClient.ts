@@ -134,6 +134,16 @@ export async function chatAttach(
 }
 
 /**
+ * A file that was attached, large, as a data: URL.
+ */
+export async function chatLook(
+    body: Commands["chat_look"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_look"]["output"]> {
+    return await pyInvoke("chat_look", body, options);
+}
+
+/**
  * A file without a path, from the clipboard. It is the body, raw; `x-name`,
  * percent-encoded, is its name.
  */

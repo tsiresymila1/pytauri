@@ -1,5 +1,6 @@
 """Photos and videos: the page renders each picture, Python writes it, or makes an MP4."""
 
+import os
 import shutil
 import time
 from pathlib import Path
@@ -14,6 +15,8 @@ from scene_viewer.registry import commands
 from scene_viewer.services import photo
 from scene_viewer.services.video import Recorder
 
+DAY = 86_400  # seconds
+
 
 class ExportIn(BaseModel):
     fps: int = 30
@@ -23,9 +26,17 @@ class KeepIn(BaseModel):
     path: str  # where to put the film
 
 
+def _films(app_handle: AppHandle) -> Path:
+    """Of this app: another one that is open makes its own."""
+    return Path(Manager.path(app_handle).app_cache_dir()) / "films" / str(os.getpid())
+
+
 def _new_take(app_handle: AppHandle) -> Path:
-    folder = Path(Manager.path(app_handle).app_cache_dir()) / "films"
+    folder = _films(app_handle)
     folder.mkdir(parents=True, exist_ok=True)
+    for left in folder.parent.iterdir():  # by apps that were closed
+        if left != folder and time.time() - left.stat().st_mtime > DAY:
+            shutil.rmtree(left) if left.is_dir() else left.unlink(missing_ok=True)
     for old in folder.glob("*.mp4"):  # only the last one can still be kept
         old.unlink(missing_ok=True)
     return folder / f"{time.time_ns()}.mp4"  # a new name: the page keeps films by name
@@ -69,7 +80,7 @@ def export_finish() -> str:
 
 @commands.command()
 def film_keep(body: KeepIn, app_handle: AppHandle) -> str:
-    folder = Path(Manager.path(app_handle).app_cache_dir()) / "films"
+    folder = _films(app_handle)
     take = max(folder.glob("*.mp4"), default=None)
     if take is None:
         raise InvokeException("there is no film to keep")

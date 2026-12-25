@@ -1,6 +1,7 @@
 """The side of the agent: finds the app, opens it when needed, and asks it things."""
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -9,10 +10,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from scene_viewer.agent.place import FILE, data_dir
+from scene_viewer.agent.door import is_open
+from scene_viewer.agent.place import DOORS, FILE, VARIABLE, data_dir
 
 START = 90  # seconds for the app to open, the first time it is slow
-PATIENCE = 1800  # seconds: a long film
+PATIENCE = 7200  # seconds: a long film
 
 
 class AppError(Exception):
@@ -20,28 +22,31 @@ class AppError(Exception):
 
 
 class Link:
+    """To the app of the chat, when it says which one it is: never to another. Otherwise to
+    the last one that was opened, and to the same one as long as it is there."""
+
     def __init__(self, file: Path | None = None) -> None:
-        self.file = file or data_dir() / FILE
+        told = os.environ.get(VARIABLE)
+        self.own = file or (Path(told) if told else None)
+        self.file = self.own
 
     def ask(self, tool: str, **arguments: Any) -> Any:
         given = {k: v for k, v in arguments.items() if v is not None}
-        if not self._alive():
-            self._open()
+        if self.own:
+            if not is_open(self.own):
+                raise AppError("the window of this chat was closed")
+        elif not self.file or not is_open(self.file):
+            self.file = self._last() or self._open()
         return self._send(tool, given, PATIENCE)
 
-    def _alive(self, starting: bool = False) -> bool:
-        try:
-            self._send("source", {}, 8)
-        except AppError:
-            return True  # it answers, even to complain
-        except TimeoutError:
-            return not starting  # it is busy, with a large building: not another app
-        except (OSError, ValueError, KeyError):
-            return False
-        return True
+    def _last(self) -> Path | None:
+        files = (data_dir() / DOORS).glob(f"*/{FILE}")
+        opened = sorted(
+            (f for f in files if is_open(f)), key=lambda f: f.stat().st_mtime
+        )
+        return opened[-1] if opened else None
 
-    def _open(self) -> None:
-        self.file.unlink(missing_ok=True)
+    def _open(self) -> Path:
         subprocess.Popen(
             [sys.executable, "-m", "scene_viewer"],
             stdin=subprocess.DEVNULL,
@@ -52,11 +57,23 @@ class Link:
         end = time.monotonic() + START
         while time.monotonic() < end:
             time.sleep(0.5)
-            if self.file.exists() and self._alive(starting=True):
-                return
+            self.file = self._last()
+            if self.file and self._answers():
+                return self.file
         raise AppError("the app did not open")
 
+    def _answers(self) -> bool:
+        """The page is there: before that, it does not hear what is asked."""
+        try:
+            self._send("source", {}, 8)
+        except AppError:
+            return True  # even to complain
+        except (OSError, ValueError, KeyError):
+            return False
+        return True
+
     def _send(self, tool: str, arguments: dict[str, Any], seconds: float) -> Any:
+        assert self.file
         where = json.loads(self.file.read_text("utf-8"))
         request = urllib.request.Request(
             f"http://127.0.0.1:{where['port']}",

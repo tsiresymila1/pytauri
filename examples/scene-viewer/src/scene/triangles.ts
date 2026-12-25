@@ -7,7 +7,7 @@ import type { Viewer } from "./viewer";
 const CELL = 1; // metres, seen from above
 const WIDE = 900; // cells: a triangle over more than this is always looked at
 
-export type Obstacle = { distance: number; normal: THREE.Vector3 };
+export type Obstacle = { distance: number; normal: THREE.Vector3; element: number | null };
 
 export class Triangles {
   /** Nine numbers for each. */
@@ -61,13 +61,18 @@ export class Triangles {
     this.follow(from, direction, () => best, look);
     if (found < 0) return null;
     this.corners(found, a, b, c);
-    return { distance: best, normal: new THREE.Triangle(a, b, c).getNormal(new THREE.Vector3()) };
+    const normal = new THREE.Triangle(a, b, c).getNormal(new THREE.Vector3());
+    return { distance: best, normal, element: this.elements[found] };
   }
 
   /** Each triangle as three points, for those who need them all. */
-  each(use: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
+  each(
+    use: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void,
+    but?: ReadonlySet<number>,
+  ) {
     const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
     for (let i = 0; i < this.elements.length; i++) {
+      if (but?.has(this.elements[i] ?? -1)) continue;
       this.corners(i, a, b, c);
       use(a, b, c);
     }

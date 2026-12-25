@@ -95,11 +95,11 @@ export class Files {
 }
 
 /** A file, as a small card. */
-export function chipOf({ name, kind, size, pages, preview }: Attached): HTMLElement {
+export function chipOf({ path, name, kind, size, pages, preview }: Attached): HTMLElement {
   const chip = h("div", { className: "file", title: name });
   if (preview) {
     const image = h("img", { src: preview, alt: "" });
-    image.onclick = () => enlarge([preview], 0);
+    image.onclick = () => enlarge([preview], 0, () => api.chatLook({ path }));
     chip.append(image);
   } else chip.append(icon(ICONS[kind], 20));
   if (kind !== "image" || !preview) {

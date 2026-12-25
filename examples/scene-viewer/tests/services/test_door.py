@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from scene_viewer.agent import place
 from scene_viewer.agent.door import Door, Waiting
 from scene_viewer.agent.link import AppError, Link
 from scene_viewer.errors import SceneError
@@ -24,7 +25,7 @@ def _answer(tool: str, arguments: dict[str, Any]) -> Any:
 
 @pytest.fixture
 def door(tmp_path: Path) -> Iterator[Door]:
-    door = Door(tmp_path / "agent.json", _answer)
+    door = Door(tmp_path / "doors/1/door.json", _answer)
     door.open()
     yield door
     door.close()
@@ -62,3 +63,43 @@ def test_the_page_answers_the_right_request() -> None:
     assert waiting.ask(page, 5) == 2
     with pytest.raises(SceneError, match="does not answer"):
         waiting.ask(lambda _: None, 0.05)
+
+
+def test_the_agent_of_a_chat_never_goes_to_another_app(
+    door: Door, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = Door(tmp_path / "doors/2/door.json", lambda *_: "the other")
+    other.open()
+    try:
+        monkeypatch.setenv(place.VARIABLE, str(door.file))
+        monkeypatch.setenv("SCENE_VIEWER_DATA", str(tmp_path))
+        assert Link().ask("paint") == {"tool": "paint"}
+        # without a chat: the last one that was opened
+        monkeypatch.delenv(place.VARIABLE)
+        os.utime(door.file, (1, 1))
+        link = Link()
+        assert link.ask("paint") == "the other"
+        # and the same one, even when a third is opened
+        os.utime(door.file)
+        assert link.ask("paint") == "the other"
+    finally:
+        other.close()
+
+
+def test_a_closed_chat_opens_no_other_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed = Door(tmp_path / "doors/1/door.json", _answer)
+    closed.open()
+    where = closed.file.read_text()
+    closed.close()
+    closed.file.write_text(where)  # as after a crash
+    monkeypatch.setenv(place.VARIABLE, str(closed.file))
+    monkeypatch.setattr(Link, "_open", lambda _: pytest.fail("it opened an app"))
+    with pytest.raises(AppError, match="closed"):
+        Link().ask("paint")
+    # the next app that opens cleans up
+    another = Door(tmp_path / "doors/2/door.json", _answer)
+    another.open()
+    another.close()
+    assert not closed.file.exists()

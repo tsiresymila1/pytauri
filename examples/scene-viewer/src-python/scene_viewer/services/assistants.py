@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from scene_viewer.agent import place
 from scene_viewer.services import attachments, probes
 from scene_viewer.services.probes import Card, Skill
 
@@ -31,7 +32,7 @@ HERE = "here"
 JPEG = "image/jpeg"
 MOST = 4000  # letters of what a tool gave back: enough to see what it was
 SKILL = Path(__file__).parents[1] / "skill"
-LONG = 1800  # seconds: a film
+LONG = 7200  # seconds: a film
 GUIDE = """\
 You are the assistant in the chat of Scene Viewer, a desktop app for architects. The user has \
 the 3D view under their eyes. Do what they ask with the scene-viewer tools, the only ones you \
@@ -109,7 +110,9 @@ class ClaudeTalk(Talk):
             "env": server_environment(self.folder),
             "alwaysLoad": True,  # it waits for the tools before it speaks
         }
-        config = _write(self.folder / "claude.json", {"mcpServers": {SERVER: server}})
+        config = _write(
+            _settings(self.folder) / "claude.json", {"mcpServers": {SERVER: server}}
+        )
         session, model = self.asked.session, self.asked.model
         self.arguments = [
             *("-p", "--input-format", "stream-json"),
@@ -293,7 +296,7 @@ class OpenCodeTalk(Talk):
             "mcp": {SERVER: server},
             "permission": {"*": "deny", "skill": "allow", f"{SERVER}_*": "allow"},
         }
-        file = _write(self.folder / "opencode.json", config)
+        file = _write(_settings(self.folder) / "opencode.json", config)
         self.environment = {"OPENCODE_CONFIG": str(file)}
 
     def begin(self) -> Iterator[Message]:
@@ -507,8 +510,8 @@ def workplace(folder: Path) -> Path:
     """Where agents are started: they find our skill there, and nothing else. Nothing is
     installed in their own settings."""
     here = folder / HERE
-    for place in (".agents", ".claude"):  # Codex and OpenCode; Claude
-        shutil.copytree(SKILL, here / place / "skills" / SERVER, dirs_exist_ok=True)
+    for name in (".agents", ".claude"):  # Codex and OpenCode; Claude
+        shutil.copytree(SKILL, here / name / "skills" / SERVER, dirs_exist_ok=True)
     return here
 
 
@@ -519,7 +522,16 @@ def server_command() -> list[str]:
 def server_environment(folder: Path) -> dict[str, str]:
     """Agents do not give theirs to the servers they start."""
     kept = {k: v for k, v in os.environ.items() if k == "SCENE_VIEWER_DATA"}
-    return {**kept, attachments.VARIABLE: str(folder / attachments.LIST)}
+    return {
+        **kept,
+        attachments.VARIABLE: str(folder / attachments.LIST),
+        place.VARIABLE: str(place.own_door(folder.parent)),
+    }
+
+
+def _settings(folder: Path) -> Path:
+    """Beside the door of this app: another one that is open has its own."""
+    return place.own_door(folder.parent).parent
 
 
 def _write(file: Path, content: dict[str, Any]) -> Path:

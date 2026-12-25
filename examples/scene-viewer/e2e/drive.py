@@ -7,6 +7,7 @@ What is done in the page is in `steps.js`. Its files are temporary, and its pict
 import base64
 import importlib
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -17,13 +18,16 @@ from typing import Any
 import imageio_ffmpeg
 import numpy as np
 
+# nothing is mixed with the projects of the person who runs this, nor with an app that is open
+TMP = Path(tempfile.mkdtemp())
+os.environ["SCENE_VIEWER_DATA"] = str(TMP)
+
 package = sys.argv[1] if len(sys.argv) > 1 else "scene_viewer"
 app_module: Any = importlib.import_module(package)
 
 from pytauri import Listener, Manager  # noqa: E402
 from pytauri_wheel import lib as wheel_lib  # noqa: E402
 
-TMP = Path(tempfile.mkdtemp())
 OUT, PHOTO, FILM = TMP / "e2e.mp4", TMP / "été.jpg", TMP / "visit.mp4"
 
 JS = Path(__file__).with_name("steps.js").read_text("utf-8")
@@ -74,10 +78,6 @@ def drive(handle: Any) -> None:
         traceback.print_exc()
     handle.exit(1)
 
-
-# not among the projects of the person who runs this
-for module in ("scene", "project"):
-    importlib.import_module(f"{package}.api.{module}").data_dir = lambda _: TMP
 
 real_factory = wheel_lib.builder_factory
 

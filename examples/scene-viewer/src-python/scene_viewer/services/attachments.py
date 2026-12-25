@@ -88,6 +88,16 @@ def attach(path: Path, listed: Path) -> Attachment:
     )
 
 
+def large(file: Path) -> str:
+    """As agents see it, for the page: its first page, or its moments."""
+    if _kind(file) == "video":
+        return _url(sheet(file))
+    shown = read(file).picture
+    if not shown:
+        raise SceneError("there is no picture of this file")
+    return _url(shown)
+
+
 def told(files: list[Attachment]) -> str:
     """What the agent is told about them."""
     lines = []

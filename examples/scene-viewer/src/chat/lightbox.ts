@@ -6,10 +6,22 @@ import { byId, status } from "../ui/dom";
 let shown: string[] = [];
 let at = 0;
 
-export function enlarge(images: string[], first: number) {
-  shown = images;
+/** `better`: gives the first one in its full size, when `images` only has a small one. */
+export function enlarge(images: string[], first: number, better?: () => Promise<string>) {
+  const mine = (shown = [...images]);
   show(first);
   byId<HTMLDialogElement>("large").showModal();
+  byId("large-close").focus();
+  const image = byId("large-image");
+  image.classList.toggle("small", Boolean(better));
+  better?.()
+    .then((full) => (mine[first] = full))
+    .catch(() => {}) // the file was moved: the small one stays
+    .then(() => {
+      if (shown !== mine) return; // another one was opened meanwhile
+      show(first);
+      image.classList.remove("small");
+    });
 }
 
 export function connectLightbox() {
@@ -18,7 +30,10 @@ export function connectLightbox() {
   byId("large-save").onclick = () => void keep();
   byId("large-before").onclick = () => show(at - 1);
   byId("large-after").onclick = () => show(at + 1);
-  box.onclick = (e) => e.target === box && box.close();
+  // beside the picture and the buttons
+  box.onclick = (e) => {
+    if (!(e.target as Element).closest("img, button")) box.close();
+  };
   box.onkeydown = (e) => {
     e.stopPropagation(); // the arrows also walk
     if (e.key === "ArrowLeft") show(at - 1);

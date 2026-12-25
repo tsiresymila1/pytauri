@@ -94,6 +94,7 @@ Leave the view as you found it: nothing cut, nothing hidden, unless it was asked
 | a picture | `picture` to choose the view, then `save` to `.jpg`, 3840 x 2160 |
 | plans, elevations, quantities | `save` to `.pdf`: an A3 board at a true scale |
 | a film | `save_film` with 4 to 6 views, 4 to 6 s each: approach, turn, enter, finish on the best side. Move `hour` by 1 or 2 h in all |
+| a visit of the inside | `film_visit`: first without `path`: it plays at once in the window, and tells the rooms and the length. Then with it, if a file is wanted. Never `save_film` with views inside: it goes through the walls |
 | to go on by themselves | `save` to `.scene`; everything can be undone in the app |
 | to use ArchiCAD or Revit | the IFC file: `describe` its storeys and rooms for them |
 

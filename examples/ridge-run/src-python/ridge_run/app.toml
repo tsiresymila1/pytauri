@@ -6,8 +6,8 @@ identifier = "com.example.ridge-run"
 [build]
 # relative to this file: the built frontend ships inside the Python package
 frontendDist = "./frontend"
-devUrl = "http://localhost:1420"
-beforeDevCommand = "npm run dev -- --port 1420 --strictPort"
+devUrl = "http://localhost:1421"
+beforeDevCommand = "npm run dev -- --port 1421 --strictPort"
 beforeBuildCommand = "npm run build -- --outDir src-python/ridge_run/frontend --emptyOutDir"
 
 [[app.windows]]

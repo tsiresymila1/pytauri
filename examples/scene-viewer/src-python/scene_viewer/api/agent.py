@@ -8,13 +8,13 @@ from pytauri import Emitter
 from pytauri_wheel import AppHandle
 
 from scene_viewer.agent.door import Door, Waiting
-from scene_viewer.agent.place import FILE
+from scene_viewer.agent.place import own_door
 from scene_viewer.agent.workshop import Workshop
 from scene_viewer.api.scene import data_dir
 from scene_viewer.registry import commands
 from scene_viewer.services import convert
 
-PATIENCE = 1800  # seconds: a long film
+PATIENCE = 7200  # seconds: a long film
 
 
 class Request(BaseModel):
@@ -62,4 +62,4 @@ def start(app_handle: AppHandle) -> None:
             return {group.name: group.values for group in groups}
         return page(tool, arguments)
 
-    Door(data_dir(app_handle) / FILE, answer).open()
+    Door(own_door(data_dir(app_handle)), answer).open()

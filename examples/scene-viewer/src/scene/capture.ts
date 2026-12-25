@@ -5,15 +5,16 @@ export type Size = { width: number; height: number };
 
 const BEST = 40;
 
-/** Draw into `copy`, of the same size, then encode it. */
-/** `pictures`: how many are averaged, see `Picture`. */
-export async function capture(
+/** Draw into `copy`, of the same size, then encode it. `pictures`: how many are averaged, see
+ * `Picture`; `before`: see `Viewer.renderFinely`. */
+export function capture(
   viewer: Viewer,
   copy: HTMLCanvasElement,
   type = "image/jpeg",
   pictures = 0,
-) {
-  viewer.renderFinely(pictures);
+  before?: (part: number) => void,
+): Promise<ArrayBuffer> {
+  viewer.renderFinely(pictures, before);
   copy.getContext("2d")!.drawImage(viewer.canvas, 0, 0); // same task: the frame is still there
   return encode(copy, type);
 }

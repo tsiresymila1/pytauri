@@ -31,6 +31,7 @@ const WORDS: Record<string, [string, string]> = {
   record: ["Recording", "Recorded"],
   save: ["Saving", "Saved"],
   save_film: ["Making the film", "Made the film"],
+  film_visit: ["Filming the visit", "Filmed the visit"],
   open_file: ["Opening the file", "Opened the file"],
   open_other: ["Opening the building", "Opened the building"],
   read_attachment: ["Reading the file", "Read the file"],

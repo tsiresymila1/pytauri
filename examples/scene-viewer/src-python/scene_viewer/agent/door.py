@@ -8,12 +8,15 @@ import hmac
 import json
 import os
 import secrets
+import shutil
+import socket
 import threading
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from scene_viewer.agent.place import FILE
 from scene_viewer.errors import SceneError
 
 LARGEST = 20_000_000  # bytes of a request
@@ -28,6 +31,7 @@ class Door:
         self.server.daemon_threads = True
 
     def open(self) -> None:
+        _forget_closed(self.file.parents[1])
         self.file.parent.mkdir(parents=True, exist_ok=True)
         self.file.unlink(missing_ok=True)
         where = {
@@ -80,6 +84,24 @@ class Door:
                 self.wfile.write(body)
 
         return Handler
+
+
+def is_open(file: Path) -> bool:
+    """Does an app still listen there? A closed one may have left its file."""
+    try:
+        port = json.loads(file.read_text("utf-8"))["port"]
+        socket.create_connection(("127.0.0.1", port), 2).close()
+    except TimeoutError:
+        return True  # it is only busy
+    except (OSError, ValueError, KeyError):
+        return False
+    return True
+
+
+def _forget_closed(doors: Path) -> None:
+    for file in doors.glob(f"*/{FILE}"):
+        if not is_open(file):
+            shutil.rmtree(file.parent, ignore_errors=True)
 
 
 class Waiting:

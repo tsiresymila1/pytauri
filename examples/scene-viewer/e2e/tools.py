@@ -134,7 +134,23 @@ async def main() -> None:  # noqa: PLR0915 - one after the other
     ]
     film = {"fps": 10, "width": 640, "height": 360}
     await call("save_film", path=str(TMP / "a.mp4"), views=views, **film)
-    for name in ("live.mp4", "a.csv", "a.jpg", "a.pdf", "a.scene", "a.mp4"):
+    visit = await call("film_visit", start=[7.5, -4, 0])
+    seen = [r["name"] for r in visit["rooms"]]
+    check("all the rooms, up the stairs", len(seen) == 6 and not visit["not_reached"])
+    await call("look", shot={"view": "south"})
+    kept = (await call("state"))["camera"]
+    small = {"fps": 10, "width": 640, "height": 360, "around": 2, "speed": 3}
+    await call("film_visit", path=str(TMP / "visit.mp4"), rooms=["kitchen"], **small)
+    check("the view is back after a visit", (await call("state"))["camera"] == kept)
+    for name in (
+        "visit.mp4",
+        "live.mp4",
+        "a.csv",
+        "a.jpg",
+        "a.pdf",
+        "a.scene",
+        "a.mp4",
+    ):
         file = TMP / name
         check(f"{name} is saved", file.exists() and file.stat().st_size > 500)
 
@@ -166,8 +182,7 @@ async def main() -> None:  # noqa: PLR0915 - one after the other
 try:
     asyncio.run(main())
 finally:
-    where = TMP / "agent.json"
-    if where.exists():
+    for where in TMP.glob("doors/*/door.json"):
         os.kill(json.loads(where.read_text("utf-8"))["pid"], signal.SIGTERM)
 print("WRONG:" if wrong else "all is well", *wrong, f"({len(used)} tools)")
 sys.exit(1 if wrong else 0)

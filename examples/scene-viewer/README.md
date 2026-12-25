@@ -21,6 +21,8 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 - **An AI agent** can make whole buildings in the window, see below
 - **Record** what you do, or make a **film** from a line of viewpoints, each with its hour;
   **photos** up to 4K
+- **Film a visit**: ask the agent. In by the entrance, through the doors, up the stairs, and a
+  look around each room
 - **Find, select, hide** by storey and kind; read the properties written in the file
 - **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
 - **Cuts and floor plans**, with the cut walls filled, and **distances**
@@ -118,7 +120,7 @@ From another folder: `claude mcp add scene-viewer -- uv --directory <this folder
 scene-viewer-mcp`. The skill [`scene-viewer`](../../skills/scene-viewer/SKILL.md) teaches
 an agent how to work with it, and what makes a good plan and a good picture.
 
-Its 39 tools do what you can do with the mouse: make and change buildings, furnish, paint, light,
+Its 40 tools do what you can do with the mouse: make and change buildings, furnish, paint, light,
 cut, hide, select, measure, walk, take pictures from all sides, record, save photos, films, PDF
 and quantities. `uv run python e2e/tools.py` uses them all on the real app.
 

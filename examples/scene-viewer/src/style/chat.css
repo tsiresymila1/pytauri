@@ -520,35 +520,57 @@ figcaption {
   padding: 8px;
 }
 
+/* a picture on the whole window, with nothing around it */
 #large {
-  max-width: 94vw;
-  max-height: 94vh;
-  padding: 10px;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  padding: 24px;
   border: 0;
-  border-radius: 16px;
-  background: var(--card);
+  background: none;
   color: var(--ink);
 }
 #large[open] {
   display: grid;
-  gap: 10px;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: center;
+  gap: 16px;
+  animation: appear 0.24s var(--settle);
 }
 #large::backdrop {
-  background: rgb(10 16 22 / 0.72);
+  background: rgb(9 13 18 / 0.86);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+#large .frame {
+  position: relative;
+  width: 100%;
 }
 #large img {
+  position: absolute;
+  inset: 0;
   max-width: 100%;
-  max-height: calc(94vh - 72px);
+  max-height: 100%;
   margin: auto;
-  border-radius: 9px;
+  border-radius: 10px;
+  box-shadow: 0 12px 60px rgb(0 0 0 / 0.5);
 }
-#large > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* until the full size is there: already as large */
+#large img.small {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+  box-shadow: none;
+  filter: blur(6px);
 }
-#large-save {
-  margin-left: auto;
+#large .float {
+  gap: 4px;
+}
+#large output {
+  min-width: 44px;
+  text-align: center;
 }
 #large-after svg {
   rotate: 180deg;

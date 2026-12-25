@@ -106,6 +106,11 @@ export class Picture {
     this.fast.render();
   }
 
+  /** Another picture begins: what follows is not averaged with what was there. */
+  restart() {
+    this.count = 0;
+  }
+
   /** One more picture in the average. `shift` moves the camera by a part of a pixel. */
   refine(shift: (x: number, y: number) => void) {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());

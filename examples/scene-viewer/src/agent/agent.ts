@@ -8,6 +8,7 @@ import { controlling } from "./controlling";
 import { files, type Openers } from "./files";
 import { furnishing } from "./furnishing";
 import { looking } from "./looking";
+import { visiting } from "./visiting";
 
 type Request = { id: string; tool: string; arguments: Record<string, unknown> };
 type Tool = (given: never) => unknown;
@@ -18,6 +19,7 @@ export async function letAgentsIn(app: App, open: Openers) {
     ...furnishing(app),
     ...controlling(app),
     ...files(app, open),
+    ...visiting(app),
   };
   // one after the other: two at once would fight for the camera
   let last: Promise<unknown> = Promise.resolve();

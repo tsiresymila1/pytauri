@@ -60,6 +60,7 @@ export class Viewer {
   private sharp = true;
   private still = 0; // seconds since something moved
   private canRefine = false;
+  private playing = true;
 
   constructor(canvas: HTMLCanvasElement, assets: Assets) {
     this.canvas = canvas;
@@ -88,7 +89,8 @@ export class Viewer {
   /** Tells which API draws. */
   async start(): Promise<string> {
     await this.renderer.init();
-    new ResizeObserver(() => this.fit()).observe(this.canvas);
+    // a film that is being made keeps its size, whatever the window becomes
+    new ResizeObserver(() => this.playing && this.fit()).observe(this.canvas);
     this.fit();
     this.play();
     const { isWebGPUBackend } = this.renderer.backend as { isWebGPUBackend?: boolean };
@@ -155,6 +157,17 @@ export class Viewer {
     this.renderer.toneMappingExposure = 0.85 * 2 ** (this.stops + dark);
   }
 
+  /** A long movement begins, or is over: it must be fluid. `seen`: goes where it will go, so
+   * that all that takes time is ready before. */
+  hold(on: boolean, seen: (() => void)[] = []) {
+    const { width, height } = this.canvas;
+    this.pace.hold(on ? width * height : null);
+    for (const go of seen) {
+      go();
+      this.render(0.4);
+    }
+  }
+
   /** Something changed: draw again. */
   redraw() {
     this.stale = true;
@@ -184,10 +197,16 @@ export class Viewer {
     this.picture.draw(scale);
   }
 
-  /** The best picture there is. It takes about a second. */
-  renderFinely(pictures: number) {
-    this.render();
-    for (let i = 0; i < pictures && this.canRefine; i++) this.refine();
+  /** The best picture there is. It takes about a second. `before` each of the pictures that
+   * are averaged, what moves may go on: it is then blurred, as in a real film. */
+  renderFinely(pictures: number, before: (part: number) => void = () => {}) {
+    if (!pictures || !this.canRefine) return this.render();
+    this.adapt();
+    this.picture.restart();
+    for (let i = 0; i < pictures; i++) {
+      before(i / pictures);
+      this.refine();
+    }
   }
 
   private refine() {
@@ -202,6 +221,7 @@ export class Viewer {
   }
 
   play() {
+    this.playing = true;
     let last = performance.now();
     this.renderer.setAnimationLoop(() => {
       const now = performance.now();
@@ -251,6 +271,7 @@ export class Viewer {
 
   /** Stop drawing by itself: `render` is called for each picture. */
   pause() {
+    this.playing = false;
     this.renderer.setAnimationLoop(null);
   }
 

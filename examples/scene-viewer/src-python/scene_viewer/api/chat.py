@@ -67,6 +67,10 @@ class FilesIn(BaseModel):
     paths: list[str]
 
 
+class LookIn(BaseModel):
+    path: str
+
+
 class TalkIn(BaseModel):
     id: str
 
@@ -194,6 +198,16 @@ def chat_attach(body: FilesIn, app_handle: AppHandle) -> list[Attachment]:
     try:
         return [attachments.attach(Path(p), listed) for p in body.paths]
     except SceneError as e:
+        raise InvokeException(str(e)) from None
+
+
+@commands.command()
+def chat_look(body: LookIn, app_handle: AppHandle) -> str:
+    """A file that was attached, large, as a data: URL."""
+    listed = _folder(app_handle) / attachments.LIST
+    try:
+        return attachments.large(attachments.allowed(Path(body.path), listed))
+    except (SceneError, OSError) as e:
         raise InvokeException(str(e)) from None
 
 

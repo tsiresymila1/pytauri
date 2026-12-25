@@ -98,6 +98,7 @@ export type Kind2 = "image" | "video" | "pdf" | "model" | "document" | "text" | 
 export type Pages = number;
 export type Preview = string;
 export type RootModelListAttachment = Attachment[];
+export type Path6 = string;
 export type Id4 = string;
 export type Title = string;
 export type Assistant2 = string;
@@ -112,7 +113,7 @@ export type When = string;
 export type RootModelListLine = Line[];
 export type Id6 = string;
 export type Fps = number;
-export type Path6 = string;
+export type Path7 = string;
 export type Source2 = string;
 export type Kind3 = string;
 /**
@@ -164,7 +165,7 @@ export type Views = View[];
 export type Kind4 = string;
 export type Strength = number;
 export type Ground = string;
-export type Path7 = string;
+export type Path8 = string;
 export type Source3 = string;
 export type Source4 = string;
 
@@ -235,6 +236,10 @@ export interface Commands {
   chat_attach: {
     input: FilesIn;
     output: RootModelListAttachment;
+  };
+  chat_look: {
+    input: LookIn;
+    output: RootModelStr;
   };
   chat_paste: {
     input: ArrayBuffer;
@@ -464,6 +469,10 @@ export interface Attachment {
   preview?: Preview;
   [k: string]: unknown;
 }
+export interface LookIn {
+  path: Path6;
+  [k: string]: unknown;
+}
 export interface Kept {
   id: Id4;
   title: Title;
@@ -491,13 +500,13 @@ export interface ExportIn {
   [k: string]: unknown;
 }
 export interface KeepIn {
-  path: Path6;
+  path: Path7;
   [k: string]: unknown;
 }
 export interface SaveAsIn {
   source: Source2;
   project: Project;
-  path: Path7;
+  path: Path8;
   [k: string]: unknown;
 }
 export interface Project {
