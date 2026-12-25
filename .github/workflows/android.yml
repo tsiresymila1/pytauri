@@ -92,6 +92,8 @@ jobs:
           script: |
             uv run --with "$CLI" pytauri-next android run --release --no-logs
             sleep 20
+            adb logcat -d -v time > full.txt
+            adb logcat -d -b crash | tail -80
             adb logcat -d -v brief python:V pytauri:V AndroidRuntime:E '*:S' | tee log.txt
             adb exec-out screencap -p > screen.png
             grep -q "Python started" log.txt
@@ -105,3 +107,4 @@ jobs:
           path: |
             ${{ runner.temp }}/app/screen.png
             ${{ runner.temp }}/app/log.txt
+            ${{ runner.temp }}/app/full.txt
