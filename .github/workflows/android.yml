@@ -150,6 +150,14 @@ jobs:
             bash "$PYTAURI_NEXT_SRC/.github/e2e/android.sh"
             python3 "$PYTAURI_NEXT_SRC/.github/e2e/dev_session.py" android
 
+      - name: Develop on this computer, with `pytauri-next dev`
+        if: runner.os != 'macOS'
+        working-directory: ${{ runner.temp }}/app
+        timeout-minutes: 10
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb >/dev/null; run="xvfb-run -a"; fi
+          ${run:-} python "$PYTAURI_NEXT_SRC/.github/e2e/dev_session.py" desktop
+
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Linux'
         with:
