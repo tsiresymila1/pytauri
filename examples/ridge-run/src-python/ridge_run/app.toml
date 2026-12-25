@@ -1,6 +1,6 @@
 # App config, shipped inside the Python package.
 productName = "Ridge Run"
-version = "0.2.1"
+version = "0.2.2"
 identifier = "com.example.ridge-run"
 
 [build]
