@@ -15,6 +15,17 @@ In the project's `pyproject.toml`.
 | `json2ts` | `str` | `node_modules/.bin/json2ts` | Command converting JSON schemas to TypeScript. |
 | `updater-url` | `str` | | Where update payloads are hosted: the URLs of `latest.json` (or `PYTAURI_NEXT_UPDATER_URL`). |
 
+### `[tool.pytauri-next.android]`
+
+See the [Android guide](../guide/android.md).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `index-urls` | list of `str` | `[]` | Package indexes with Android wheels, after PyPI |
+| `exclude` | list of `str` | `[]` | Files left out of the app: patterns relative to site-packages |
+| `sources` | `bool` | `false` | Keep the `.py` files in a release |
+| `edge-to-edge` | `bool` | `false` | The page also goes under the system bars |
+
 ## `app.toml`
 
 Next to the Python package's code (`app-dir`). The app reads the whole file at startup;

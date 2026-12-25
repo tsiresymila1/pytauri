@@ -15,6 +15,7 @@ Tested on macOS with an arm64 emulator (Android 14). iOS is not supported.
 
 ## What you need
 
+- `pytauri-next-wheel` 0.9.17 and `pytauri-next-cli` 0.9.10, or later
 - the Android SDK and NDK (Android Studio installs them), found in their usual place or with
   `ANDROID_HOME`; Java 17 or later
 - [Rust](https://rustup.rs) with `rustup target add aarch64-linux-android`, and

@@ -2,7 +2,8 @@
 
 PyTauri Next lets you build **desktop applications** with a **web frontend** (HTML, CSS,
 TypeScript or JavaScript, any framework) and a **Python backend**. You write Python and
-web code only: the native runtime ships precompiled.
+web code only: the native runtime ships precompiled. The same app also runs on
+[Android](android.md) (experimental).
 
 ```text
 ┌──────────────── your app (one process) ─────────────────┐
@@ -31,6 +32,7 @@ web code only: the native runtime ships precompiled.
 | Dev loop | `pytauri-next dev` (hot reload) | Rust tooling |
 | Custom Rust code / Rust plugins | no | yes |
 | Distribution | `pytauri-next build`: `.app`/`.dmg`, `.deb`/AppImage, `setup.exe` | Rust tooling |
+| Android (experimental) | `pytauri-next android` (building needs Rust installed) | `new --mobile` |
 
 This documentation follows the first path: **Python only**. The
 [Advanced (Rust)](../advanced/rust/index.md) section covers the second one.
@@ -41,7 +43,7 @@ This documentation follows the first path: **Python only**. The
 |---|---|
 | [`pytauri-next`](https://pypi.org/project/pytauri-next/) | The Python API: `pytauri`, `pytauri_plugins`, `pytauri_utils` |
 | [`pytauri-next-wheel`](https://pypi.org/project/pytauri-next-wheel/) | The precompiled native runtime and its built-in plugins (abi3 wheels for Windows, macOS, Linux) |
-| [`pytauri-next-cli`](https://pypi.org/project/pytauri-next-cli/) | The `pytauri-next` command: `new`, `init`, `dev`, `build`, `bundle`, `add`, `info`, `icon` |
+| [`pytauri-next-cli`](https://pypi.org/project/pytauri-next-cli/) | The `pytauri-next` command: `new`, `init`, `dev`, `build`, `bundle`, `add`, `info`, `icon`, `android` |
 | [`pytauri-next`](https://www.npmjs.com/package/pytauri-next) (npm) | The frontend API: `pyInvoke()`, `Channel`, events, windows and the built-in plugins |
 
 Import names are `import pytauri`, `pytauri_plugins`, `pytauri_utils` and `pytauri_wheel`.

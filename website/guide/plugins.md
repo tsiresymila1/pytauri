@@ -21,6 +21,8 @@ A plugin gets its default permissions automatically: it works right away.
 
 ## Available plugins
 
+On Android, some are missing: see [Not on Android](android.md#not-on-android).
+
 **Native**: shipped in `pytauri-next-wheel`, called from the frontend with
 `pytauri-next/<name>` (e.g. `import { open } from "pytauri-next/dialog"`) or from Python
 with `pytauri_plugins`.

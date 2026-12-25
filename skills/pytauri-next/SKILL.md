@@ -1,6 +1,6 @@
 ---
 name: pytauri-next
-description: Build desktop apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about `pytauri-next new|init|dev|build|bundle|add|gen-ts|test|inspect|capability|permission|plugin new|icon|signer`, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events or channels between Python and the frontend, long-running commands, background tasks, a FastAPI server inside the app, `lifespan`, multiple windows, tray icons and menus, single instance, built-in plugins (dialog, fs, notification, updater, store, sql, log, keyring...), testing commands with pytest, `.dmg`/`.deb`/AppImage/Windows installers of a Python app, or auto-updates, even if they only say "Tauri with Python" or "an Electron alternative in Python".
+description: Build desktop apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about `pytauri-next new|init|dev|build|bundle|add|gen-ts|test|inspect|capability|permission|plugin new|icon|signer`, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events or channels between Python and the frontend, long-running commands, background tasks, a FastAPI server inside the app, `lifespan`, multiple windows, tray icons and menus, single instance, built-in plugins (dialog, fs, notification, updater, store, sql, log, keyring...), testing commands with pytest, `.dmg`/`.deb`/AppImage/Windows installers of a Python app, auto-updates, or running a PyTauri app on Android, even if they only say "Tauri with Python" or "an Electron alternative in Python".
 ---
 
 # PyTauri Next
@@ -184,6 +184,11 @@ Bundles embed Python, so users need nothing installed: macOS `app,dmg`; Linux
 only). Each OS builds its own bundles: use a CI matrix for all three. Code signing,
 auto-updates (`signer generate`, `[plugins.updater]`), CI workflow:
 `references/distribute.md`.
+
+Android (experimental): `uv run pytauri-next android dev` runs the same app on a phone or
+emulator, `android build` makes the signed AAB. Native APIs (camera, sensors) go through
+Kotlin plugins and `pytauri_wheel.android.AndroidPlugin`. Read
+<https://pytauri-next.vercel.app/guide/android> before working on it.
 
 ### 8. Test
 

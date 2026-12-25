@@ -12,6 +12,7 @@ imported from it on first use: `from pytauri_wheel import Commands, run`.
 
 **Submodules**
 
+- [pytauri_wheel.android](/reference/python/pytauri_wheel.android)
 - [pytauri_wheel.ext_mod](/reference/python/pytauri_wheel.ext_mod)
 - [pytauri_wheel.lib](/reference/python/pytauri_wheel.lib)
 - [pytauri_wheel.testing](/reference/python/pytauri_wheel.testing)

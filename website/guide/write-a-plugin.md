@@ -86,8 +86,8 @@ uv run pytauri-next plugin new my-tools   # creates pytauri-my-tools/
 ```
 
 It has the plugin class, its `pytauri_next.plugins` entry point, a test and a README;
-`uv add ./pytauri-my-tools` installs it in an app, `[plugins.my-tools]` enables it.
-
+`uv add ./pytauri-my-tools` installs it in an app, `[plugins.my-tools]` enables it. With
+`--android`, it also has a Kotlin side: see [Kotlin plugins](android.md#camera-sensors-kotlin-plugins).
 
 Any Python package can provide a plugin: declare a factory in the
 `pytauri_next.plugins` entry point group. It is called with the keys of the plugin's

@@ -202,12 +202,12 @@ repeated. A window must be listed in a capability to call Python; see
 ## `plugin new`
 
 ```text
-pytauri-next plugin new NAME [--directory DIR] [--force]
+pytauri-next plugin new NAME [--directory DIR] [--android] [--force]
 ```
 
 Creates a Python plugin project (default `pytauri-NAME/`): a package with a
 `pytauri_next.plugins` entry point. An app that installs it enables it with
-`[plugins.NAME]` in `app.toml`. See [Write a Plugin](../guide/write-a-plugin.md).
+`[plugins.NAME]` in `app.toml`. `--android` adds a Kotlin side. See [Write a Plugin](../guide/write-a-plugin.md).
 
 ## `test`
 

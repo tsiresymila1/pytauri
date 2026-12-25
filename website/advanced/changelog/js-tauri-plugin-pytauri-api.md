@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Fixed
+
+- `pyInvoke` on Android: the `pyfunc` header was lost (a `Headers` object becomes `{}` in the
+  `postMessage` IPC); headers are now sent as a plain object.
+
 ## [0.9.1]
 
 ### Added

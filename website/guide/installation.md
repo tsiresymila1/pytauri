@@ -72,6 +72,8 @@ Python >= 3.10):
 On other platforms, `pip` builds the wheel from source, which needs the
 [Rust prerequisites](../advanced/rust/index.md).
 
+Android 7 and later is experimental, and needs more tools: see [Android](android.md#what-you-need).
+
 ## To build installers
 
 `pytauri-next build` makes the installers of the OS it runs on:

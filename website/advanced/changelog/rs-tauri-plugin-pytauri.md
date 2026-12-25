@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.3]
+
+### Fixed
+
+- `window.__TAURI__.pytauri.pyInvoke` (with `withGlobalTauri`) on Android: the `pyfunc` header was lost.
+
 ## [0.9.2]
 
 ### Added

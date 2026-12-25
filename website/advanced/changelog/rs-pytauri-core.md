@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.9.6]
+
+### Fixed
+
+- Android: a `pyInvoke` body arrives as an array of bytes (Tauri sends the IPC by
+  `postMessage` there); it was refused.
+- Android/iOS: builds with the dialog, notification, clipboard-manager and shell plugins
+  (no parent window and no folder picker in the dialog plugin there: the pickers answer `None`).
+
 ## [0.9.5]
 
 ### Added
