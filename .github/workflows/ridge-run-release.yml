@@ -121,19 +121,24 @@ jobs:
         working-directory: .
         run: python scripts/android/build_host.py
 
-      # A key made for this build: the APK installs, but not over one of another build.
+      # Always the same key, or Android refuses to install a version over the previous one.
       - name: Build a signed APK
+        env:
+          KEYSTORE: ${{ secrets.RIDGE_RUN_KEYSTORE }}
+          PYTAURI_ANDROID_KEYSTORE: ${{ runner.temp }}/ridge-run.keystore
+          PYTAURI_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.RIDGE_RUN_KEYSTORE_PASSWORD }}
+          PYTAURI_ANDROID_KEY_ALIAS: upload
+          PYTAURI_ANDROID_KEY_PASSWORD: ${{ secrets.RIDGE_RUN_KEYSTORE_PASSWORD }}
         run: |
+          echo "$KEYSTORE" | base64 --decode > "$PYTAURI_ANDROID_KEYSTORE"
           npm ci
           uv sync
-          uv run --with "$CLI" pytauri-next android keystore "$RUNNER_TEMP/demo.keystore"
-          set -a; . "$RUNNER_TEMP/demo.env"; set +a
           build() { uv run --with "$CLI" pytauri-next android build --apk; }
           build || { sleep 90; build; }
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' src-python/ridge_run/app.toml)
           mkdir -p target/apk
           cp src-android/app/build/outputs/apk/release/app-release.apk "target/apk/Ridge.Run_${version}_aarch64.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose target/apk/*.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs target/apk/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
