@@ -11,7 +11,7 @@
 - Release
 - Errors and what they mean
 
-Needs `pytauri-next-wheel >= 0.9.18` and `pytauri-next-cli >= 0.9.11`. The user docs, for people who never made an
+Needs `pytauri-next-wheel >= 0.9.19` and `pytauri-next-cli >= 0.9.12`. The user docs, for people who never made an
 Android app: <https://pytauri-next.vercel.app/guide/android>.
 
 ## Facts to know

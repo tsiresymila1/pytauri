@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.9.19]
+
+### Changed
+
+- Android: the Kotlin side comes compiled (`.aar`), and no longer as sources that each app compiles:
+  `src-android/.pytauri/` goes from several MB to some hundred KB. Needs `pytauri-next-cli` 0.9.12:
+  update both.
+
 ## [0.9.18]
 
 ### Added

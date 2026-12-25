@@ -77,11 +77,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
 }
 
-// generated: the activity of Tauri, and the Kotlin plugins of the app with their dependencies
-android.sourceSets.getByName("main").java.srcDirs(
-    rootProject.file(".pytauri/java"),
-    rootProject.file(".pytauri/plugins"),
-)
+// generated: the Kotlin plugins of the app
+android.sourceSets.getByName("main").java.srcDirs(rootProject.file(".pytauri/plugins"))
 // the permissions and services of the plugins, merged with src/main/AndroidManifest.xml
 for (type in listOf("debug", "release")) {
     android.sourceSets.getByName(type).manifest.srcFile(rootProject.file(".pytauri/AndroidManifest.xml"))

@@ -215,6 +215,9 @@ HOST_DIR = "src-android"
 """The Android project of an app, next to its `pyproject.toml`."""
 GENERATED = ".pytauri"
 """In the project: what each build writes again."""
+TEMPLATE = Path(__file__).parent / "templates" / "android-project"
+MAVEN = "maven"
+"""In the Android wheel and `GENERATED`: the Android libraries, a Maven repository."""
 ACTIVITY = "pytauri.host.MainActivity"
 """The same Java package in every app: the native library is built for it. What Android
 and Google Play know an app by is its `applicationId`."""
@@ -411,8 +414,7 @@ def _upgrade(host: Path) -> None:
     gradle = host / "app" / "build.gradle.kts"
     text = gradle.read_text("utf-8")
     if "pytauri.compress" not in text:
-        template = Path(__file__).parent / "templates" / "android-project"
-        new = (template / "app" / "build.gradle.kts").read_text("utf-8")
+        new = (TEMPLATE / "app" / "build.gradle.kts").read_text("utf-8")
         block = new[new.index("// the permissions and services of the plugins") :]
         _write(gradle, text.replace(_APPLY, "").rstrip() + "\n" + block)
     manifest = host / "app" / "src" / "main" / "AndroidManifest.xml"
@@ -434,19 +436,18 @@ def sync_host(
     """Make `src-android/`, the Gradle project of the app, follow `app.toml`.
 
     The project is copied once, and then belongs to the app. `.pytauri/` is written again
-    when something changes: the name and version, the Android libraries of Tauri
+    when something changes: the name and version, the Android libraries
     (`runtime`, from the Android wheel of `pytauri-next-wheel`) and the Kotlin plugins.
     `None` leaves these two as they are.
     """
     config = app_config(app_dir)
     host = root / HOST_DIR
-    template = Path(__file__).parent / "templates" / "android-project"
     if (host / "gen" / "android").is_dir():
         raise AndroidError(
             f"{host} was made by another version, with Rust: remove it (it is generated)"
         )
     if not (host / "settings.gradle").is_file():
-        shutil.copytree(template, host, dirs_exist_ok=True)
+        shutil.copytree(TEMPLATE, host, dirs_exist_ok=True)
     _upgrade(host)
     ignore_build_outputs(root)
     generated = host / GENERATED
@@ -464,21 +465,19 @@ def sync_host(
     options = settings(root)
     write_activity(host, config, options)
     if runtime is not None:
-        files = {
-            p.relative_to(runtime): p.read_bytes()
-            for p in runtime.rglob("*")
-            if p.is_file()
-        }
-        for part in ("java", "modules"):
-            _mirror(
-                {
-                    p.relative_to(part): d
-                    for p, d in files.items()
-                    if p.parts[0] == part
-                },
-                generated / part,
-            )
-        _write(generated / "proguard.pro", files[Path("proguard.pro")])
+        libraries = runtime / MAVEN
+        _mirror(
+            {
+                p.relative_to(libraries): p.read_bytes()
+                for p in libraries.rglob("*")
+                if p.is_file()
+            },
+            generated / MAVEN,
+        )
+        _write(generated / "proguard.pro", (runtime / "proguard.pro").read_bytes())
+        # the version 0.9.11 of this CLI had Gradle compile them from their sources
+        for old in ("java", "modules"):
+            shutil.rmtree(generated / old, ignore_errors=True)
     if native is not None:
         write_native(host, config, native, orientation=options.orientation)
     return host
@@ -638,28 +637,31 @@ def write_native(
     )
     # those of the plugins in `app.toml`; the others would add their permissions
     enabled = {f"tauri-plugin-{name}" for name in config.get("plugins", {})}
-    modules = sorted(
-        p.name
-        for p in (generated / "modules").glob("*")
-        if p.name == "tauri-android" or p.name in enabled
-    )
-    _write(
-        generated / "settings.gradle",
-        "".join(
-            f"include ':{m}'\n"
-            f"project(':{m}').projectDir = new File(rootDir, '{GENERATED}/modules/{m}')\n"
-            for m in modules
-        ),
+    libraries = sorted(
+        (p.parent.parent.name, p.parent.name)
+        for p in (generated / MAVEN / "pytauri" / "debug").glob("*/*/*.aar")
+        if p.parent.parent.name in {"pytauri-host", "tauri-android", *enabled}
     )
     dependencies = sorted({d for p in plugins for d in p.dependencies})
     lines = [
-        "val implementation by configurations",
+        "repositories {",
+        "    exclusiveContent {  // these two groups are never looked for elsewhere",
+        f'        forRepository {{ maven(rootProject.file("{GENERATED}/{MAVEN}")) }}',
+        '        filter { includeGroup("pytauri.debug"); includeGroup("pytauri.release") }',
+        "    }",
+        "}",
         "dependencies {",
-        *(f'    implementation(project(":{m}"))' for m in modules),
-        *(f'    implementation("{d}")' for d in dependencies),
+        *(
+            f'    add("{variant}Implementation", "pytauri.{variant}:{name}:{version}")'
+            for name, version in libraries
+            for variant in ("debug", "release")
+        ),
+        *(f'    add("implementation", "{d}")' for d in dependencies),
         "}",
     ]
     _write(generated / "app.gradle.kts", "\n".join(lines) + "\n")
+    # read by the projects that the version 0.9.11 made
+    _write(generated / "settings.gradle", "")
 
     _write(
         generated / "AndroidManifest.xml",
@@ -783,7 +785,7 @@ def set_icon(host: Path, app_dir: Path) -> bool:
     return True
 
 
-def _gradle(host: Path, task: str, env: dict[str, str], *options: str) -> None:
+def gradle(host: Path, task: str, env: dict[str, str], *options: str) -> None:
     """Run a task of the Gradle project, which downloads Gradle the first time."""
     env = {**env, "JAVA_HOME": str(_need_java())}
     windows = sys.platform == "win32"
@@ -837,9 +839,7 @@ def build_host(
     for previous in outputs.rglob(f"*-{kind}*.{suffix}"):
         previous.unlink()
     options = ["-Ppytauri.compress"] if release and not aab else []
-    _gradle(
-        host, f"{'bundle' if aab else 'assemble'}{kind.capitalize()}", env, *options
-    )
+    gradle(host, f"{'bundle' if aab else 'assemble'}{kind.capitalize()}", env, *options)
     found = sorted(outputs.rglob(f"*-{kind}*.{suffix}"))
     if not found:
         raise AndroidError(f"no {kind} .{suffix} produced under {outputs}")

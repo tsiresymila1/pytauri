@@ -7,19 +7,21 @@ into `target/android-wheels/`. They hold what an app without Rust is made of:
 
 - the Python side of `pytauri_wheel`, like the wheels of the other systems;
 - `libpytauri_host.so` (`crates/android-host`): Tauri, the plugins, `pytauri_wheel.ext_mod`;
-- the Kotlin files of Tauri and of its plugins, of the versions built in that library.
+- the Kotlin side of Tauri, of its plugins and of `crates/android-host/java`, compiled: a
+  Maven repository of `.aar` files, always of the versions built in that library.
 
 `pytauri-next android` installs one in the app, then only runs Gradle. It uses the wheels
 built here, and not those of PyPI, when `PYTAURI_NEXT_SRC` is this directory.
 
 Needs Rust with the targets (`rustup target add aarch64-linux-android x86_64-linux-android`),
-the Android SDK and NDK, and uv.
+the Android SDK and NDK, Java 17, and uv.
 """
 
 import argparse
 import base64
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -61,7 +63,7 @@ def compile_host(abi: _android_python.Abi, java: Path) -> bytes:
 
 
 def kotlin_modules() -> dict[str, bytes]:
-    """The Gradle modules of Tauri and its plugins, from the sources cargo built."""
+    """The Gradle projects of Tauri and its plugins, from the sources cargo built."""
     metadata = json.loads(
         subprocess.run(
             [
@@ -87,9 +89,59 @@ def kotlin_modules() -> dict[str, bytes]:
             rel = file.relative_to(path)
             skip = {".tauri", ".gradle", "build", "test", "androidTest"}
             if file.is_file() and not skip & set(rel.parts):
-                files[f"modules/{name}/{rel.as_posix()}"] = file.read_bytes()
-    assert any(f.startswith("modules/tauri-android/") for f in files)
+                files[f"{name}/{rel.as_posix()}"] = file.read_bytes()
+    assert any(f.startswith("tauri-android/") for f in files)
     return files
+
+
+def libraries(generated: dict[str, bytes], version: str) -> dict[str, bytes]:
+    """Compile the Kotlin side; `generated`: the activity of Tauri, for `compile_host`.
+
+    In two variants: those of a debug build of the app write more in its log.
+    """
+    logger = generated["Logger.kt"]
+    # an app has its own `BuildConfig` in this package
+    assert logger.count(b"BuildConfig.DEBUG") == 1
+    logger = logger.replace(b"BuildConfig.DEBUG", b"pytauri.runtime.BuildConfig.DEBUG")
+    source = "pytauri-host/src/main/java"
+    files = {
+        **kotlin_modules(),
+        "pytauri-host/build.gradle.kts": (
+            HOST / "gradle" / "host.gradle.kts"
+        ).read_bytes(),
+        **{f"{source}/{name}": data for name, data in generated.items()},
+        f"{source}/Logger.kt": logger,
+        **{
+            f"{source}/{p.relative_to(HOST / 'java').as_posix()}": p.read_bytes()
+            for p in (HOST / "java").rglob("*.kt")
+        },
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        project, repo = Path(tmp).resolve() / "project", Path(tmp).resolve() / "repo"
+        # the Gradle, Android and Kotlin versions of the apps
+        shutil.copytree(android.TEMPLATE, project)
+        shutil.rmtree(project / "app")
+        for name, data in files.items():
+            path = project / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        names = sorted({name.partition("/")[0] for name in files})
+        (project / "settings.gradle").write_text(
+            "".join(f"include ':{name}'\n" for name in names), "utf-8"
+        )
+        with (project / "build.gradle.kts").open("a", encoding="utf-8") as gradle:
+            gradle.write((HOST / "gradle" / "libraries.gradle.kts").read_text("utf-8"))
+        options = [f"-Prepo={repo}", f"-PlibraryVersion={version}"]
+        android.gradle(
+            project, "publish", android.sdk_env(), "--no-configuration-cache", *options
+        )
+        built = {
+            f"{android.MAVEN}/{p.relative_to(repo).as_posix()}": p.read_bytes()
+            for p in sorted(repo.rglob("*"))
+            if p.is_file()
+        }
+    assert len(built) == 4 * len(names), sorted(built)  # .aar, .pom; debug, release
+    return built
 
 
 def python_files() -> tuple[dict[str, bytes], str]:
@@ -166,6 +218,7 @@ def main() -> None:
     )
     targets = parser.parse_args().target or sorted(_android_python.ABIS)
     python, version = python_files()
+    kotlin: dict[str, bytes] = {}
     for target in targets:
         abi = _android_python.ABIS[target]
         with tempfile.TemporaryDirectory() as tmp:
@@ -182,16 +235,9 @@ def main() -> None:
                 "-keep class * extends pytauri.Plugin { *; }\n"
             ).encode()
         )
-        host = {
-            "libpytauri_host.so": library,
-            "proguard.pro": proguard,
-            **{f"java/{name}": data for name, data in generated.items()},
-            **{
-                p.relative_to(HOST).as_posix(): p.read_bytes()
-                for p in (HOST / "java").rglob("*.kt")
-            },
-            **kotlin_modules(),
-        }
+        # the same for every architecture
+        kotlin = kotlin or libraries(generated, version)
+        host = {"libpytauri_host.so": library, "proguard.pro": proguard, **kotlin}
         files = python | {f"{PREFIX}/{name}": data for name, data in host.items()}
         wheel = write_wheel(abi, files, version)
         print(f"{wheel} ({wheel.stat().st_size / 1e6:.1f} MB)")

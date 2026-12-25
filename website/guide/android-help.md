@@ -40,9 +40,9 @@ In Android Studio, open **Settings → Languages & Frameworks → Android SDK**,
 
 A package has no Android version. See [Python Packages](android-packages.md).
 
-**`the app needs pytauri-next-wheel 0.9.18 or later`**
+**`the app needs pytauri-next-wheel 0.9.19 or later`**
 
-Your project is older. In `pyproject.toml`, write `"pytauri-next-wheel >= 0.9.18"` in `dependencies`, then run `uv sync`.
+Your project is older. In `pyproject.toml`, write `"pytauri-next-wheel >= 0.9.19"` in `dependencies`, then run `uv sync`.
 
 **`Received status code 429`**, or **`Could not resolve ...`**
 

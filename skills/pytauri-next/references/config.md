@@ -107,14 +107,14 @@ Other parts of `pyproject.toml` that matter:
 
 ```toml
 [project]
-dependencies = ["pytauri-next-wheel >= 0.9.18", "pydantic >= 2", "anyio >= 4"]
+dependencies = ["pytauri-next-wheel >= 0.9.19", "pydantic >= 2", "anyio >= 4"]
 # every dependency is embedded in the bundles: keep them lean
 
 [project.gui-scripts]
 my-app = "my_app:main"            # launcher when installed as a wheel (no console on Windows)
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.11", "debugpy >= 1.8"]
+dev = ["pytauri-next-cli >= 0.9.12", "debugpy >= 1.8"]
 
 [tool.hatch.build]
 artifacts = ["src-python/my_app/frontend/"]   # ship the git-ignored built frontend

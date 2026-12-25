@@ -376,7 +376,7 @@ def install(
         if name == "pytauri-next-wheel":
             raise AndroidError(
                 "no Android version of pytauri-next-wheel fits the dependencies of the "
-                "app: it needs 0.9.18 or later"
+                "app: it needs 0.9.19 or later"
             )
         print(f"[android] {name} {pins[name]} has no wheel for {abi.name}")
         build_wheel(name, pins[name], abi, env)
@@ -472,18 +472,18 @@ def _move_shared_libs(site: Path, lib: Path) -> None:
 
 
 RUNTIME = "runtime"
-"""Next to the Python roots: the Android libraries of Tauri, for the Gradle project."""
+"""Next to the Python roots: the Android libraries, for the Gradle project."""
 
 
 def _move_runtime(site: Path, lib: Path, runtime: Path) -> None:
     """What the Android wheel of `pytauri-next-wheel` has more than the others.
 
-    `libpytauri_host.so`, the native side of the app, and the Kotlin of Tauri.
+    `libpytauri_host.so`, the native side of the app, and its Android libraries.
     """
     source = site / "pytauri_wheel" / "_android"
-    if not (source / "java" / "pytauri").is_dir():
+    if not (source / "maven").is_dir():
         raise AndroidError(
-            "the app needs pytauri-next-wheel 0.9.18 or later: change it in "
+            "the app needs pytauri-next-wheel 0.9.19 or later: change it in "
             "`dependencies` of pyproject.toml, then run `uv sync`"
         )
     shutil.move(source / "libpytauri_host.so", lib / "libpytauri_host.so")

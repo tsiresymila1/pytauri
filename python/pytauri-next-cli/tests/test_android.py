@@ -3,6 +3,7 @@
 import importlib.util
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -230,14 +231,23 @@ def _app(root: Path, plugins: str = "") -> Path:
     return app
 
 
+def _library(runtime: Path, name: str, version: str) -> None:
+    for variant in ("debug", "release"):
+        directory = runtime / "maven" / "pytauri" / variant / name / version
+        directory.mkdir(parents=True)
+        (directory / f"{name}-{version}.aar").write_text("", "utf-8")
+
+
 def _runtime(root: Path) -> Path:
     """What the Android wheel of pytauri-next-wheel brings."""
     runtime = root / "runtime"
-    for name in ("tauri-android", "tauri-plugin-dialog", "tauri-plugin-fs"):
-        (runtime / "modules" / name).mkdir(parents=True)
-        (runtime / "modules" / name / "build.gradle.kts").write_text("", "utf-8")
-    (runtime / "java").mkdir()
-    (runtime / "java" / "TauriActivity.kt").write_text("", "utf-8")
+    for name in (
+        "pytauri-host",
+        "tauri-android",
+        "tauri-plugin-dialog",
+        "tauri-plugin-fs",
+    ):
+        _library(runtime, name, "1.0.0")
     (runtime / "proguard.pro").write_text("", "utf-8")
     return runtime
 
@@ -256,8 +266,9 @@ def test_the_project_follows_the_app(tmp_path: Path) -> None:
     assert "name=My app\n" in properties
     # only the libraries of what `app.toml` enables, and that exist on Android
     gradle = (host / ".pytauri" / "app.gradle.kts").read_text("utf-8")
-    assert '":tauri-android"' in gradle
-    assert '":tauri-plugin-dialog"' in gradle
+    for name in ("pytauri-host", "tauri-android", "tauri-plugin-dialog"):
+        assert f'"debugImplementation", "pytauri.debug:{name}:1.0.0"' in gradle
+        assert f'"releaseImplementation", "pytauri.release:{name}:1.0.0"' in gradle
     assert "tauri-plugin-fs" not in gradle
     assert "updater" not in gradle
 
@@ -266,14 +277,18 @@ def test_the_project_follows_the_app(tmp_path: Path) -> None:
     sync()
     assert {p: p.stat().st_mtime_ns for p in host.rglob("*") if p.is_file()} == before
 
-    # an update of pytauri-next-wheel; Gradle's outputs stay
-    output = host / ".pytauri" / "modules" / "tauri-android" / "build" / "x"
-    output.parent.mkdir()
-    output.write_text("", "utf-8")
-    (runtime / "java" / "TauriActivity.kt").rename(runtime / "java" / "New.kt")
+    # an update of pytauri-next-wheel, in a project with the sources of a previous version
+    (host / ".pytauri" / "modules" / "tauri-android" / "build").mkdir(parents=True)
+    (host / ".pytauri" / "java").mkdir()
+    shutil.rmtree(runtime / "maven" / "pytauri" / "debug" / "tauri-android")
+    shutil.rmtree(runtime / "maven" / "pytauri" / "release" / "tauri-android")
+    _library(runtime, "tauri-android", "1.1.0")
     sync()
-    assert [p.name for p in (host / ".pytauri" / "java").iterdir()] == ["New.kt"]
-    assert output.is_file()
+    gradle = (host / ".pytauri" / "app.gradle.kts").read_text("utf-8")
+    assert "tauri-android:1.1.0" in gradle
+    assert "tauri-android:1.0.0" not in gradle
+    assert not (host / ".pytauri" / "modules").exists()
+    assert not (host / ".pytauri" / "java").exists()
 
 
 @pytest.mark.parametrize("name", ["app", "com.1x.app", 'com.a"b.app', ""])
@@ -342,7 +357,7 @@ def test_kotlin_plugins_come_and_go(tmp_path: Path) -> None:
     generated = host / ".pytauri"
     manifest = generated / "AndroidManifest.xml"
     assert manifest.read_text("utf-8").count("android.permission.CAMERA") == 1
-    assert 'implementation("a.b:c:1.0")' in (generated / "app.gradle.kts").read_text(
+    assert '"implementation", "a.b:c:1.0"' in (generated / "app.gradle.kts").read_text(
         "utf-8"
     )
     assert (generated / "plugins" / "camera" / "P.kt").is_file()

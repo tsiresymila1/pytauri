@@ -1,4 +1,1 @@
 include ':app'
-
-// the Android libraries of Tauri and its plugins
-apply from: '.pytauri/settings.gradle'
