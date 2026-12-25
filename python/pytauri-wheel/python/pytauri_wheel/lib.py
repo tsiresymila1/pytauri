@@ -472,7 +472,7 @@ def _merge(target: Any, patch: Any) -> Any:
 
 # --- the app: `Commands` and `run` ---------------------------------------------
 
-from pytauri_wheel.android import IS_ANDROID  # noqa: E402
+from pytauri_wheel.mobile import IS_ANDROID, IS_IOS, IS_MOBILE  # noqa: E402
 
 _logger = logging.getLogger(__name__)
 
@@ -601,7 +601,12 @@ def run(  # noqa: C901, PLR0915
         running: set[Future[Any]] = set()
         handler = commands._async_invoke_handler  # pyright: ignore[reportPrivateUsage]
 
-        allowed = _command_rules(load_app_config(commands.app_dir) or {})
+        config = load_app_config(commands.app_dir) or {}
+        allowed = _command_rules(config)
+        if IS_IOS and "background" in config.get("plugins", {}):
+            from pytauri_wheel import background as tasks  # noqa: PLC0415
+
+            background = (*background, tasks._run_due)  # pyright: ignore[reportPrivateUsage]
 
         first_call = IS_ANDROID  # logged there: what the user waits for
 
@@ -649,8 +654,11 @@ def run(  # noqa: C901, PLR0915
             except BaseException:
                 _logger.exception("shutdown failed")
                 raise
-            finally:
-                handle.exit(code)  # whatever happened above, the app exits
+            finally:  # whatever happened above, the app exits
+                if IS_IOS:  # Tauri cannot: its event loop never ends there
+                    logging.shutdown()
+                    os._exit(code)
+                handle.exit(code)
 
         def on_event(_: AppHandle, event: RunEventType) -> None:
             # on the main thread: never wait for the event loop here, but in `Exit`
@@ -720,7 +728,7 @@ def _watch_event_loop(
     every command, background task and server: it cannot be moved to a thread
     automatically, but it can be pointed at. Returns the function that stops watching.
     """
-    threshold = 1.0 if IS_ANDROID else 0.25  # a phone that opens an app is busy
+    threshold = 1.0 if IS_MOBILE else 0.25  # a phone that opens an app is busy
     beat = [time.monotonic()]
     stopped = threading.Event()
 

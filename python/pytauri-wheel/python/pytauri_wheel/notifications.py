@@ -1,4 +1,4 @@
-"""Notifications, on Android and on computers.
+"""Notifications, on phones and on computers.
 
 ```toml
 # app.toml
@@ -36,20 +36,21 @@ from typing import Any, Optional, Union
 
 import anyio
 
-from pytauri_wheel.android import IS_ANDROID, AndroidPlugin
+from pytauri_wheel.mobile import IS_MOBILE, MobilePlugin
 
 __all__ = ["Tap", "cancel", "opened", "request_permission", "show"]
 
-_android = AndroidPlugin("pytauri-notification")
+_native = MobilePlugin("pytauri-notification")
 # not those of the previous run, that may still be shown
 _ids = itertools.count(int(time.time()) % 100_000_000)
 
 
 async def request_permission() -> bool:
     """Ask the user, the first time; `show()` does it too."""
-    if not IS_ANDROID:
+    if not IS_MOBILE:
         return True
-    return await _android.request_permission("android.permission.POST_NOTIFICATIONS")
+    names = ["android.permission.POST_NOTIFICATIONS"]
+    return bool(await _native.call("requestPermission", {"names": names}))
 
 
 async def show(
@@ -72,20 +73,21 @@ async def show(
         title: the first line.
         body: the text.
         id: replace this notification, instead of adding one.
-        channel: a category, that the user can turn off in the settings of Android.
+        channel: a category, that the user can turn off in the settings; a group on iOS.
         important: with a sound, over the screen. Fixed at the first use of a channel.
         actions: up to 3 buttons: name -> label. They open the app.
         data: a JSON value, for [opened][pytauri_wheel.notifications.opened].
         image: a picture file.
-        progress: a bar, from 0 to 1.
-        ongoing: the user cannot swipe it away.
-        at: later, to the nearest minutes, even if the app is closed; not after a reboot.
+        progress: a bar, from 0 to 1 (Android).
+        ongoing: the user cannot swipe it away (Android).
+        at: later, to the nearest minutes, even if the app is closed; on Android, not
+            after a reboot.
     """
     if id is None:
         id = next(_ids)  # noqa: A001
-    if not IS_ANDROID:
+    if not IS_MOBILE:
         if at is not None:
-            raise NotImplementedError("`at` only works on Android")
+            raise NotImplementedError("`at` only works on a phone")
         from pytauri_plugins.notification import NotificationExt  # noqa: PLC0415
 
         from pytauri_wheel.lib import current_app  # noqa: PLC0415
@@ -97,7 +99,7 @@ async def show(
 
     if not background._worker:  # pyright: ignore[reportPrivateUsage]
         await request_permission()
-    shown = await _android.call(
+    shown = await _native.call(
         "show",
         {
             "id": id,
@@ -118,8 +120,8 @@ async def show(
 
 async def cancel(id: Optional[int]) -> None:  # noqa: A002
     """Remove a notification, shown or planned; nothing for the `None` of a refused one."""
-    if IS_ANDROID and id is not None:
-        await _android.call("cancel", {"id": id})
+    if IS_MOBILE and id is not None:
+        await _native.call("cancel", {"id": id})
 
 
 @dataclass(frozen=True)
@@ -140,8 +142,8 @@ async def opened() -> AsyncIterator[AsyncIterator[Tap]]:
         await anyio.sleep_forever()
         yield Tap(0, None, None)
 
-    if not IS_ANDROID:
+    if not IS_MOBILE:
         yield never()
         return
-    async with _android.stream("opened") as events:
+    async with _native.stream("opened") as events:
         yield (Tap(e["id"], e.get("action"), e.get("data")) async for e in events)

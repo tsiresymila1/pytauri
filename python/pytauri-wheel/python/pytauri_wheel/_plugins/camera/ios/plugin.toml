@@ -1,0 +1,7 @@
+name = "pytauri-camera"
+class = "CameraPlugin"
+enabled-by = "camera"
+
+[info]
+NSCameraUsageDescription = "To take pictures and videos."
+NSMicrophoneUsageDescription = "To record the sound of the videos."

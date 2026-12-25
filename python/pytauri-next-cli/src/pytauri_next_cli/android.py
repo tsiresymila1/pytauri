@@ -365,7 +365,7 @@ def app_config(app_dir: Path) -> dict[str, Any]:
     return tomllib.loads((app_dir / "app.toml").read_text("utf-8"))
 
 
-def _write(path: Path, content: str | bytes) -> None:
+def write(path: Path, content: str | bytes) -> None:
     """Write `path` if it changes: Gradle rebuilds what has a new date."""
     data = content.encode("utf-8") if isinstance(content, str) else content
     if not path.is_file() or path.read_bytes() != data:
@@ -373,14 +373,14 @@ def _write(path: Path, content: str | bytes) -> None:
         path.write_bytes(data)
 
 
-def _mirror(files: dict[Path, bytes], directory: Path) -> None:
+def mirror(files: dict[Path, bytes], directory: Path) -> None:
     """Make `directory` hold `files` only, next to the outputs of Gradle (`build/`)."""
     for path in directory.rglob("*"):
         rel = path.relative_to(directory)
         if path.is_file() and rel not in files and "build" not in rel.parts:
             path.unlink()
     for rel, data in files.items():
-        _write(directory / rel, data)
+        write(directory / rel, data)
 
 
 def application_id(config: dict[str, Any]) -> str:
@@ -416,11 +416,11 @@ def _upgrade(host: Path) -> None:
     if "pytauri.compress" not in text:
         new = (TEMPLATE / "app" / "build.gradle.kts").read_text("utf-8")
         block = new[new.index("// the permissions and services of the plugins") :]
-        _write(gradle, text.replace(_APPLY, "").rstrip() + "\n" + block)
+        write(gradle, text.replace(_APPLY, "").rstrip() + "\n" + block)
     manifest = host / "app" / "src" / "main" / "AndroidManifest.xml"
     old = r"\n    <!-- pytauri-next: Kotlin plugins -->.*?<!-- /pytauri-next -->\n"
     text = manifest.read_text("utf-8")
-    _write(manifest, re.sub(old, "", text, flags=re.DOTALL))
+    write(manifest, re.sub(old, "", text, flags=re.DOTALL))
 
 
 _APPLY = 'apply(from = rootProject.file(".pytauri/app.gradle.kts"))'
@@ -458,7 +458,7 @@ def sync_host(
         "versionName": str(config.get("version", "0.1.0")),
         "versionCode": str(version_code(config)),
     }
-    _write(
+    write(
         generated / "app.properties",
         "".join(f"{k}={_property(v)}\n" for k, v in properties.items()),
     )
@@ -466,7 +466,7 @@ def sync_host(
     write_activity(host, config, options)
     if runtime is not None:
         libraries = runtime / MAVEN
-        _mirror(
+        mirror(
             {
                 p.relative_to(libraries): p.read_bytes()
                 for p in libraries.rglob("*")
@@ -474,7 +474,7 @@ def sync_host(
             },
             generated / MAVEN,
         )
-        _write(generated / "proguard.pro", (runtime / "proguard.pro").read_bytes())
+        write(generated / "proguard.pro", (runtime / "proguard.pro").read_bytes())
         # the version 0.9.11 of this CLI had Gradle compile them from their sources
         for old in ("java", "modules"):
             shutil.rmtree(generated / old, ignore_errors=True)
@@ -505,7 +505,7 @@ def write_activity(host: Path, config: dict[str, Any], options: Settings) -> Non
     text = (Path(__file__).parent / "templates" / template).read_text("utf-8")
     for key, value in values.items():
         text = text.replace("{{" + key + "}}", value)
-    _write(path, f"{_ACTIVITY_MARK}\n{text}")
+    write(path, f"{_ACTIVITY_MARK}\n{text}")
 
 
 # --- Kotlin plugins -------------------------------------------------------------
@@ -631,7 +631,7 @@ def write_native(
 ) -> None:
     """Add the Android libraries of the app: Tauri's, and its own Kotlin `plugins`."""
     generated = host / GENERATED
-    _mirror(
+    mirror(
         {Path(p.name) / s.name: s.read_bytes() for p in plugins for s in p.sources},
         generated / "plugins",
     )
@@ -659,11 +659,11 @@ def write_native(
         *(f'    add("implementation", "{d}")' for d in dependencies),
         "}",
     ]
-    _write(generated / "app.gradle.kts", "\n".join(lines) + "\n")
+    write(generated / "app.gradle.kts", "\n".join(lines) + "\n")
     # read by the projects that the version 0.9.11 made
-    _write(generated / "settings.gradle", "")
+    write(generated / "settings.gradle", "")
 
-    _write(
+    write(
         generated / "AndroidManifest.xml",
         merged_manifest(plugins, orientation=orientation),
     )
@@ -751,6 +751,17 @@ _ADAPTIVE_ICON = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+def icon_source(app_dir: Path) -> Path:
+    """The first PNG of `bundle.icon` in `app.toml`, else the one of a new project."""
+    config = app_config(app_dir)
+    icons = [str(i) for i in config.get("bundle", {}).get("icon", [])]
+    source = next((app_dir / i for i in icons if i.endswith(".png")), None)
+    if source is not None and source.is_file():
+        return source
+    templates = Path(__file__).parent / "templates"
+    return next(templates.glob("python/**/icons/icon.png"))
+
+
 def set_icon(host: Path, app_dir: Path) -> bool:
     """Make the first PNG of `bundle.icon` (`app.toml`) the launcher icon of the app.
 
@@ -759,12 +770,7 @@ def set_icon(host: Path, app_dir: Path) -> bool:
     """
     from PIL import Image  # noqa: PLC0415
 
-    config = app_config(app_dir)
-    icons = [str(i) for i in config.get("bundle", {}).get("icon", [])]
-    source = next((app_dir / i for i in icons if i.endswith(".png")), None)
-    if source is None or not source.is_file():
-        templates = Path(__file__).parent / "templates"
-        source = next(templates.glob("python/**/icons/icon.png"))
+    source = icon_source(app_dir)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     stamp = host / "icon.sha256"
     if stamp.is_file() and stamp.read_text("utf-8").strip() == digest:
@@ -1144,9 +1150,14 @@ def build_fingerprint(
         "color": windows[0].get("backgroundColor") if windows else None,
         "settings": str(settings(root)),
     }
-    digest = hashlib.sha256(json.dumps(used, sort_keys=True, default=str).encode())
+    return digest(used, paths)
+
+
+def digest(used: dict[str, Any], paths: list[Path]) -> str:
+    """A hash of the values `used`, and of the content of the files `paths`."""
+    result = hashlib.sha256(json.dumps(used, sort_keys=True, default=str).encode())
     for path in paths:
         if path.is_file() and "__pycache__" not in path.parts:
-            digest.update(f"{path}\0".encode())
-            digest.update(hashlib.sha256(path.read_bytes()).digest())
-    return digest.hexdigest()
+            result.update(f"{path}\0".encode())
+            result.update(hashlib.sha256(path.read_bytes()).digest())
+    return result.hexdigest()

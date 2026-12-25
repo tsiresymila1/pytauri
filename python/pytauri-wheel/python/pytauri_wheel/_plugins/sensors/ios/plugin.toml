@@ -1,0 +1,6 @@
+name = "pytauri-sensors"
+class = "SensorsPlugin"
+enabled-by = "sensors"
+
+[info]
+NSMotionUsageDescription = "To use the motion of the device."

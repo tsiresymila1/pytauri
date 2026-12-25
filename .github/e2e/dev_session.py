@@ -1,6 +1,6 @@
-"""A developer at work with `pytauri-next dev`, or `android dev` on a device.
+"""A developer at work with `pytauri-next dev`, or `android dev` and `ios dev` on a device.
 
-    python dev_session.py {desktop,android}     (in a project made by `pytauri-next new app`)
+    python dev_session.py {desktop,android,ios}     (in a project made by `pytauri-next new app`)
 
 It overwrites the app, then edits it like a person would, and checks what the app prints.
 `CLI`: the directory of pytauri-next-cli. It uses the ports 5190 and 5191.
@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-ANDROID = sys.argv[1] == "android"
+PHONE = sys.argv[1] if sys.argv[1] != "desktop" else ""
 APP = Path("src-python/app")
 INIT, SERVICES, CONFIG = APP / "__init__.py", APP / "services.py", APP / "app.toml"
 PORT = 5190
@@ -74,7 +74,7 @@ other.listen()
 
 command = ["uv", "run", "--with-editable", os.environ["CLI"], "pytauri-next"]
 dev = subprocess.Popen(
-    [*command, *(["android"] if ANDROID else []), "dev"],
+    [*command, *([PHONE] if PHONE else []), "dev", *sys.argv[2:]],
     stdin=subprocess.PIPE,
     stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,
@@ -176,13 +176,13 @@ at = edit(INIT, '"MAIN"', '"MAIN2"')
 expect("main() needs a restart", "`main` already ran", since=at)
 expect("r", "restarting", "MAIN2", "CALL three", since=key("r"))
 at = add("humanize")
-done = "on the device: humanize" if ANDROID else "restarting: "
+done = "on the device: humanize" if PHONE else "restarting: "
 expect("uv add", done, "CALL three", since=at, timeout=90)
 at = edit(SERVICES, "state =", "import humanize\nstate =")
 edit(SERVICES, "three {name}", "four {humanize.intcomma(12345)}")
 expect("the new package", "CALL four 12,345", since=at)
 at = add("numpy")
-done = "on the device: .*numpy" if ANDROID else "restarting: "
+done = "on the device: .*numpy" if PHONE else "restarting: "
 expect("uv add, native", done, "CALL four", since=at, timeout=180)
 at = edit(SERVICES, "import humanize\n", "import humanize\nimport numpy as np\n")
 edit(SERVICES, "four {", "five {np.arange(4).sum()} {")

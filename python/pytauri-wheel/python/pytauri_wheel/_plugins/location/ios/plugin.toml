@@ -1,0 +1,6 @@
+name = "pytauri-location"
+class = "LocationPlugin"
+enabled-by = "location"
+
+[info]
+NSLocationWhenInUseUsageDescription = "To know where you are."

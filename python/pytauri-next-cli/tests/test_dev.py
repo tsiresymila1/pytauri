@@ -102,7 +102,7 @@ def test_only_the_new_packages_go_to_the_device(
         out,
         _android_python.ABIS["aarch64"],
         env={},
-        config=_android_python.Settings(),
+        index_urls=[],
         wheels=[],
         pytauri_src=None,
     )

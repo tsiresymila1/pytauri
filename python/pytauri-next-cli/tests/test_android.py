@@ -485,7 +485,7 @@ def test_a_package_without_wheel_nor_rust_says_what_to_do(
     (tmp_path / "pyproject.toml").write_text(
         '[build-system]\nbuild-backend = "maturin"\n', "utf-8"
     )
-    monkeypatch.setattr(_android_python, "_sdist", lambda *_: tmp_path)
+    monkeypatch.setattr(_android_python, "download_sdist", lambda *_: tmp_path)
     monkeypatch.setattr(_android_python.shutil, "which", lambda _: None)
     abi = android.ABIS["aarch64"]
     with pytest.raises(android.AndroidError, match="index-urls"):
@@ -573,7 +573,7 @@ def test_a_built_wheel_is_found_with_an_empty_cache(
 
     monkeypatch.setattr(_android_python, "CACHE", cache)
     monkeypatch.setattr(_android_python, "host_python", lambda: "python")
-    monkeypatch.setattr(_android_python, "_uv", lambda: "uv")
+    monkeypatch.setattr(_android_python, "uv", lambda: "uv")
     monkeypatch.setattr(_android_python.subprocess, "run", run)
     abi = next(iter(_android_python.ABIS.values()))
     _android_python.install(

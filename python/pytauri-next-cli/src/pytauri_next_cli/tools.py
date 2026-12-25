@@ -265,10 +265,10 @@ def info(app_config: dict[str, Any] | None, app_dir: Path | None) -> str:
         f"    - {pm}: {_version([pm, '--version'])}"
         for pm in ("npm", "pnpm", "yarn", "bun")
     ]
-    from pytauri_next_cli import android  # noqa: PLC0415
+    from pytauri_next_cli import android, ios  # noqa: PLC0415
 
     lines += ["", *_build_tools()]
-    lines += ["", *android.report()]
+    lines += ["", *android.report(), "", *ios.report()]
     lines += ["", "[-] Packages"]
     lines += [
         f"    - {dist}: {_dist_version(dist)}"

@@ -1,0 +1,3 @@
+name = "pytauri-device"
+class = "DevicePlugin"
+enabled-by = "device"

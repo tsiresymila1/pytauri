@@ -365,6 +365,10 @@ impl PythonInterpreterEnv<'_> {
             PythonInterpreterEnv::Standalone(dir) => {
                 executable = if cfg!(windows) {
                     dir.join("python.exe")
+                } else if cfg!(target_os = "ios") {
+                    // `importlib` looks for `Frameworks/`, where iOS wants the native
+                    // modules to be, next to the executable
+                    dir.with_file_name("python3")
                 } else {
                     dir.join("bin/python3")
                 };

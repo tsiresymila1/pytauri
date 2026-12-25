@@ -47,8 +47,10 @@ from watchfiles import watch
 from pytauri_next_cli import (
     _android_python,
     _dev,
+    _ios_python,
     android,
     capabilities,
+    ios,
     sidecar,
     update_check,
 )
@@ -87,6 +89,7 @@ _IGNORED_DIRS = frozenset(
         "__pycache__",
         "dist",
         "src-android",
+        "src-ios",
     }
 )
 
@@ -511,9 +514,9 @@ def _free_dev_port(dev_url: str, cwd: Path) -> None:
             parent, _, command = (
                 output("ps", "-o", "ppid=,command=", "-p", pid).strip().partition(" ")
             )
-            if re.search(r"pytauri-next\S* (android )?dev", command) or not re.search(
-                r"node|npm|yarn|bun|vite|\bsh\b", command
-            ):
+            if re.search(
+                r"pytauri-next\S* ((android|ios) )?dev", command
+            ) or not re.search(r"node|npm|yarn|bun|vite|\bsh\b", command):
                 break  # a terminal, or `pytauri-next dev`: it is in use
             group = pid
             if parent == "1":
@@ -1298,6 +1301,68 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("--target", choices=sorted(android.ABIS), default="aarch64")
     p.add_argument("--out", type=Path, help="default: the cache used by the builds")
 
+    p = sub.add_parser(
+        "ios", help="iOS: generate the Xcode project, build a signed app"
+    )
+    ios_sub = p.add_subparsers(dest="ios_command", required=True, metavar="<command>")
+    ios_sub.add_parser("init", help="generate the Xcode project (src-ios/)")
+
+    def ios_args(p: argparse.ArgumentParser, *, device: bool = True) -> None:
+        p.add_argument(
+            "--wheels",
+            type=Path,
+            action="append",
+            default=[],
+            metavar="DIR",
+            help="directory of iOS wheels, besides PyPI and `index-urls`; repeatable",
+        )
+        if device:
+            p.add_argument(
+                "--device",
+                metavar="NAME",
+                help="name or UDID of a simulator, an iPhone or an iPad (default: the "
+                "simulator that is open, else the best one)",
+            )
+
+    p = ios_sub.add_parser("build", help="build the signed .ipa, for the App Store")
+    ios_args(p, device=False)
+    p.add_argument(
+        "--method",
+        choices=("app-store-connect", "release-testing", "debugging"),
+        default="app-store-connect",
+        help="who can install it: the App Store and TestFlight (default), the devices "
+        "registered in your team, or those of the developers",
+    )
+    p.add_argument(
+        "--simulator",
+        action="store_true",
+        help="only a release .app for the simulators",
+    )
+    p = ios_sub.add_parser(
+        "dev",
+        help="run in the simulator or on an iPhone with the frontend dev server, and hot "
+        "reload the frontend and Python without building the app again",
+    )
+    ios_args(p)
+    p.add_argument(
+        "--cold", action="store_true", help="restart the app on every Python change"
+    )
+    p.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="build and install the app even if it looks up to date",
+    )
+    p = ios_sub.add_parser(
+        "run", help="build a debug app, install it, start it and follow its output"
+    )
+    ios_args(p)
+    p.add_argument(
+        "--release", action="store_true", help="a release build instead of a debug one"
+    )
+    p.add_argument(
+        "--no-logs", action="store_true", help="return once started, without its output"
+    )
+
     p = sub.add_parser("signer", help="update signing keys and signatures")
     signer_sub = p.add_subparsers(
         dest="signer_command", required=True, metavar="<command>"
@@ -1526,6 +1591,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
             return gen_ts(project)
         if args.command == "android":
             return _android_command(project, args)
+        if args.command == "ios":
+            return _ios_command(project, args)
         if args.command == "test":
             # `uv run` keeps the app's own environment; pytest is added for this run only
             pytest_cmd = [sys.executable, "-m", "pytest", *args.pytest_args]
@@ -1650,7 +1717,7 @@ def _android_command(  # noqa: C901, PLR0912
     package = android.application_id(android.app_config(project.tauri_dir))
     device = android.Device(package, args.device)
     if command == "dev":
-        return _android_dev(project, args, src, device)
+        return _phone_dev(project, args, _AndroidDev(project, args, src, device))
     out = _android_build(
         project, args, src, [device.target()], release=args.release, aab=False
     )
@@ -1787,13 +1854,13 @@ def _android_logs(
     return proc
 
 
-def _android_package_dir(project: Project) -> Path:
-    """The directory of the app's Python package, which `android dev` copies."""
+def _package_dir(project: Project) -> Path:
+    """The directory of the app's Python package, which `dev` on a phone copies."""
     package = project.app.partition(":")[0].split(".")[0]
     for d in (project.tauri_dir, *project.tauri_dir.parents):
         if d.name == package:
             return d
-    raise CliError(f"app.toml must be inside the package `{package}` for `android dev`")
+    raise CliError(f"app.toml must be inside the package `{package}` for `dev`")
 
 
 def _android_ensure_apk(
@@ -1835,7 +1902,7 @@ def _android_ensure_apk(
             work / "dev-site",
             android.ABIS[target],
             env=android.sdk_env(),
-            config=config,
+            index_urls=config.index_urls,
             wheels=[*args.wheels, android.CACHE / "wheels"],
             pytauri_src=src,
         )
@@ -1852,28 +1919,370 @@ def _android_ensure_apk(
     stamp.write_text(json.dumps([*current(), requirements]), "utf-8")
 
 
-def _android_dev(  # noqa: C901, PLR0912, PLR0915
+class _AndroidDev:
+    """What `_phone_dev` needs of an Android device."""
+
+    name = "android"
+    artifact = "APK"
+    suffix = ".kt"
+    back = "plug it again"
+
+    def __init__(
+        self,
+        project: Project,
+        args: argparse.Namespace,
+        src: Path | None,
+        device: android.Device,
+    ) -> None:
+        self.device = device
+        self.package = device.package
+        self.label = device.serial
+        self._build = (project, args, src, device)
+        self._port = 0
+
+    def ensure(self, *, rebuild: bool) -> None:
+        """Bring what is installed up to date."""
+        _android_ensure_apk(*self._build, rebuild=rebuild)
+
+    def url(self, dev_url: str) -> str:
+        """The dev server, seen from the device: `start` forwards its port."""
+        self._port = urlsplit(dev_url).port or 0
+        return dev_url
+
+    def start(
+        self,
+        package_dir: Path,
+        env: dict[str, str],
+        logs: subprocess.Popen[Any] | None,
+        on_exit: Callable[[int], None],
+    ) -> subprocess.Popen[Any]:
+        """Send the code of the app, and start it again."""
+        # forgotten by a device that was unplugged
+        self.device.run("reverse", f"tcp:{self._port}", f"tcp:{self._port}")
+        self.device.stop()
+        android.push_dev(self.device, package_dir, env)
+        if logs is None or logs.poll() is not None:
+            logs = _android_logs(self.device, on_exit)
+        self.device.restart()
+        return logs
+
+    def follow(
+        self, _logs: subprocess.Popen[Any], on_exit: Callable[[int], None]
+    ) -> subprocess.Popen[Any]:
+        """The logs ended, but not the device: adb was restarted."""
+        return _android_logs(self.device, on_exit)
+
+    def running(self, _logs: subprocess.Popen[Any] | None) -> bool:
+        return self.device.running()
+
+    def connected(self) -> bool:
+        return self.device.connected()
+
+    def push(self, package_dir: Path, paths: list[Path]) -> None:
+        """Send the changed files, for the app to reload them."""
+        android.push_changes(self.device, package_dir, paths)
+
+    def message(self, error: Any) -> None:
+        """Show an error on the screen of the app."""
+        android.push_message(self.device, error)
+
+    def end(self) -> None:
+        self.device.stop()
+        self.device.end_dev()
+        self.device.run("reverse", "--remove", f"tcp:{self._port}", check=False)
+
+
+class _IosDev:
+    """What `_phone_dev` needs of a simulator, or of an iPhone."""
+
+    name = "ios"
+    artifact = "app"
+    suffix = ".swift"
+    back = "open it again"
+
+    def __init__(
+        self,
+        project: Project,
+        args: argparse.Namespace,
+        src: Path | None,
+        device: ios.Simulator | ios.Iphone,
+    ) -> None:
+        self.device = device
+        self.package = ios.bundle_id(android.app_config(project.tauri_dir))
+        self.label = device.label
+        self._build = (project, args, src, device)
+
+    def ensure(self, *, rebuild: bool) -> None:
+        """Bring what is installed up to date."""
+        _ios_ensure_app(*self._build, rebuild=rebuild)
+
+    def url(self, dev_url: str) -> str:
+        """The dev server, seen from the device."""
+        if self.device.slice.simulator:
+            return dev_url  # it shares the network of the Mac
+        return ios.share_port(dev_url)
+
+    def start(
+        self,
+        package_dir: Path,
+        env: dict[str, str],
+        logs: subprocess.Popen[Any] | None,
+        on_exit: Callable[[int], None],
+    ) -> subprocess.Popen[Any]:
+        """Send the code of the app, and start it again."""
+        if logs is not None:
+            logs.poll() is None and setattr(logs, "replaced", True)
+            self.device.stop(self.package)
+        files = android.dev_files(package_dir, env)
+        self.device.push(self.package, "dev", files, clean=True)
+        return _ios_logs(self.device, self.package, on_exit)
+
+    def follow(
+        self, logs: subprocess.Popen[Any], _on_exit: Callable[[int], None]
+    ) -> subprocess.Popen[Any]:
+        """They end with the app: `on_exit` said it."""
+        return logs
+
+    def running(self, logs: subprocess.Popen[Any] | None) -> bool:
+        return logs is not None and logs.poll() is None
+
+    def connected(self) -> bool:
+        return self.device.connected()
+
+    def push(self, package_dir: Path, paths: list[Path]) -> None:
+        """Send the changed files, for the app to reload them."""
+
+        def name(path: Path) -> str:
+            return path.relative_to(package_dir.parent).as_posix()
+
+        gone = [f"dev/{name(p)}" for p in paths if not p.exists()]
+        if gone:
+            self.device.remove(self.package, gone)
+        files = {name(p): p.read_bytes() for p in paths if p.is_file()}
+        self.device.push(self.package, "dev", files, clean=False)
+        if modules := [n for n in files if n.endswith(".py")]:
+            self.message(modules)
+
+    def message(self, error: Any) -> None:
+        """Modules to reload, or an error to show on the screen of the app."""
+        self.device.append(self.package, "dev/changes", json.dumps(error) + "\n")
+
+    def end(self) -> None:
+        self.device.stop(self.package)
+        self.device.remove(self.package, ["dev"])
+
+
+def _ios_command(project: Project, args: argparse.Namespace) -> int:
+    """`ios init|build|run|dev`, for an app without Rust (`app.toml`)."""
+    if not (project.tauri_dir / "app.toml").is_file():
+        raise CliError("`ios` is for the apps without Rust: with app.toml")
+    ios.check_xcode()
+    src = android.find_pytauri_src()
+    host = ios.sync_host(project.root, project.tauri_dir)
+    if ios.set_icon(host, project.tauri_dir):
+        _log("ios: icon updated")
+    command = args.ios_command
+    if command == "init":
+        _log(f"ios: {host.relative_to(project.root)}/ ready")
+        return 0
+    work = project.target / "ios"
+    if command == "build":
+        target = _ios_python.SLICES["simulator" if args.simulator else "device"]
+        if not args.simulator and not ios.find_team(_ios_python.settings(project.root)):
+            raise CliError(
+                "an app for iPhones is signed by a team: in Xcode > Settings > Accounts, "
+                "add your Apple ID; then write `team` in [tool.pytauri-next.ios]"
+            )
+        host = _ios_prepare(project, args, src, target, release=True)
+        if args.simulator:
+            out = ios.build_app(host, target, work, release=True)
+        else:
+            out = ios.build_ipa(host, work, args.method)
+        _log(f"built {out}")
+        return 0
+
+    device = ios.find_device(args.device)
+    _log(f"device: {device.label}")
+    device.open()
+    if command == "dev":
+        return _phone_dev(project, args, _IosDev(project, args, src, device))
+    package = ios.bundle_id(android.app_config(project.tauri_dir))
+    host = _ios_prepare(project, args, src, device.slice, release=args.release)
+    out = ios.build_app(host, device.slice, work, release=args.release)
+    _log(f"built {out}")
+    device.install(out)
+    if not args.release:
+        device.remove(package, ["dev", "dev-site"])
+    if args.no_logs:
+        device.start(package)
+        _log(f"started {package}")
+        return 0
+    logs = _ios_logs(device, package)
+    _log(f"started {package}")
+    try:
+        return logs.wait()
+    finally:
+        _stop(logs)
+
+
+def _ios_prepare(
     project: Project,
     args: argparse.Namespace,
     src: Path | None,
-    device: android.Device,
-) -> int:
-    """`android dev`: hot reload on the device, without building the APK again.
+    target: _ios_python.Slice,
+    *,
+    release: bool,
+) -> Path:
+    """Build the frontend, the wheel of the app, and its Python; returns `src-ios`."""
+    if build(project) != 0:
+        raise CliError("the app could not be built")
+    app_wheels = sorted(
+        (project.target / "wheels").glob("*.whl"), key=lambda p: p.stat().st_mtime
+    )
+    if not app_wheels:
+        raise CliError(f"no wheel built in {project.target / 'wheels'}")
+    config = android.app_config(project.tauri_dir)
+    _log(f"installing {app_wheels[-1].name} and its dependencies for {target.name}")
+    root = _ios_python.build_root(
+        [str(app_wheels[-1])],
+        project.target / "ios" / target.name,
+        target,
+        bundle=ios.bundle_id(config),
+        env=dict(os.environ),
+        config=_ios_python.settings(project.root),
+        release=release,
+        wheels=[*args.wheels, _ios_python.CACHE / "wheels"],
+        pytauri_src=src,
+    )
+    ios.write_config(root, project.app, release=release)
+    plugins = ios.find_native(root / "python", config)
+    if plugins:
+        _log("Swift plugins: " + ", ".join(p.name for p in plugins))
+    return ios.sync_host(
+        project.root,
+        project.tauri_dir,
+        out=project.target / "ios",
+        plugins=plugins,
+        runtime=root / _ios_python.RUNTIME,
+    )
 
-    The page comes from the dev server of this computer, the Python code from
-    `files/dev` on the device, where the sources are copied at each change.
+
+def _ios_ensure_app(
+    project: Project,
+    args: argparse.Namespace,
+    src: Path | None,
+    device: ios.Simulator | ios.Iphone,
+    *,
+    rebuild: bool = False,
+) -> None:
+    """Bring the debug app of the device up to date, or only the packages next to it."""
+    work = project.target / "ios"
+    stamp = work / f"dev-{device.udid}.json"
+    config = _ios_python.settings(project.root)
+    requirements = _android_python.dependencies(project.root)
+    package = ios.bundle_id(android.app_config(project.tauri_dir))
+
+    def current() -> list[Any]:
+        fingerprint = ios.build_fingerprint(
+            project.root, project.tauri_dir, args.wheels, src
+        )
+        return [fingerprint, device.installed(package)]
+
+    installed = json.loads(stamp.read_text("utf-8")) if stamp.is_file() else None
+    site = work / device.slice.name / "python/lib/python3.14/site-packages"
+    if (
+        not rebuild
+        and installed is not None
+        and installed[:2] == current()
+        and site.is_dir()
+    ):
+        if installed[2:] == [requirements]:
+            _log("the installed app is up to date")
+            return
+        _log("the dependencies changed: installing them for iOS")
+        added = _android_python.new_packages(
+            requirements,
+            site,
+            work / "dev-site",
+            device.slice,
+            env=dict(os.environ),
+            index_urls=config.index_urls,
+            wheels=[*args.wheels, _ios_python.CACHE / "wheels"],
+            pytauri_src=src,
+        )
+        if added is not None:
+            files = {
+                p.relative_to(work / "dev-site").as_posix(): p.read_bytes()
+                for p in (work / "dev-site").rglob("*")
+                if p.is_file()
+            }
+            device.push(package, "dev-site", files, clean=True)
+            _log("on the device: " + (", ".join(added) or "nothing new"))
+            stamp.write_text(json.dumps([*installed[:2], requirements]), "utf-8")
+            return
+        _log("one of them needs another build")
+    host = _ios_prepare(project, args, src, device.slice, release=False)
+    out = ios.build_app(host, device.slice, work, release=False)
+    device.install(out)
+    device.push(package, "dev-site", {}, clean=True)
+    stamp.write_text(json.dumps([*current(), requirements]), "utf-8")
+
+
+def _ios_logs(
+    device: ios.Simulator | ios.Iphone,
+    package: str,
+    on_exit: Callable[[int], None] | None = None,
+) -> subprocess.Popen[Any]:
+    """Start the app, and print what it writes from a thread; `on_exit` when it ends."""
+    proc = _spawn(
+        device.launch(package),
+        Path.cwd(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+    def follow() -> None:
+        assert proc.stdout is not None
+        crashed = False
+        for line in proc.stdout:
+            text = line.rstrip()
+            if text.startswith(f"{package}: "):
+                continue  # its process, from simctl
+            # the native side stays to show the error on the screen
+            if text.startswith("[pytauri] failed: "):
+                crashed = True
+                if on_exit is not None:
+                    on_exit(1)
+            print(text, file=sys.stderr, flush=True)
+        proc.wait()
+        if on_exit is not None and not crashed and not getattr(proc, "replaced", False):
+            on_exit(0)
+
+    threading.Thread(target=follow, daemon=True).start()
+    return proc
+
+
+def _phone_dev(  # noqa: C901, PLR0912, PLR0915
+    project: Project, args: argparse.Namespace, phone: _AndroidDev | _IosDev
+) -> int:
+    """`android dev`, `ios dev`: hot reload on the device, without building the app again.
+
+    The page comes from the dev server of this computer, the Python code from a private
+    directory of the app, where the sources are copied at each change.
     """
     if project.dev_url is None:
-        raise CliError("`android dev` needs `build.devUrl` in app.toml")
+        raise CliError(f"`{phone.name} dev` needs `build.devUrl` in app.toml")
     if urlsplit(project.dev_url).port is None:
         raise CliError(f"no port in devUrl {project.dev_url}")
-    package_dir = _android_package_dir(project)
-    _android_ensure_apk(project, args, src, device, rebuild=args.rebuild)
+    package_dir = _package_dir(project)
+    phone.ensure(rebuild=args.rebuild)
     project = _free_port(project)
     dev_url = project.dev_url
     assert dev_url is not None
-    port = urlsplit(dev_url).port
-
     frontend = logs = None
     ended = threading.Event()  # the app's Python side is over
 
@@ -1887,7 +2296,7 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
 
     env = {
         "PYTAURI_NEXT_APP": project.app,
-        "PYTAURI_NEXT_DEV_URL": dev_url,
+        "PYTAURI_NEXT_DEV_URL": phone.url(dev_url),
         "PYTAURI_NEXT_DEV": "1",
     }
 
@@ -1899,18 +2308,11 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
             frontend = _start_frontend(project)
             _log(f"waiting for {dev_url}")
             _wait_for_url(dev_url, frontend, timeout=120)
-        # `localhost:<port>` on the device is the dev server of this computer; forgotten
-        # by a device that was unplugged
-        device.run("reverse", f"tcp:{port}", f"tcp:{port}")
-        device.stop()
-        android.push_dev(device, package_dir, env)
         ended.clear()
-        if logs is None or logs.poll() is not None:
-            logs = _android_logs(device, on_exit)
-        device.restart()
+        logs = phone.start(package_dir, env, logs, on_exit)
 
     def native(path: Path) -> bool:
-        return path.suffix == ".kt" or path.parent.name == "android"
+        return path.suffix == phone.suffix or path.parent.name == phone.name
 
     def interesting(_change: object, path: str) -> bool:
         p = Path(path)
@@ -1932,25 +2334,25 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
         dependencies = any(p.name in _DEPENDENCIES for p in paths)
         kotlin = any(native(p) for p in paths)
         if config or dependencies or kotlin or key == "b":
-            _android_ensure_apk(project, args, src, device, rebuild=key == "b")
+            phone.ensure(rebuild=key == "b")
         cold = key or config or dependencies or kotlin or args.cold
-        if cold or ended.is_set() or not device.running():
+        if cold or ended.is_set() or not phone.running(logs):
             what = ", ".join(sorted({p.name for p in paths}))
             _log(f"restarting: {what}" if what else "restarting")
             start()
         else:
-            android.push_changes(device, package_dir, paths)
+            phone.push(package_dir, paths)
         if any(p.suffix == ".py" for p in paths) and project.ts_client is not None:
             gen_ts(project)
 
     signal.signal(signal.SIGTERM, on_sigterm)
-    help_keys = f"{_dev.HELP}   b: build the APK again"
+    help_keys = f"{_dev.HELP}   b: build the {phone.artifact} again"
     try:
         if project.ts_client is not None and gen_ts(project) != 0:
             _log("warning: the TypeScript client was not generated")
         start()
         mode = "cold restart" if args.cold else "hot reload"
-        _log(f"started {device.package} on {device.serial}")
+        _log(f"started {phone.package} on {phone.label}")
         _log(f"watching {package_dir} ({mode} on .py, cold restart on app config)")
         _log(help_keys)
 
@@ -1973,30 +2375,30 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
                     key = None
                 waiting |= {Path(p) for _, p in changes}
                 if not lost and logs is not None and logs.poll() is not None:
-                    lost = not device.connected()
+                    lost = not phone.connected()
                     if lost:
                         _log(
-                            f"{device.serial} is gone: plug it again, the app will restart"
+                            f"{phone.label} is gone: {phone.back}, the app will restart"
                         )
-                    else:  # adb was restarted
-                        logs = _android_logs(device, on_exit)
+                    else:
+                        logs = phone.follow(logs, on_exit)
                 if lost:
-                    if not device.connected():
+                    if not phone.connected():
                         continue
                     lost, key = False, key or "r"
-                    _log(f"{device.serial} is back")
+                    _log(f"{phone.label} is back")
                 if key is None and (not waiting or not changes):
                     continue
                 try:
                     if key is None and (error := _broken(waiting)):
-                        android.push_message(device, error)
+                        phone.message(error)
                         continue
                     apply(sorted(waiting), key)
                     waiting.clear()
                 except (AndroidError, CliError) as e:
-                    lost = not device.connected()
+                    lost = not phone.connected()
                     _log(
-                        f"{device.serial} is gone: plug it again, the app will restart"
+                        f"{phone.label} is gone: {phone.back}, the app will restart"
                         if lost
                         else f"{e}\n  Fix it and save again, or press r"
                     )
@@ -2004,11 +2406,9 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
     except KeyboardInterrupt:
         return 130
     finally:
-        # started: the app runs what is in its APK again
-        if logs is not None and device.connected():
-            device.stop()
-            device.end_dev()
-            device.run("reverse", "--remove", f"tcp:{port}", check=False)
+        # started: the app runs what is in it again
+        if logs is not None and phone.connected():
+            phone.end()
         _stop(logs)
         _stop(frontend)
 

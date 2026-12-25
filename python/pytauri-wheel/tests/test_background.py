@@ -52,7 +52,7 @@ def test_a_periodic_task_survives_its_errors() -> None:
     async def main() -> None:
         await broken.schedule()
         await asyncio.sleep(0.01)
-        assert not background._desktop[broken.name].done()
+        assert not background._here[broken.name].done()
         await broken.cancel()
 
     asyncio.run(main())
@@ -75,7 +75,7 @@ def test_the_background_process(monkeypatch: pytest.MonkeyPatch) -> None:
         finished.append((args["key"], args["failed"]))
         return None
 
-    monkeypatch.setattr(background._android, "call", call)
+    monkeypatch.setattr(background._native, "call", call)
 
     async def main() -> None:
         await background._work()

@@ -26,11 +26,11 @@ from typing import Optional
 
 import anyio
 
-from pytauri_wheel.android import AndroidPlugin
+from pytauri_wheel.mobile import MobilePlugin
 
 __all__ = ["Position", "current", "request_permission", "watch"]
 
-_android = AndroidPlugin("pytauri-location")
+_native = MobilePlugin("pytauri-location")
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class Position:
 
 async def request_permission() -> bool:
     """Ask the user, the first times; they may only allow an approximate place."""
-    return bool(await _android.call("permission"))
+    return bool(await _native.call("permission"))
 
 
 @asynccontextmanager
@@ -71,7 +71,7 @@ async def watch(
     ):
         raise PermissionError("the user does not allow the location")
     args = {"interval": int(seconds * 1000), "distance": meters}
-    async with _android.stream("watch", args) as events:
+    async with _native.stream("watch", args) as events:
         yield (Position(**event) async for event in events)
 
 

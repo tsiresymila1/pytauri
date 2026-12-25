@@ -1,0 +1,6 @@
+name = "pytauri-biometric"
+class = "BiometricPlugin"
+enabled-by = "biometric"
+
+[info]
+NSFaceIDUsageDescription = "To check that it is you."

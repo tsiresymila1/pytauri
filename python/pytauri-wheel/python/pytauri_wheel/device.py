@@ -15,7 +15,7 @@ await device.share(path=report)
 ```
 
 What a device does not have raises
-[AndroidPluginError][pytauri_wheel.android.AndroidPluginError] on Android. On a computer, the
+[MobilePluginError][pytauri_wheel.mobile.MobilePluginError] on a phone. On a computer, the
 functions that only make sense on a phone do nothing, but `share()`, which raises
 `NotImplementedError`.
 """
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from os import PathLike, fspath
 from typing import Literal, Optional, Union
 
-from pytauri_wheel.android import IS_ANDROID, AndroidPlugin
+from pytauri_wheel.mobile import IS_MOBILE, MobilePlugin
 
 __all__ = [
     "BatteryState",
@@ -41,7 +41,7 @@ __all__ = [
     "vibrate",
 ]
 
-_android = AndroidPlugin("pytauri-device")
+_native = MobilePlugin("pytauri-device")
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class DeviceInfo:
 
     model: str
     system: str
-    """`Android`, `Darwin`, `Windows` or `Linux`."""
+    """`Android`, `iOS`, `Darwin`, `Windows` or `Linux`."""
     version: str
     language: str
     """Like `fr-FR`."""
@@ -67,8 +67,8 @@ class BatteryState:
 
 async def info() -> DeviceInfo:
     """The device and its system."""
-    if IS_ANDROID:
-        return DeviceInfo(**await _android.call("info"))
+    if IS_MOBILE:
+        return DeviceInfo(**await _native.call("info"))
     language = (locale.getlocale()[0] or "en-US").replace("_", "-")
     return DeviceInfo(
         platform.machine(), platform.system(), platform.release(), language
@@ -76,31 +76,32 @@ async def info() -> DeviceInfo:
 
 
 async def battery() -> Optional[BatteryState]:
-    """The battery; `None` on a computer."""
-    return BatteryState(**await _android.call("battery")) if IS_ANDROID else None
+    """The battery; `None` on a computer, and in the iOS simulator."""
+    state = await _native.call("battery") if IS_MOBILE else None
+    return state and BatteryState(**state)
 
 
 async def network() -> Optional[Literal["wifi", "cellular", "other"]]:
     """How the device reaches the internet; `None` without. `other` on a computer."""
-    return await _android.call("network") if IS_ANDROID else "other"
+    return await _native.call("network") if IS_MOBILE else "other"
 
 
 async def vibrate(milliseconds: int = 50) -> None:
-    """Vibrate."""
-    if IS_ANDROID:
-        await _android.call("vibrate", {"milliseconds": milliseconds})
+    """Vibrate; an iPhone only has a short and a long vibration."""
+    if IS_MOBILE:
+        await _native.call("vibrate", {"milliseconds": milliseconds})
 
 
 async def torch(on: bool) -> None:
     """Turn the flashlight on or off."""
-    if IS_ANDROID:
-        await _android.call("torch", {"on": on})
+    if IS_MOBILE:
+        await _native.call("torch", {"on": on})
 
 
 async def keep_awake(on: bool) -> None:
     """Keep the screen on while the app is shown."""
-    if IS_ANDROID:
-        await _android.call("keepAwake", {"on": on})
+    if IS_MOBILE:
+        await _native.call("keepAwake", {"on": on})
 
 
 async def share(
@@ -110,9 +111,9 @@ async def share(
     mime: Optional[str] = None,
 ) -> None:
     """Send a text or a file to another app, that the user chooses."""
-    if not IS_ANDROID:
-        raise NotImplementedError("`share` only exists on Android")
+    if not IS_MOBILE:
+        raise NotImplementedError("`share` only exists on a phone")
     if mime is None:
         mime = (mimetypes.guess_type(path)[0] if path else "text/plain") or "*/*"
     file = None if path is None else fspath(path)
-    await _android.call("share", {"text": text, "path": file, "mime": mime})
+    await _native.call("share", {"text": text, "path": file, "mime": mime})
