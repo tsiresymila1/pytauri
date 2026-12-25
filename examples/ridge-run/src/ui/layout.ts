@@ -2,7 +2,7 @@
 import { byId } from "./dom";
 
 /** Some Android devices say that they have a mouse: `pointer` is not enough. */
-const PHONE = /Android|iPhone|iPad/.test(navigator.userAgent);
+export const PHONE = /Android|iPhone|iPad/.test(navigator.userAgent);
 const coarse = matchMedia("(pointer: coarse)");
 const narrow = matchMedia("(max-width: 640px)"); // the same sizes as in small.css
 const low = matchMedia("(max-height: 520px)");

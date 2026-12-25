@@ -1,5 +1,5 @@
 // The car: arcade physics at a fixed step, no rendering and no allocation.
-import { RAIL, ROAD, type Track } from "./track";
+import { nearestPoint, RAIL, ROAD, type Track } from "./track";
 
 export type Input = { throttle: number; brake: number; steer: number; handbrake: boolean };
 
@@ -15,7 +15,9 @@ const BRAKES = 17; // m/s²
 
 const WHEELBASE = 2.6;
 const GRAVITY = 9.81;
-const LIMIT = RAIL - 1.1; // the side of the car touches the rail
+const HALF_WIDTH = 0.95;
+const HALF_LENGTH = 2.15;
+const RAIL_DEPTH = 0.15;
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -121,7 +123,7 @@ export class Car {
   /** Where the car is on the road: nearest point, offset, height and pitch. */
   private locate() {
     const { n, road, tangent, step } = this.track;
-    this.index = this.nearestPoint();
+    this.index = nearestPoint(this.track, this.x, this.z, this.index);
     const i = this.index * 3;
     const dx = this.x - road[i];
     const dz = this.z - road[i + 2];
@@ -135,30 +137,20 @@ export class Car {
     this.pitch += (-Math.atan(tangent[i + 1]) * heading - this.pitch) * 0.08;
   }
 
-  /** Only searched around the last one: a car does not jump. */
-  private nearestPoint() {
-    const { n, road } = this.track;
-    let nearest = this.index;
-    let best = Infinity;
-    for (let k = -4; k <= 4; k++) {
-      const j = (this.index + k + n) % n;
-      const d = (this.x - road[j * 3]) ** 2 + (this.z - road[j * 3 + 2]) ** 2;
-      if (d < best) {
-        best = d;
-        nearest = j;
-      }
-    }
-    return nearest;
-  }
-
+  /** The corners of the car, not its middle: across the road, it reaches further. */
   private hitRail() {
-    const over = Math.abs(this.offset) - LIMIT;
-    if (over <= 0) return;
     const { tangent } = this.track;
     const i = this.index * 3;
     const side = Math.sign(this.offset);
-    const nx = tangent[i + 2] * side; // outwards
-    const nz = -tangent[i] * side;
+    const flat = Math.hypot(tangent[i], tangent[i + 2]);
+    const nx = (tangent[i + 2] / flat) * side; // outwards
+    const nz = (-tangent[i] / flat) * side;
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const outwards = sin * nx + cos * nz; // of the nose: 1 is straight at the rail
+    const along = cos * nx - sin * nz;
+    const reach = HALF_WIDTH * Math.abs(along) + HALF_LENGTH * Math.abs(outwards);
+    const over = Math.abs(this.offset) + reach - (RAIL - RAIL_DEPTH);
+    if (over <= 0) return;
     this.x -= nx * over;
     this.z -= nz * over;
     const out = this.vx * nx + this.vz * nz;
@@ -167,5 +159,8 @@ export class Car {
     const scrub = 1 - Math.min(0.25, out * 0.02);
     this.vx = (this.vx - nx * out * 1.25) * scrub;
     this.vz = (this.vz - nz * out * 1.25) * scrub;
+    // the corner that touched is pushed back: the car comes parallel to the rail
+    const turn = Math.sign(outwards * along) * Math.min(1, Math.abs(outwards) * 4) * out * 0.3;
+    this.yawRate = clamp(this.yawRate - turn, -2.5, 2.5);
   }
 }

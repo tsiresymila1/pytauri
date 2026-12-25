@@ -1,7 +1,7 @@
 // Everything that is heard: the engine, the road and the shocks, mixed.
 import type { Race } from "../game/race";
 import { EngineLoops } from "./engineLoops";
-import { Gearbox } from "./gearbox";
+import { Gearbox, LIMIT } from "./gearbox";
 import { Noises, type Passing } from "./noises";
 
 const OUTSIDE = 14_000; // Hz: what goes through nothing
@@ -51,6 +51,11 @@ export class Sound {
   /** Of the engine, also for the dashboard. */
   get rpm() {
     return this.gearbox.rpm;
+  }
+
+  /** For the gauge: `revs` from 0 to 1. */
+  get engine() {
+    return { revs: this.gearbox.rpm / LIMIT, gear: this.gearbox.gear + 1 };
   }
 
   /** Once per frame. Silent when nobody drives. */

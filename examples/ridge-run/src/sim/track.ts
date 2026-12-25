@@ -109,3 +109,18 @@ export const inTown = ({ town }: Track, index: number) =>
 export function ahead({ length }: Track, from: number, to: number) {
   return (((to - from) % length) + length) % length;
 }
+
+/** The nearest point of the centre line. Only searched around `from`: a car does not jump. */
+export function nearestPoint({ n, road }: Track, x: number, z: number, from: number, reach = 4) {
+  let nearest = from;
+  let best = Infinity;
+  for (let k = -reach; k <= reach; k++) {
+    const j = (from + k + n) % n;
+    const d = (x - road[j * 3]) ** 2 + (z - road[j * 3 + 2]) ** 2;
+    if (d < best) {
+      best = d;
+      nearest = j;
+    }
+  }
+  return nearest;
+}

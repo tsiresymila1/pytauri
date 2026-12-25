@@ -29,7 +29,7 @@ export function exposeForTests(game: Game, view: View) {
   /** One full lap. The game loop is stopped from then on. */
   async function lap() {
     renderer.setAnimationLoop(null);
-    game.settings.traffic = "none";
+    game.preferences.values.traffic = "none";
     await game.prepare();
     game.start();
     const { race } = game;
@@ -74,7 +74,7 @@ export function exposeForTests(game: Game, view: View) {
 
   /** Another number of vehicles, already on their way. */
   async function traffic(level: keyof typeof VEHICLES) {
-    game.settings.traffic = level; // not saved: only for this run
+    game.preferences.values.traffic = level; // not saved: only for this run
     await game.prepare();
     game.start();
     for (let t = 0; t < 4; t += DT) game.race.step(true);

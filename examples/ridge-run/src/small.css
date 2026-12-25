@@ -1,86 +1,5 @@
 /* A narrow or a low window, and fingers instead of keys. The classes come from ui/layout.ts. */
 
-/* the buttons on the screen: with a finger, or when there is no room for much else */
-#pads {
-  display: none;
-}
-.pads #pads {
-  display: contents;
-}
-.pads #pads > div {
-  position: fixed;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  display: flex;
-  gap: min(10px, 2vw);
-  align-items: end;
-}
-.pads #pads .steer {
-  left: 14px;
-}
-.pads #pads .pedals {
-  right: 14px;
-}
-.pads #pads .tools {
-  top: 82px;
-  bottom: auto;
-  left: 14px;
-}
-.pads #pads button {
-  width: min(66px, 15.5vw);
-  height: 66px;
-  padding: 0;
-  border: 1.5px solid #ffffff80;
-  border-radius: 14px;
-  background: #17191c8c;
-  color: #fff;
-  font-size: 14px;
-  touch-action: none;
-}
-.pads #pads button.on {
-  background: #ffc331;
-  color: #17191c;
-}
-.pads #pads .gas {
-  height: 104px;
-}
-.pads #pads .tools button {
-  width: auto;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-.pads #speed {
-  top: 14px;
-  right: 14px;
-  bottom: auto;
-  padding: 6px 10px;
-}
-.pads #kmh {
-  min-width: 58px;
-  font-size: 32px;
-}
-.pads #limit {
-  top: 76px;
-  right: 14px;
-  bottom: auto;
-  width: 54px;
-  height: 54px;
-  border-width: 6px;
-  font-size: 20px;
-}
-.pads #times {
-  top: 14px;
-  left: 14px;
-  padding: 6px 10px;
-}
-.pads #time {
-  font-size: 24px;
-}
-.pads #perf {
-  display: none;
-}
-
 .touch #menu dl,
 .touch #menu #fullscreen {
   display: none; /* the keys of a keyboard that is not there; a phone has no windows */
@@ -188,4 +107,36 @@
     border-width: 6px;
     font-size: 21px;
   }
+}
+
+/* on a phone, dark glass over the road */
+.touch {
+  --ink: #f4f1ea;
+  --paper: #0e1013d9;
+}
+.touch #menu {
+  backdrop-filter: blur(10px);
+}
+.touch #pause #resume,
+.touch #menu #drive {
+  border-color: #ffc331;
+  background: #ffc331;
+  color: #17191c;
+  font-size: 20px;
+}
+.touch #menu :is(input:not([type="range"]), select) {
+  border-color: #ffffff59;
+  background: #ffffff14;
+}
+.touch #menu option {
+  color: #17191c;
+}
+.touch #menu :is(#random, summary) {
+  border-color: #ffffff59;
+}
+.touch #options .steering {
+  display: flex;
+}
+.touch #options input[type="range"] {
+  accent-color: #ffc331;
 }

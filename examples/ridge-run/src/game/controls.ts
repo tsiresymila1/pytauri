@@ -1,9 +1,12 @@
-// Keyboard, buttons on the screen and gamepad, to the input of the car.
+// Keyboard, touch screen and gamepad, to the input of the car.
 import type { Input } from "../sim/car";
+import { TouchSteering } from "../ui/touch/touchSteering";
+import { vibrate } from "../ui/vibrate";
 
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
 
 export class Controls {
+  readonly steering = new TouchSteering();
   private readonly down = new Set<string>();
 
   /** `onKey` gets each key pressed while `active()`, by its position on the keyboard. */
@@ -33,6 +36,7 @@ export class Controls {
       e.preventDefault();
       pad.setPointerCapture(e.pointerId);
       press(true);
+      vibrate(8);
       onKey(code);
     });
     for (const end of ["pointerup", "pointercancel"]) pad.addEventListener(end, () => press(false));
@@ -42,6 +46,7 @@ export class Controls {
     input.throttle = this.held("KeyW", "ArrowUp");
     input.brake = this.held("KeyS", "ArrowDown");
     input.steer = this.held("KeyA", "ArrowLeft") - this.held("KeyD", "ArrowRight");
+    input.steer ||= this.steering.value;
     input.handbrake = this.held("Space") > 0;
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
     if (pad) this.readPad(pad, input);

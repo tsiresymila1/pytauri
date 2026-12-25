@@ -212,6 +212,41 @@ dl {
   border: 8px solid #c8102e;
   border-radius: 50%;
   background: #fff;
+  color: #17191c;
   font-size: 26px;
   font-weight: 700;
+}
+
+/* only on a touch screen: see touch.css */
+#speed svg,
+#gear,
+#pads,
+#options .steering {
+  display: none;
+}
+#pause {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  background: #0e1013a6;
+  color: #fff;
+}
+#pause h2 {
+  margin: 0 0 8px;
+  font-size: 40px;
+  line-height: 1;
+  text-align: center;
+}
+#pause button {
+  width: 240px;
+  padding: 11px;
+  border-color: #ffffff80;
+  color: #fff;
+  font-size: 17px;
+}
+#pause #resume {
+  border-color: var(--accent);
+  background: var(--accent);
 }

@@ -3,7 +3,7 @@ import * as THREE from "three/webgpu";
 import type { LookAround } from "./lookAround";
 import type { Car } from "../sim/car";
 import type { Pose } from "../sim/pose";
-import { besideRoad, RAIL } from "../sim/track";
+import { besideRoad, nearestPoint, RAIL } from "../sim/track";
 
 export const VIEWS = ["chase", "far", "bonnet", "driver", "roadside"] as const;
 export type ViewName = (typeof VIEWS)[number];
@@ -18,6 +18,8 @@ const ON_BOARD = {
   driver: { at: new THREE.Vector3(0.36, 1.045, -0.1), down: 0.1, fov: 66 },
 };
 const ROADSIDE = { every: 110, height: 2.4, offset: RAIL + 1.6 }; // metres
+
+const INSIDE = RAIL - 0.5; // metres from the middle of the road
 
 const SIDES = 56; // degrees: the narrowest view from left to right
 const TALLEST = 92;
@@ -88,10 +90,22 @@ export class Cameras {
     this.camera.position.copy(this.eye);
     const { yaw: turn, pitch } = this.look;
     if (turn || pitch) this.orbit(turn, pitch, x, y, z);
+    this.keepInside(car);
     // turned, it looks at the car; straight, at the road ahead
     const far = 5 * Math.max(0, Math.cos(turn));
     this.camera.lookAt(x + Math.sin(yaw) * far, y + ahead, z + Math.cos(yaw) * far);
     this.camera.fov = 56 + Math.min(16, speed * 0.26);
+  }
+
+  /** On this side of the rail: it would hide the car. */
+  private keepInside({ track, index }: Car) {
+    const { position } = this.camera;
+    const i = nearestPoint(track, position.x, position.z, index, 12) * 3;
+    const [tx, tz] = [track.tangent[i], track.tangent[i + 2]];
+    const offset = (position.x - track.road[i]) * tz - (position.z - track.road[i + 2]) * tx;
+    const over = offset - THREE.MathUtils.clamp(offset, -INSIDE, INSIDE);
+    position.x -= tz * over;
+    position.z += tx * over;
   }
 
   /** Around the car, never under the road. */

@@ -1,7 +1,6 @@
 // Ties the parts together: the race, the picture, the sound, the page.
 import { Sound } from "../audio/sound";
 import type { Assets } from "../scene/assets";
-import { VIEWS } from "../scene/cameras";
 import { setMoment } from "../scene/daylight";
 import { FrameRate } from "../scene/frameRate";
 import { Stage } from "../scene/stage";
@@ -14,19 +13,21 @@ import { leaveFullscreen, toggleFullscreen, toggleMaximized } from "../ui/fullsc
 import { hud } from "../ui/hud";
 import { loading } from "../ui/loading";
 import { Menu } from "../ui/menu";
-import { Options } from "../ui/options";
+import { Pause } from "../ui/pause";
+import { vibrate } from "../ui/vibrate";
 import { Controls } from "./controls";
 import { PhotoMode } from "./photoMode";
+import { Preferences } from "./preferences";
 import { Race } from "./race";
 import { rehearse } from "./rehearse";
 import { fetchBest, fetchTrack, saveBest } from "./records";
-import { loadSettings, saveSettings, type Settings, VEHICLES } from "./settings";
+import { VEHICLES } from "./settings";
 
 export class Game {
   race!: Race; // set by the first `load`
   /** Settles when Python has the last record. */
   saved: Promise<void> = Promise.resolve();
-  readonly settings = loadSettings();
+  readonly preferences: Preferences;
   private readonly view: View;
   readonly stage: Stage;
   private readonly frameRate: FrameRate;
@@ -40,7 +41,11 @@ export class Game {
     (seed) => this.drive(seed),
     (seed) => this.load(seed),
   );
-  private readonly options = new Options(this.settings, (name) => this.apply(name));
+  private readonly pause = new Pause(
+    () => this.sound.pause(),
+    () => this.start(),
+    () => this.showMenu(),
+  );
   private track!: Track;
   private seed = -1;
   private last = performance.now();
@@ -53,7 +58,16 @@ export class Game {
     this.frameRate = new FrameRate(view, hud.performance);
     this.photo = new PhotoMode(view);
     view.renderer.domElement.ondblclick = () => void toggleMaximized();
-    for (const name of ["view", "moment", "units", "quality", "volume"] as const) this.apply(name);
+    // a call, another app: the race waits
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && this.race?.running && !this.photo.active) this.pause.set(true);
+    });
+    const { stage, sound, frameRate } = this;
+    this.preferences = new Preferences(
+      { stage, sound, frameRate, steering: this.controls.steering },
+      { onLight: () => void this.changeLight(), onTraffic: () => void this.changeTraffic() },
+    );
+    this.preferences.applyAll();
   }
 
   /** Fetch a road and show it behind the menu. Tells whether it worked. */
@@ -85,6 +99,7 @@ export class Game {
   start() {
     this.race.start();
     this.photo.leave();
+    this.pause.set(false);
     this.stage.snapCamera();
     this.menu.show(false);
     hud.show(true);
@@ -96,6 +111,7 @@ export class Game {
     this.last = now;
     this.frameRate.tick(now);
     if (this.photo.active) return this.photo.draw();
+    if (this.pause.active) return this.view.render();
     if (this.race.running) {
       this.controls.read(this.race.input);
       this.stage.lookAround.hold(this.controls.look());
@@ -111,40 +127,32 @@ export class Game {
     const limit = inTown(this.track, car.index) ? TOWN_LIMIT : null;
     if (running) {
       this.sound.crash(car.hit);
-      hud.update(Math.abs(car.forward), lapTime, limit);
+      if (car.hit > 2) vibrate(Math.min(160, car.hit * 12));
+      hud.update(Math.abs(car.forward), lapTime, limit, this.sound.engine);
     }
     car.hit = 0;
     this.sound.update(this.race, dt);
   }
 
-  /** A setting changed. */
-  private apply(name: keyof Settings) {
-    const { settings } = this;
-    saveSettings(settings);
-    if (name === "view") {
-      this.stage.look(settings.view);
-      this.sound.setInside(settings.view === "driver");
-    }
-    if (name === "moment") void this.changeLight();
-    if (name === "units") hud.units = settings.units;
-    if (name === "quality") this.frameRate.setQuality(settings.quality);
-    if (name === "volume") this.sound.setVolume(Number(settings.volume) / 100);
-    if (name === "traffic" && this.track) void this.prepare().then(() => this.showBest());
-  }
-
   private rehearse = () => rehearse(this.race, this.stage, this.view, () => this.draw(1, 0));
 
   private async changeLight() {
-    setMoment(this.settings.moment, this.view.scene, this.view.sun);
+    setMoment(this.preferences.values.moment, this.view.scene, this.view.sun);
     if (!this.track) return; // the first time, `load` does the rest
     loading.show("Changing the light", 0.5);
     await this.rehearse();
     loading.hide();
   }
 
+  private async changeTraffic() {
+    if (!this.track) return;
+    await this.prepare();
+    this.showBest();
+  }
+
   /** A new race on the same road: the record depends on the traffic. */
   async prepare() {
-    const vehicles = VEHICLES[this.settings.traffic];
+    const vehicles = VEHICLES[this.preferences.values.traffic];
     const best = await fetchBest(this.seed, vehicles > 0);
     this.race = new Race(this.track, best, vehicles, {
       countdown: (seconds) => hud.say(seconds ? String(seconds) : "Go", seconds ? 0 : 1600),
@@ -162,6 +170,7 @@ export class Game {
   private showMenu() {
     this.race.stop();
     this.photo.leave();
+    this.pause.set(false);
     this.menu.show(true);
     hud.show(false);
     hud.say("");
@@ -175,11 +184,12 @@ export class Game {
       return;
     }
     if (code === "KeyR") this.start();
-    if (code === "KeyC") this.nextView();
-    if (code === "KeyM") this.mute();
-    if (code === "KeyP") this.takePhotos();
+    if (code === "KeyC") this.preferences.nextView();
+    if (code === "KeyM") this.preferences.mute();
+    if (code === "KeyP" && !this.pause.active) this.takePhotos();
     if (code === "KeyF" || code === "F11") void toggleFullscreen();
-    if (code === "Escape") void leaveFullscreen().then((left) => left || this.showMenu());
+    if (code === "Escape")
+      void leaveFullscreen().then((left) => left || this.pause.set(!this.pause.active));
   }
 
   private takePhotos() {
@@ -192,19 +202,7 @@ export class Game {
   private leavePhotos() {
     this.photo.leave();
     this.stage.lookAround.enabled = true;
-    this.stage.look(this.settings.view);
-  }
-
-  private nextView() {
-    this.settings.view = VIEWS[(VIEWS.indexOf(this.settings.view) + 1) % VIEWS.length];
-    this.options.show(this.settings);
-    this.apply("view");
-  }
-
-  private mute() {
-    this.settings.volume = this.settings.volume === "0" ? "50" : "0";
-    this.options.show(this.settings);
-    this.apply("volume");
+    this.stage.look(this.preferences.values.view);
   }
 
   private onLap(time_ms: number, isRecord: boolean) {

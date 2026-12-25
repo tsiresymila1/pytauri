@@ -10,6 +10,7 @@
     <title>Ridge Run</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/small.css" />
+    <link rel="stylesheet" href="/src/touch.css" />
     <style>
       /* Only the loading screen: the rest is in src/style.css, which may come later. */
       html {
@@ -77,24 +78,64 @@
     <div id="hud" hidden>
       <div id="times"><b id="time">0:00.00</b><span id="best"></span></div>
       <div id="limit" role="img" aria-label="Speed limit" hidden></div>
-      <div id="speed"><b id="kmh">0</b> <span id="units">km/h</span></div>
+      <div id="speed">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <path pathLength="100" d="M24.6 95.4a50 50 0 1 1 70.8 0" />
+          <path pathLength="100" d="M24.6 95.4a50 50 0 1 1 70.8 0" class="red" />
+          <path pathLength="100" d="M24.6 95.4a50 50 0 1 1 70.8 0" class="revs" />
+        </svg>
+        <b id="kmh">0</b> <span id="units">km/h</span><b id="gear" aria-label="Gear">1</b>
+      </div>
       <p id="message" role="status"></p>
       <div id="pads">
         <div class="tools">
-          <button type="button" data-code="Escape">Menu</button>
-          <button type="button" data-code="KeyC">Camera</button>
+          <button type="button" data-code="Escape" aria-label="Pause">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+          </button>
+          <button type="button" data-code="KeyC" aria-label="Camera">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 8h4l2-3h6l2 3h4v11H3z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+          </button>
         </div>
-        <div class="steer">
-          <button type="button" data-code="KeyA" aria-label="Left">&#9664;&#xFE0E;</button>
-          <button type="button" data-code="KeyD" aria-label="Right">&#9654;&#xFE0E;</button>
+        <div id="steer" data-with="wheel">
+          <div id="wheel" role="img" aria-label="Steering wheel: slide to the side">
+            <svg viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="68" class="rim" />
+              <circle cx="80" cy="80" r="68" class="grip" />
+              <path d="M16 74h128M80 80v66" class="spokes" />
+              <circle cx="80" cy="80" r="23" class="hub" />
+              <path d="M80 5v14" class="mark" />
+            </svg>
+          </div>
+          <button type="button" data-code="KeyA" aria-label="Left">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <button type="button" data-code="KeyD" aria-label="Right">
+            <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
         </div>
         <div class="pedals">
-          <button type="button" data-code="Space">Drift</button>
-          <button type="button" data-code="KeyS">Brake</button>
-          <button type="button" data-code="KeyW" class="gas">Gas</button>
+          <button type="button" data-code="Space" class="handbrake" aria-label="Handbrake">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="6.5" />
+              <path
+                d="M12 8.5v4.5M12 15.3v.2M4 5.5a10.5 10.5 0 0 0 0 13M20 5.5a10.5 10.5 0 0 1 0 13"
+              />
+            </svg>
+          </button>
+          <button type="button" data-code="KeyS" class="pedal" aria-label="Brake"></button>
+          <button type="button" data-code="KeyW" class="pedal gas" aria-label="Gas"></button>
         </div>
       </div>
     </div>
+    <section id="pause" aria-label="Pause" hidden>
+      <h2>Pause</h2>
+      <button id="resume" type="button">Resume</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="quit" type="button">Menu</button>
+    </section>
     <section id="menu">
       <h1>Ridge Run</h1>
       <p id="record"></p>
@@ -149,6 +190,14 @@
               <option value="mph">mph</option>
             </select>
           </label>
+          <label class="steering"
+            >Steering
+            <select name="steering">
+              <option value="wheel">Wheel</option>
+              <option value="arrows">Arrows</option>
+              <option value="tilt">Tilt the phone</option>
+            </select>
+          </label>
           <label>Sound <input name="volume" type="range" min="0" max="100" step="10" /></label>
         </form>
         <button id="fullscreen" type="button">Full screen</button>
@@ -199,7 +248,7 @@
           </div>
           <div>
             <dt>Esc</dt>
-            <dd>menu</dd>
+            <dd>pause</dd>
           </div>
         </dl>
       </details>

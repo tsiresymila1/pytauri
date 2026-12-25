@@ -1,0 +1,232 @@
+/* The controls under the thumbs, and the instruments around them. The classes: ui/layout.ts. */
+.pads {
+  --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --glass: #0e1013a8;
+  --signal: #ffc331;
+}
+.pads #pads {
+  display: contents;
+}
+#pads > div {
+  position: fixed;
+  display: flex;
+}
+#pads button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--glass);
+  color: #fff;
+  touch-action: none;
+}
+#pads svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#pads button svg {
+  width: 24px;
+}
+#pads button.on {
+  background: var(--signal);
+  color: #17191c;
+}
+
+/* pause and camera */
+#pads .tools {
+  top: 14px;
+  left: var(--edge);
+  gap: 10px;
+}
+#pads .tools button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+
+/* left thumb */
+#pads #steer {
+  left: var(--edge);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  gap: 12px;
+}
+#steer button {
+  width: 78px;
+  height: 92px;
+  border-radius: 18px;
+}
+#steer button svg {
+  width: 40px;
+}
+#steer:not([data-with="arrows"]) button,
+#steer:not([data-with="wheel"]) #wheel {
+  display: none;
+}
+#wheel {
+  position: relative;
+  width: min(164px, 42vw);
+  touch-action: none;
+}
+#wheel::before {
+  content: ""; /* the thumb may miss the wheel a little */
+  position: absolute;
+  inset: -34px -44px -18px -40px;
+}
+#wheel svg {
+  display: block;
+  opacity: 0.86;
+  filter: drop-shadow(0 3px 8px #0008);
+  transition: transform 0.16s ease-out;
+}
+#wheel.on svg {
+  opacity: 1;
+  transition: none;
+}
+#wheel .rim {
+  stroke: #26292e;
+  stroke-width: 17;
+}
+#wheel .grip {
+  stroke: #ffffff66;
+  stroke-width: 2;
+}
+#wheel .spokes {
+  stroke: #3b4046;
+  stroke-width: 13;
+}
+#wheel .hub {
+  fill: #1c1f23;
+  stroke: #ffffff40;
+}
+#wheel .mark {
+  stroke: var(--signal);
+  stroke-width: 7;
+  stroke-linecap: butt;
+}
+
+/* right thumb: metal pedals with rubber ribs, which go down under it */
+#pads .pedals {
+  right: var(--edge);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  align-items: end;
+  gap: 14px;
+  perspective: 420px;
+}
+#pads .pedal {
+  width: 86px;
+  height: 88px;
+  border: 2px solid #ffffff73;
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(#15171ad9 0 6px, #0000 6px 15px) content-box,
+    linear-gradient(#b9bfc6d9, #6d747cd9);
+  padding: 9px 11px;
+  box-shadow: 0 5px 12px #0007;
+  transform-origin: 50% 100%;
+  transition: transform 0.07s;
+}
+#pads .pedal.gas {
+  width: 66px;
+  height: 148px;
+}
+#pads .pedal.on {
+  border-color: var(--signal);
+  transform: rotateX(24deg) scale(0.96);
+  filter: brightness(1.25);
+}
+#pads .handbrake {
+  position: absolute;
+  bottom: 102px;
+  left: 14px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  color: #ff8a7a;
+}
+#pads .handbrake svg {
+  width: 32px;
+}
+
+/* the dial: engine around, speed in the middle */
+.pads #speed {
+  top: 10px;
+  right: var(--edge);
+  bottom: auto;
+  width: 116px;
+  height: 116px;
+  padding: 34px 0 0;
+  border-radius: 50%;
+  background: var(--glass);
+  color: #fff;
+  line-height: 1;
+  text-align: center;
+}
+.pads #speed svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  fill: none;
+  stroke: #ffffff38;
+  stroke-width: 7;
+}
+#speed .red {
+  stroke: #e5484d;
+  stroke-dasharray: 0 88 12;
+}
+#speed .revs {
+  stroke: var(--signal);
+  stroke-dasharray: calc(var(--revs, 0) * 100) 200;
+}
+.pads #kmh {
+  display: block;
+  min-width: 0;
+  font-size: 38px;
+  text-align: center;
+}
+.pads #units {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.pads #gear {
+  display: block;
+  margin-top: 5px;
+  font-size: 18px;
+  color: var(--signal);
+}
+.pads #limit {
+  top: 14px;
+  right: calc(var(--edge) + 128px);
+  bottom: auto;
+  width: 52px;
+  height: 52px;
+  border-width: 6px;
+  font-size: 19px;
+}
+.pads #times {
+  top: 14px;
+  left: calc(var(--edge) + 114px);
+  padding: 0;
+  background: none;
+  color: #fff;
+  text-shadow: 0 1px 5px #000a;
+  font-size: 13px;
+}
+.pads #time {
+  font-size: 24px;
+}
+.pads #perf {
+  display: none;
+}
+@media (max-width: 640px) {
+  .pads #limit {
+    top: 134px; /* under the dial: the time is beside it */
+    right: calc(var(--edge) + 32px);
+  }
+}
+.pads #message {
+  font-size: min(58px, 11vw);
+  font-style: italic;
+}

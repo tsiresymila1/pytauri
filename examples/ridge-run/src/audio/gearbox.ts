@@ -1,7 +1,7 @@
 // Six gears and a clutch: from the speed of the car to the speed of its engine. Only for
 // the ears, the physics does not know about gears.
 const IDLE = 900; // rpm
-const LIMIT = 7500;
+export const LIMIT = 7500;
 const TOP = [13, 21, 30, 40, 51, 64]; // m/s at the limit, in each gear
 const SHIFT = 0.16; // seconds without power
 
@@ -9,7 +9,7 @@ export class Gearbox {
   rpm = IDLE;
   /** 0 to 1: how hard the engine pulls. */
   load = 0;
-  private gear = 0;
+  gear = 0; // 0 is the first
   private shifting = 0; // seconds left
 
   /** Returns whether it has just changed gear. */

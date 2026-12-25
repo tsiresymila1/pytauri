@@ -43,7 +43,8 @@ uv run pytauri-next dev
 ## On Android
 
 The same app, without a line changed: Python, numpy and SQLite run inside the APK, the
-touch controls appear on a touch screen.
+touch controls appear on a touch screen: a wheel under the left thumb (or two arrows, or the
+phone tilted), pedals and a handbrake under the right one.
 
 ```bash
 uv run pytauri-next android run                # emulator or phone (arm64)
