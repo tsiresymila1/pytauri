@@ -792,10 +792,10 @@ class Device:
     """The device or emulator an app is developed on, through `adb`."""
 
     def __init__(self, package: str, serial: str | None = None) -> None:
-        """`serial` defaults to the only device ready; `package` is the Android app."""
+        """`serial` defaults to `ANDROID_SERIAL`, else to the only device ready; `package` is the Android app."""
         self.package = package
         self._adb = adb(sdk_env())
-        self.serial = serial or self._only_device()
+        self.serial = serial or os.environ.get("ANDROID_SERIAL") or self._only_device()
 
     def _only_device(self) -> str:
         out = subprocess.run(
@@ -809,8 +809,10 @@ class Device:
         if len(ready) != 1:
             found = ", ".join(ready) or "none"
             raise AndroidError(
-                f"one device or emulator is needed, found: {found}. "
-                "Start one (`emulator -avd NAME -gpu host`), or choose with --device"
+                f"several devices: {found}. Choose one with --device, or ANDROID_SERIAL"
+                if ready
+                else "no device: plug a phone with USB debugging, or start an emulator "
+                "(`emulator -avd NAME -gpu host`)"
             )
         return ready[0]
 

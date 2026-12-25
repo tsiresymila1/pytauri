@@ -247,7 +247,8 @@ pytauri-next android keystore [PATH]
 pytauri-next android wheel    NAME==VERSION [--target {aarch64,x86_64}] [--out DIR]
 ```
 
-See the [Android guide](../guide/android.md). `dev` runs the app on a device with hot reload; `run`
+See the [Android guide](../guide/android.md). With several devices, choose one with `--device`, or with
+`ANDROID_SERIAL` like `adb`. `dev` runs the app on a device with hot reload; `run`
 installs and starts an APK, and follows its logs; `build` makes the release, signed when
 `PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
 `PYTAURI_ANDROID_KEY_PASSWORD` are set. No command needs Rust, but to build a package from its source. `init` only writes the project (`src-android/`), which the others
