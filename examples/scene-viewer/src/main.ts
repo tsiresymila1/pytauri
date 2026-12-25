@@ -69,7 +69,8 @@ async function start() {
   };
   const show = async (scene: OpenScene) => {
     await app.show(scene, convertFileSrc(scene.path));
-    await getCurrentWindow().setTitle(byId("title").textContent!);
+    // on a Mac our bar shows it, and to set it puts the buttons of the window back in the corner
+    if (!IS_MAC) await getCurrentWindow().setTitle(byId("title").textContent!);
   };
   const openFile = async (path: string) => {
     status("Reading the file in Python…");
