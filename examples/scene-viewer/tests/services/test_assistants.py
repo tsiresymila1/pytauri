@@ -180,7 +180,7 @@ def test_the_question_its_picture_and_the_conversation(
     everything = json.dumps([*talk.arguments, *sent])
     for wanted in ("Why?", "s1", "m1"):
         assert wanted in everything
-    assert str(picture) in everything or "/9g=" in everything
+    assert json.dumps(str(picture)) in everything or "/9g=" in everything
 
 
 @pytest.mark.parametrize("talk", [CodexTalk, OpenCodeTalk])
