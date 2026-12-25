@@ -155,7 +155,7 @@ jobs:
         working-directory: ${{ runner.temp }}/app
         timeout-minutes: 10
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb >/dev/null; run="xvfb-run -a"; fi
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb >/dev/null; run="dbus-run-session -- xvfb-run -a"; fi  # WebKitGTK waits 25 s for a bus
           ${run:-} python "$PYTAURI_NEXT_SRC/.github/e2e/dev_session.py" desktop
 
       - uses: actions/upload-artifact@v4

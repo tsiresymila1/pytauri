@@ -60,6 +60,12 @@ setInterval(() => api.greet({ name: marker }).then((t) => (document.body.textCon
 config = CONFIG.read_text().split("\n[plugins")[0].rstrip() + "\n"
 CONFIG.write_text(re.sub(r"\b(1420|5190)\b", str(PORT), config))
 
+# those of a previous session
+pyproject = Path("pyproject.toml").read_text()
+if added := [name for name in ("humanize", "numpy") if f'"{name}' in pyproject]:
+    env = {k: v for k, v in os.environ.items() if k != "UV_NO_SYNC"}
+    subprocess.run(["uv", "remove", "-q", *added], check=True, env=env)
+
 # another project uses the port
 other = socket.socket()
 other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
