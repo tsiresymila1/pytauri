@@ -15,9 +15,7 @@ MODULE, FUNCTION = "@MODULE@", "@FUNCTION@"
 
 
 class _Output:
-    """Standard output and error, that Python sends to the logs of iOS, also as they are:
-    `pytauri-next ios run` shows them.
-    """
+    """Standard output and error for `pytauri-next ios run`: Python has them in the logs."""
 
     encoding = "utf-8"
     errors = "replace"
@@ -60,16 +58,18 @@ try:
         code = getattr(importlib.import_module(MODULE), FUNCTION)()
 except Exception as e:
     # shown by the app: there is no terminal to read it in. The error first, then the
-    # lines of code that led to it, without those of Python itself
+    # lines of code that led to it, without those of Python and of `dev` itself
     frames = traceback.extract_tb(e.__traceback__)
+    site = "/site-packages/"
     mine = [
         f
         for f in frames
-        if not f.filename.startswith(("<", sys.prefix, str(dev)))
+        if not f.filename.startswith(("<", str(dev)))
+        and (site in f.filename or not f.filename.startswith(sys.prefix))
         and "pytauri_next_cli" not in f.filename
     ]
     places = [
-        f"{f.filename.removeprefix(str(dev.parent) + '/')}:{f.lineno}\n    {f.line}"
+        f"{f.filename.removeprefix(str(dev.parent) + '/').rpartition(site)[2]}:{f.lineno}\n    {f.line}"
         for f in reversed(mine or frames)
     ]
     error = "".join(traceback.format_exception_only(type(e), e)).strip()

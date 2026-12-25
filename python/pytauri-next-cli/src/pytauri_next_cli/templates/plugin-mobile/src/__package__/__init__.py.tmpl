@@ -1,13 +1,14 @@
-"""{{name}}: a pytauri-next plugin with an Android side, in `android/{{class}}.kt`.
+"""{{name}}: a pytauri-next plugin with a side in Kotlin, `android/{{class}}.kt`, and one in
+Swift, `ios/{{class}}.swift`.
 
 The frontend calls `pyInvoke("{{name}}:battery")`.
 """
 
 from pytauri.ipc import Commands
 from pytauri_utils.plugin import Plugin
-from pytauri_wheel.android import IS_ANDROID, AndroidPlugin
+from pytauri_wheel.mobile import IS_MOBILE, MobilePlugin
 
-_android = AndroidPlugin("{{name}}")
+_native = MobilePlugin("{{name}}")
 
 
 class {{class}}:
@@ -19,9 +20,9 @@ class {{class}}:
         @self._plugin.command("battery")
         async def battery() -> int | None:
             """The battery level in percent; `None` on a computer."""
-            if not IS_ANDROID:
+            if not IS_MOBILE:
                 return None
-            return await _android.call("battery")
+            return await _native.call("battery")
 
     def install(self, commands: Commands) -> None:
         """Add the commands to the app's `commands` (called by pytauri-next)."""

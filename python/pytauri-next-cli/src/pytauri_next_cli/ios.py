@@ -164,6 +164,8 @@ def info_plist(
         ),
         # `http` is refused, but on the local network (the server of `ios dev`)
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+        # the file picker of Tauri mentions the photos: the App Store wants a text
+        "NSPhotoLibraryUsageDescription": "To choose pictures and videos.",
         # the app only uses the usual encryption (https): App Store Connect asks
         "ITSAppUsesNonExemptEncryption": False,
     }
@@ -303,28 +305,55 @@ def build_number(config: dict[str, Any]) -> str:
     return str(number or str(config.get("version", "0.1.0")).partition("-")[0])
 
 
-def find_team(options: Settings) -> str | None:
-    """The developer team: a setting, the environment, or the only one of this Mac."""
-    if team := os.environ.get("PYTAURI_IOS_TEAM") or options.team:
-        return team
+def teams() -> dict[str, str]:
+    """The developer teams whose certificates are on this Mac: identifier -> name."""
+    if sys.platform != "darwin":
+        return {}
     found = subprocess.run(
         ["security", "find-certificate", "-a", "-c", "Apple Development", "-p"],
         capture_output=True,
         text=True,
         check=False,
     ).stdout
-    teams: set[str] = set()
+    known: dict[str, str] = {}
     for pem in re.findall(r"-----BEGIN.*?-----END CERTIFICATE-----", found, re.DOTALL):
         subject = subprocess.run(
-            ["openssl", "x509", "-noout", "-subject", "-nameopt", "multiline"],
+            ["openssl", "x509", "-noout", "-subject", "-nameopt", "multiline,utf8"],
             input=pem,
             capture_output=True,
             text=True,
             check=False,
         ).stdout
-        if match := re.search(r"organizationalUnitName\s*=\s*(\w{10})\b", subject):
-            teams.add(match[1])
-    return teams.pop() if len(teams) == 1 else None
+        team = re.search(r"organizationalUnitName\s*=\s*(\w{10})\b", subject)
+        name = re.search(r"organizationName\s*=\s*(.+)", subject)
+        if team:
+            known[team[1]] = name[1].strip() if name else ""
+    return known
+
+
+def find_team(options: Settings) -> str | None:
+    """The developer team: a setting, the environment, or the only one of this Mac."""
+    if team := os.environ.get("PYTAURI_IOS_TEAM") or options.team:
+        return team
+    known = list(teams())
+    return known[0] if len(known) == 1 else None
+
+
+def need_team(options: Settings) -> str:
+    """The team that signs the app; an error that says what to do without one."""
+    if team := find_team(options):
+        return team
+    known = teams()
+    if not known:
+        raise IosError(
+            "an app for an iPhone is signed by a team: add your Apple ID in Xcode > "
+            "Settings > Accounts, then create a certificate there (Manage Certificates)"
+        )
+    names = "\n".join(f'    team = "{team}"  # {name}' for team, name in known.items())
+    raise IosError(
+        f"several teams can sign the app: choose one in pyproject.toml\n\n"
+        f"    [tool.pytauri-next.ios]\n{names}"
+    )
 
 
 _IGNORE_MARK = "# pytauri-next ios: build outputs"

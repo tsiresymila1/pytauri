@@ -90,17 +90,19 @@ else:
         else:
             code = getattr(importlib.import_module(MODULE), FUNCTION)()
     except Exception as e:
-        # shown by the activity: there is no terminal to read it in. The error first, then
-        # the lines of code that led to it, without those of Python itself
+        # shown by the activity: there is no terminal to read it in. The error first, then the
+        # lines of code that led to it, without those of Python and of `dev` itself
         frames = traceback.extract_tb(e.__traceback__)
+        site = "/site-packages/"
         mine = [
             f
             for f in frames
-            if not f.filename.startswith(("<", str(HOME / "python"), str(dev)))
+            if not f.filename.startswith(("<", str(dev)))
+            and (site in f.filename or not f.filename.startswith(str(HOME / "python")))
             and "pytauri_next_cli" not in f.filename
         ]
         places = [
-            f"{f.filename.removeprefix(str(dev.parent) + '/')}:{f.lineno}\n    {f.line}"
+            f"{f.filename.removeprefix(str(dev.parent) + '/').rpartition(site)[2]}:{f.lineno}\n    {f.line}"
             for f in reversed(mine or frames)
         ]
         error = "".join(traceback.format_exception_only(type(e), e)).strip()

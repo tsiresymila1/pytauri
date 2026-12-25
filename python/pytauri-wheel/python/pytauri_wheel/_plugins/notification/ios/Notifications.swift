@@ -78,29 +78,33 @@ final class NotificationPlugin: Plugin, UNUserNotificationCenterDelegate {
     return id
   }
 
+  // Not the `async` versions of these: they answer outside of the main thread, which crashes
+
   /// While the app is open too, like Android.
   nonisolated func userNotificationCenter(
-    _: UNUserNotificationCenter, willPresent notification: UNNotification
-  ) async -> UNNotificationPresentationOptions {
+    _: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler answer: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
     let important = notification.request.content.userInfo["important"] as? Bool ?? false
-    return important ? [.banner, .list, .sound] : [.banner, .list]
+    answer(important ? [.banner, .list, .sound] : [.banner, .list])
   }
 
   nonisolated func userNotificationCenter(
-    _: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-  ) async {
+    _: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler done: @escaping () -> Void
+  ) {
     let request = response.notification.request
     let action = response.actionIdentifier
-    let json = (request.content.userInfo["data"] as? String ?? "null").data(using: .utf8)!
     let known = action != UNNotificationDefaultActionIdentifier && action != UNNotificationDismissActionIdentifier
-    let tap: [String: Any?] = [
+    let json = Data((request.content.userInfo["data"] as? String ?? "null").utf8)
+    let event: [String: Any?] = [
       "id": Int(request.identifier),
       "action": known ? action : nil,
       "data": try? JSONSerialization.jsonObject(with: json, options: .fragmentsAllowed),
     ]
-    nonisolated(unsafe) let event = tap
-    await MainActor.run {
+    MainActor.assumeIsolated {
       if let opened { opened.send(event) } else { waiting.append(event) }
     }
+    done()
   }
 }

@@ -1,0 +1,25 @@
+import UIKit
+
+/// `MobilePlugin("{{name}}")` in Python: `setup()` declares what it can `call`.
+///
+/// What a command returns is the answer: `nil`, a boolean, a number, a string, a dictionary or
+/// an array. An error (`throw PluginError("...")`) becomes an error in Python. Commands run on
+/// the main thread, for the views: `await` what is slow.
+final class {{class}}: Plugin {
+  override func setup() {
+    command("battery") { _ in
+      UIDevice.current.isBatteryMonitoringEnabled = true
+      let level = UIDevice.current.batteryLevel
+      return level < 0 ? nil : Int(level * 100)  // the simulator has none
+    }
+
+    // events, for `async with plugin.stream("count", {"until": 3})` in Python
+    command("count") { call in
+      for n in 1...(try call.int("until", 3)) {
+        call.send(n)
+        try await Task.sleep(nanoseconds: 200_000_000)
+      }
+      return nil
+    }
+  }
+}

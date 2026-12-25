@@ -1192,9 +1192,10 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         help="default: pytauri-NAME",
     )
     p2.add_argument(
+        "--mobile",
         "--android",
         action="store_true",
-        help="with a side in Kotlin: camera, sensors, any API of Android",
+        help="with a side in Kotlin and one in Swift: any API of Android and iOS",
     )
     p2.add_argument(
         "--force", action="store_true", help="write into a non-empty directory"
@@ -1534,7 +1535,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
             from pytauri_next_cli.plugin import new_plugin  # noqa: PLC0415
 
             dest = new_plugin(
-                args.name, args.directory, android=args.android, force=args.force
+                args.name, args.directory, mobile=args.mobile, force=args.force
             )
             _log(f"created {dest}; try: cd {dest} && uv run --extra test pytest")
             return 0
@@ -2072,7 +2073,7 @@ class _IosDev:
         self.device.remove(self.package, ["dev"])
 
 
-def _ios_command(project: Project, args: argparse.Namespace) -> int:
+def _ios_command(project: Project, args: argparse.Namespace) -> int:  # noqa: C901
     """`ios init|build|run|dev`, for an app without Rust (`app.toml`)."""
     if not (project.tauri_dir / "app.toml").is_file():
         raise CliError("`ios` is for the apps without Rust: with app.toml")
@@ -2088,11 +2089,8 @@ def _ios_command(project: Project, args: argparse.Namespace) -> int:
     work = project.target / "ios"
     if command == "build":
         target = _ios_python.SLICES["simulator" if args.simulator else "device"]
-        if not args.simulator and not ios.find_team(_ios_python.settings(project.root)):
-            raise CliError(
-                "an app for iPhones is signed by a team: in Xcode > Settings > Accounts, "
-                "add your Apple ID; then write `team` in [tool.pytauri-next.ios]"
-            )
+        if not args.simulator:
+            ios.need_team(_ios_python.settings(project.root))
         host = _ios_prepare(project, args, src, target, release=True)
         if args.simulator:
             out = ios.build_app(host, target, work, release=True)
@@ -2103,6 +2101,8 @@ def _ios_command(project: Project, args: argparse.Namespace) -> int:
 
     device = ios.find_device(args.device)
     _log(f"device: {device.label}")
+    if not device.slice.simulator:
+        ios.need_team(_ios_python.settings(project.root))
     device.open()
     if command == "dev":
         return _phone_dev(project, args, _IosDev(project, args, src, device))

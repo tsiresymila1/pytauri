@@ -1,4 +1,4 @@
-"""The commands of the `{{name}}` plugin, on a computer: the Android side is replaced."""
+"""The commands of the `{{name}}` plugin, on a computer: the side of the phone is replaced."""
 
 import pytest
 import {{package}}
@@ -17,8 +17,8 @@ def test_battery(monkeypatch: pytest.MonkeyPatch) -> None:
         assert command == "battery"
         return 80
 
-    monkeypatch.setattr({{package}}, "IS_ANDROID", True)
-    monkeypatch.setattr({{package}}._android, "call", call)
+    monkeypatch.setattr({{package}}, "IS_MOBILE", True)
+    monkeypatch.setattr({{package}}._native, "call", call)
     commands = Commands()
     {{package}}.{{class}}().install(commands)
     assert invoke(commands, "{{name}}:battery") == 80

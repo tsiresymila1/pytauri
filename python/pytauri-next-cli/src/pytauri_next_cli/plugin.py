@@ -29,12 +29,12 @@ def new_plugin(
     name: str,
     directory: Path | None = None,
     *,
-    android: bool = False,
+    mobile: bool = False,
     force: bool = False,
 ) -> Path:
     """Create a plugin project `directory` (default `pytauri-<name>`); returns its path.
 
-    `android`: with a side in Kotlin, for what only Android's own API gives.
+    `mobile`: with a side in Kotlin and one in Swift, for what only the phones' own API gives.
     """
     if not _NAME.fullmatch(name):
         raise PluginError(
@@ -49,7 +49,7 @@ def new_plugin(
         "package": package,
         "class": _class_name(name),
     }
-    for template in ("plugin", "plugin-android") if android else ("plugin",):
+    for template in ("plugin", "plugin-mobile") if mobile else ("plugin",):
         _copy(_TEMPLATES / template, dest, values)
     return dest
 
