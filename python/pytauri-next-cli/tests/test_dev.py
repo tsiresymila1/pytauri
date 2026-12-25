@@ -95,6 +95,7 @@ def test_only_the_new_packages_go_to_the_device(
         _dist(site, "new-2.0", "new/__init__.py", *extra)
 
     monkeypatch.setattr(_android_python, "install", install)
+    monkeypatch.setattr(_android_python, "compile_bytecode", lambda *_, **__: None)
     added = _android_python.new_packages(
         ["new"],
         installed,

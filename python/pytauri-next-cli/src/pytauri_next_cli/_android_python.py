@@ -585,6 +585,8 @@ def new_packages(
                 path.unlink()
         elif not any(path.iterdir()):
             path.rmdir()
+    if added:
+        compile_bytecode(out, sources=True)  # else at the first import: 10 s for numpy
     return added
 
 
