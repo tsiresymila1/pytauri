@@ -121,7 +121,8 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # not google_apis: an update of its Play services kills the apps that use them
+          target: default
           working-directory: ${{ runner.temp }}/app
           script: |
             uv run --with "$CLI" pytauri-next android run --release --no-logs
