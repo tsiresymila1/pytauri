@@ -1,7 +1,7 @@
 [project]
 name = "phone"
 version = "0.1.0"
-description = "The sensors and the camera of Android, from Python (pytauri-next example)"
+description = "The sensors and the camera of a phone, from Python (pytauri-next example)"
 requires-python = ">=3.10"
 dependencies = [
     "pytauri-next-wheel >= 0.9.19",  # brings pytauri-next
@@ -23,6 +23,9 @@ ts-client = "src/client"
 
 [tool.pytauri-next.android]
 # Android wheels that are not on PyPI yet (pillow)
+index-urls = ["https://pypi.flet.dev"]
+
+[tool.pytauri-next.ios]
 index-urls = ["https://pypi.flet.dev"]
 
 [build-system]

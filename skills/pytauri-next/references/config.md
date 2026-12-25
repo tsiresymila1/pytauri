@@ -96,6 +96,9 @@ ts-client = "src/client"          # where gen-ts writes apiClient.ts and _apiTyp
 ```toml
 [tool.pytauri-next.android]
 index-urls = ["https://pypi.flet.dev"]   # Android wheels that are not on PyPI; pydantic needs it
+
+[tool.pytauri-next.ios]
+index-urls = ["https://pypi.flet.dev"]   # the same for iOS; also: orientation, fullscreen, team, exclude
 exclude = ["numpy/f2py"]                  # files left out, relative to site-packages
 edge-to-edge = false                      # true: the page goes under the system bars
 fullscreen = false                        # true: no system bars, the screen stays on (games)
@@ -107,14 +110,14 @@ Other parts of `pyproject.toml` that matter:
 
 ```toml
 [project]
-dependencies = ["pytauri-next-wheel >= 0.9.19", "pydantic >= 2", "anyio >= 4"]
+dependencies = ["pytauri-next-wheel >= 0.9.20", "pydantic >= 2", "anyio >= 4"]
 # every dependency is embedded in the bundles: keep them lean
 
 [project.gui-scripts]
 my-app = "my_app:main"            # launcher when installed as a wheel (no console on Windows)
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.12", "debugpy >= 1.8"]
+dev = ["pytauri-next-cli >= 0.9.13", "debugpy >= 1.8"]
 
 [tool.hatch.build]
 artifacts = ["src-python/my_app/frontend/"]   # ship the git-ignored built frontend

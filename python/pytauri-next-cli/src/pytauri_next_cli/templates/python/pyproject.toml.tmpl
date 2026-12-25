@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A desktop app built with pytauri-next"
 requires-python = ">=3.10"
 dependencies = [
-    "pytauri-next-wheel >= 0.9.19",  # brings pytauri-next
+    "pytauri-next-wheel >= 0.9.20",  # brings pytauri-next
     "pydantic >= 2",
     "anyio >= 4",
 ]
@@ -13,7 +13,7 @@ dependencies = [
 {{name}} = "{{package}}:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.12", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
+dev = ["pytauri-next-cli >= 0.9.13", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
 
 [tool.pytauri-next]
 app = "{{package}}:main"
@@ -22,6 +22,9 @@ ts-client = "src/client"
 
 [tool.pytauri-next.android]
 # Android versions of the packages that are not on PyPI yet, such as pydantic's
+index-urls = ["https://pypi.flet.dev"]
+
+[tool.pytauri-next.ios]
 index-urls = ["https://pypi.flet.dev"]
 
 [build-system]

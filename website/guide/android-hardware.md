@@ -167,3 +167,15 @@ If the finger is not recognized, the user can use the code of the phone. The res
 ::: warning It protects the door, not the files
 It checks who holds the phone. It does not encrypt your data.
 :::
+
+## On an iPhone
+
+The same code, and [a sentence](phone.md#on-an-iphone-say-why) for each permission. What changes:
+
+- `device.vibrate()` only knows a short tap and a long vibration (more than 100 ms);
+- `device.battery()` is `None` in the simulator;
+- the camera asks for a permission, and the videos one more for the sound;
+- there is no `light` sensor; `proximity` only says near (0) or far (5);
+- Face ID or Touch ID, then the code of the iPhone.
+
+The simulator has no sensor and no flashlight, and its camera takes no picture.

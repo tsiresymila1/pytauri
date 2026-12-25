@@ -1,6 +1,6 @@
 ---
 name: pytauri-next
-description: Build desktop and Android apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop or phone app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about the `pytauri-next` command, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events, channels, background tasks, a FastAPI server inside the app, windows, tray, plugins (dialog, fs, updater, store, sql...), hot reload, installers (`.dmg`, `.deb`, AppImage, Windows), auto-updates, or Android with Python (APK, AAB, Google Play, notifications, background service, camera, GPS, sensors, fingerprint, Kotlin plugins, `src-android`), even if they only say "Tauri with Python", "an Electron alternative in Python" or "a mobile app in Python".
+description: Build desktop, Android and iPhone apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop or phone app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about the `pytauri-next` command, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events, channels, background tasks, a FastAPI server inside the app, windows, tray, plugins (dialog, fs, updater, store, sql...), hot reload, installers (`.dmg`, `.deb`, AppImage, Windows), auto-updates, or phones with Python (Android: APK, Google Play, `src-android`, Kotlin; iOS: simulator, App Store, `src-ios`, Swift; notifications, background, camera, GPS, sensors), even if they only say "Tauri with Python", "an Electron alternative in Python" or "a mobile app in Python".
 ---
 
 # PyTauri Next
@@ -184,16 +184,17 @@ only). Each OS builds its own bundles: use a CI matrix for all three. Code signi
 auto-updates (`signer generate`, `[plugins.updater]`), CI workflow:
 `references/distribute.md`.
 
-### 8. Android
+### 8. Android and iPhone
 
 The same project runs on phones, with Python on the phone: no Rust, no Kotlin for the usual features. **Read
 `references/android.md` before you write anything for Android**: a service runs in another process, permissions come from
-`app.toml`, and Tauri's own Android API must not be used.
+`app.toml`, and Tauri's own Android API must not be used. **And `references/ios.md` for iPhones** (on a Mac with Xcode).
 
 ```bash
 uv run pytauri-next info                  # is the SDK, Java and a device there?
 uv run pytauri-next android dev           # hot reload on the device
 uv run pytauri-next android build --apk   # after `android keystore`, once
+uv run pytauri-next ios dev               # in the iPhone simulator
 ```
 
 `pytauri_wheel` has `notifications`, `background` (services, periodic tasks), `device`, `sensors`, `location`, `camera`,
@@ -248,5 +249,6 @@ You usually cannot see the window, so check what can be checked headlessly:
 | `references/config.md` | editing `app.toml`, capabilities, `[tool.pytauri-next]` |
 | `references/distribute.md` | building installers, icons, signing, updates, CI |
 | `references/android.md` | anything about Android or phones: features, services, packages, Kotlin, release, errors |
+| `references/ios.md` | iPhone and iPad: simulator, settings, permissions, Swift, App Store, errors |
 | `references/dev.md` | running `dev` yourself: background, keys, what each log line means, screenshots |
 | `references/cli.md` | exact flags of every `pytauri-next` command |

@@ -182,3 +182,21 @@ brand.
 ## On a computer
 
 The same code runs inside the app, as long as it is open.
+
+## On an iPhone
+
+iOS lets the apps do very little once they are closed. The same code works, with these limits:
+
+| | What happens |
+| --- | --- |
+| [A service](#a-service) | goes on about 30 seconds after the user leaves the app, then iOS freezes it. It goes on again when the app is opened |
+| with `service_type = "location"` | goes on as long as it reads the [location](android-hardware.md#location) |
+| with `service_type = "mediaPlayback"` | goes on as long as it plays a sound |
+| [A periodic task](#every-hour-every-day) | iOS chooses when: often once or twice a day, at night, if the app is used often. One that is late runs when the app is opened |
+
+If the user closes the app from the list of the apps, nothing runs until they open it again.
+
+- There is no notification for a service, and no other process: your variables are the ones of the app. For Android,
+  write your code as if they were not.
+- To warn the user at a precise time, plan [a notification](android-notifications.md#later): it always comes.
+- For what comes from a server, iOS wants push notifications, that PyTauri does not have yet.

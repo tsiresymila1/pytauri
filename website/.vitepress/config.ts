@@ -57,6 +57,17 @@ const guide: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: "iPhone and iPad",
+    items: [
+      { text: "Start Here", link: "/guide/ios" },
+      { text: "Your First App", link: "/guide/ios-first-app" },
+      { text: "Phone Features", link: "/guide/phone" },
+      { text: "Real iPhone, App Store", link: "/guide/ios-publish" },
+      { text: "Write Swift", link: "/guide/ios-swift" },
+      { text: "Help", link: "/guide/ios-help" },
+    ],
+  },
+  {
     text: "Plugins",
     items: [
       { text: "Overview", link: "/guide/plugins" },

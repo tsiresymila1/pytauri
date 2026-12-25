@@ -8,10 +8,12 @@ that goes on when the app is closed, and an hourly reminder. A
 ```sh
 npm install
 uv sync
-uv run pytauri-next android dev
+uv run pytauri-next android dev   # or, on a Mac: ios dev
 ```
 
 Everything is in `src-python/phone/__init__.py`. "Start a walk" counts 30 seconds: close the app, its
 notification goes on, then "Walk again" opens it.
 
-It needs `pytauri-next-wheel` 0.9.19 and `pytauri-next-cli` 0.9.12.
+On an iPhone, iOS stops the walk some seconds after you leave the app.
+
+It needs `pytauri-next-wheel` 0.9.19 and `pytauri-next-cli` 0.9.12; 0.9.20 and 0.9.13 for iOS.

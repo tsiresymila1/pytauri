@@ -28,6 +28,21 @@ async def buzz() -> None:
 The line of `app.toml` also adds the **permissions** to your app, and only those of the features that you turn on.
 Users see them on Google Play: turn on what you need, not everything.
 
+### On an iPhone, say why
+
+iOS shows a sentence of yours when it asks for a permission, and Apple reads it. Write it in the same table, with
+`reason`:
+
+```toml
+[plugins.camera]
+reason = "To scan the bar code of a product."
+
+[plugins.location]
+reason = "To show the shops around you."
+```
+
+`camera`, `location`, `sensors` and `biometric` have one.
+
 ## The list
 
 | Feature | In `app.toml` | Module | On a computer |
@@ -38,11 +53,12 @@ Users see them on Google Play: turn on what you need, not everything.
 | [Camera](android-hardware.md#camera) | `[plugins.camera]` | `camera` | an error |
 | [GPS](android-hardware.md#location) | `[plugins.location]` | `location` | an error |
 | [Gyroscope, accelerometer, light...](android-hardware.md#sensors) | `[plugins.sensors]` | `sensors` | there is none |
-| [Fingerprint, face](android-hardware.md#fingerprint) | `[plugins.biometric]` | `biometric` | not available |
+| [Fingerprint, Face ID](android-hardware.md#fingerprint) | `[plugins.biometric]` | `biometric` | not available |
 
 Files, SQL, HTTP, opening a link and the clipboard are the [usual plugins](plugins.md): they work on phones too.
 
 ::: tip Needs pytauri-next-wheel 0.9.18
+0.9.20 on iPhones.
 :::
 
 ## The same app on a computer
@@ -50,25 +66,25 @@ Files, SQL, HTTP, opening a link and the clipboard are the [usual plugins](plugi
 To know where the app runs:
 
 ```python
-from pytauri_wheel.android import IS_ANDROID
+from pytauri_wheel.mobile import IS_ANDROID, IS_IOS, IS_MOBILE
 
-if IS_ANDROID:
+if IS_MOBILE:  # Android or iOS
     ...
 ```
 
-When a feature fails (no flashlight, no camera app...), it raises `AndroidPluginError`. To show the reason in the
+When a feature fails (no flashlight, no camera app...), it raises `MobilePluginError`. To show the reason in the
 page, raise an `InvokeException`:
 
 ```python
 from pytauri_wheel import InvokeException, device
-from pytauri_wheel.android import AndroidPluginError
+from pytauri_wheel.mobile import MobilePluginError
 
 
 @commands.command()
 async def light(body: bool) -> None:
     try:
         await device.torch(body)
-    except AndroidPluginError as e:
+    except MobilePluginError as e:
         raise InvokeException(str(e)) from e
 ```
 
@@ -83,4 +99,4 @@ try {
 ## A complete example
 
 [`examples/phone`](https://github.com/tsiresymila1/pytauri/tree/main/examples/phone) uses the gyroscope, the camera, a
-service and notifications, in one Python file. Something else? [Write it in Kotlin](android-kotlin.md).
+service and notifications, in one Python file. Something else? [Write it in Kotlin](android-kotlin.md), or [in Swift](ios-swift.md).

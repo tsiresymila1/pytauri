@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.9.20]
+
+### Added
+
+- **iOS**: wheels for iPhones and simulators, for `pytauri-next ios` (CLI 0.9.13). No Rust: only Xcode.
+- `pytauri_wheel.mobile`: `IS_IOS`, `IS_MOBILE`, and `MobilePlugin`, for plugins in Kotlin and in Swift.
+  `pytauri_wheel.android` still works.
+- `notifications`, `device`, `sensors`, `location`, `camera`, `biometric` and `background` work on iPhones.
+
+### Changed
+
+- An app that cannot start shows the lines of its own code only.
+
 ## [0.9.19]
 
 ### Changed

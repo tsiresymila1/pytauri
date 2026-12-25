@@ -51,6 +51,7 @@ and follow it; the full docs are at https://pytauri-next.vercel.app/llms-full.tx
 | `references/config.md` | `app.toml`, capabilities, `[tool.pytauri-next]` |
 | `references/distribute.md` | bundles per OS, icons, signing, updates, CI |
 | `references/android.md` | everything about phones: each feature with its code, the background process, packages, Kotlin plugins, release, errors |
+| `references/ios.md` | iPhone and iPad |
 | `references/dev.md` | how an agent runs `dev`: in the background, with its keys, its log, screenshots; what a hot reload does |
 | `references/cli.md` | every `pytauri-next` command and flag |
 

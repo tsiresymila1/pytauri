@@ -22,7 +22,7 @@ from pytauri_wheel import (
     run,
     sensors,
 )
-from pytauri_wheel.android import AndroidPluginError
+from pytauri_wheel.mobile import MobilePluginError
 
 from phone.poster import poster
 
@@ -100,7 +100,7 @@ async def photo(app_handle: AppHandle) -> bytes:
             raise InvokeException("no picture taken")
         await device.vibrate(40)
         return await asyncio.to_thread(poster, path)
-    except AndroidPluginError as e:
+    except MobilePluginError as e:
         raise InvokeException(str(e)) from e
     finally:
         path.unlink(missing_ok=True)
@@ -130,6 +130,7 @@ async def reminder() -> None:
 @commands.command()
 async def start_walk() -> None:
     """Start the service, with its notification."""
+    await notifications.request_permission()  # iOS asks only once: now, not at the end
     await walk.start(limit=30)
 
 

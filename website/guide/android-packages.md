@@ -37,6 +37,9 @@ For the second kind, PyTauri looks in this order:
 Remove it only if your app does not use pydantic, or once pydantic is on PyPI for Android.
 :::
 
+**On iPhones**, it is the same, with the table `[tool.pytauri-next.ios]`: numpy and pillow are on PyPI for iOS, and Flet
+has pydantic and many others.
+
 ## What cannot work
 
 - A package that runs **another program** (`ffmpeg`, `git`, `chrome`): a phone does not have it.

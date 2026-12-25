@@ -221,12 +221,12 @@ repeated. A window must be listed in a capability to call Python; see
 ## `plugin new`
 
 ```text
-pytauri-next plugin new NAME [--directory DIR] [--android] [--force]
+pytauri-next plugin new NAME [--directory DIR] [--mobile] [--force]
 ```
 
 Creates a Python plugin project (default `pytauri-NAME/`): a package with a
 `pytauri_next.plugins` entry point. An app that installs it enables it with
-`[plugins.NAME]` in `app.toml`. `--android` adds a Kotlin side. See [Write a Plugin](../guide/write-a-plugin.md).
+`[plugins.NAME]` in `app.toml`. `--mobile` adds a side in Kotlin and one in Swift. See [Write a Plugin](../guide/write-a-plugin.md).
 
 ## `test`
 
@@ -257,6 +257,20 @@ do too. `keystore` creates a signing key; `wheel` builds the Android wheel of a 
 
 A project with Rust (`new --mobile`) only has `init` and `build --python-root DIR [--apk]`, where `DIR` is a
 cross-compiled CPython (see `scripts/android/build-python.sh`).
+
+## `ios` (new) { #ios }
+
+```sh
+pytauri-next ios dev     [--device NAME] [--cold] [--rebuild] [--wheels DIR]
+pytauri-next ios run     [--device NAME] [--release] [--no-logs] [--wheels DIR]
+pytauri-next ios build   [--method {app-store-connect,release-testing,debugging}] [--simulator] [--wheels DIR]
+pytauri-next ios init
+```
+
+On a Mac with Xcode 16 or later. See the [iPhone guide](../guide/ios.md). `--device` is the name or the UDID of a
+simulator, an iPhone or an iPad; by default, the simulator that is open, else the most recent iPhone. `build` makes the
+signed `.ipa`; `--simulator`, a release `App.app` for the simulators, without signing. The team that signs is `team` in
+`[tool.pytauri-next.ios]`, or `PYTAURI_IOS_TEAM`. `init` only writes the project (`src-ios/`), which the others do too.
 
 ## `completions`
 

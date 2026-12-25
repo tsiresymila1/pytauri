@@ -38,6 +38,9 @@ Key facts:
 - [Android dev mode](https://pytauri-next.vercel.app/guide/android-dev): what each change does, the keys `r` `b` `q`, logs, `chrome://inspect`
 - [Phone Features](https://pytauri-next.vercel.app/guide/phone): `[plugins.x]` in app.toml, then `pytauri_wheel.x`: [notifications](https://pytauri-next.vercel.app/guide/android-notifications), [background](https://pytauri-next.vercel.app/guide/android-background) (services, periodic tasks, `data_dir()`), [device, camera, location, sensors, biometric](https://pytauri-next.vercel.app/guide/android-hardware)
 - [Android packages](https://pytauri-next.vercel.app/guide/android-packages), [name, icon, colors](https://pytauri-next.vercel.app/guide/android-customize), [APK and Google Play](https://pytauri-next.vercel.app/guide/android-publish), [Kotlin plugins](https://pytauri-next.vercel.app/guide/android-kotlin), [errors](https://pytauri-next.vercel.app/guide/android-help)
+- [iPhone and iPad](https://pytauri-next.vercel.app/guide/ios): `pytauri-next ios dev|run|build` on a Mac with Xcode, no Rust; same code as Android
+- [First iPhone app](https://pytauri-next.vercel.app/guide/ios-first-app): Xcode, the simulator, `--device`, `src-ios`, `[tool.pytauri-next.ios]`
+- [Real iPhone, TestFlight, App Store](https://pytauri-next.vercel.app/guide/ios-publish), [Swift plugins](https://pytauri-next.vercel.app/guide/ios-swift) with `MobilePlugin`, [errors](https://pytauri-next.vercel.app/guide/ios-help)
 - [Security](https://pytauri-next.vercel.app/guide/security): CSP, which window calls which command (`[commands.windows]`), commands as an API, checklist before publishing
 - [Configuration](https://pytauri-next.vercel.app/guide/configuration): `app.toml`, capabilities, `[tool.pytauri-next]`
 - [TypeScript Client](https://pytauri-next.vercel.app/guide/typescript): `pytauri-next gen-ts`, `apiClient.ts`, `events.ts`

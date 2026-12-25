@@ -207,8 +207,8 @@ class VolumePlugin : Plugin() {              // no constructor argument
 ```
 
 ```python
-from pytauri_wheel.android import AndroidPlugin
-_plugin = AndroidPlugin("volume")
+from pytauri_wheel.mobile import MobilePlugin
+_plugin = MobilePlugin("volume")
 await _plugin.call("set", {"level": 3})
 async with _plugin.stream("watch") as events:
     async for event in events: ...
@@ -219,7 +219,7 @@ async with _plugin.stream("watch") as events:
 - `waitFor<T> { result -> ... result.complete(x) }` for the callbacks of Android; `startForResult(intent)`.
 - `context` always; `activity` only when the app is open; `onResume()`, `onPause()`, `onNewIntent(intent)`.
 - Services and receivers: an `AndroidManifest.xml` next to `plugin.toml`, merged.
-- `uv run pytauri-next plugin new NAME --android` makes a package to publish.
+- `uv run pytauri-next plugin new NAME --mobile` makes a package to publish, with a side in Swift too (`ios.md`).
 
 ## Release
 

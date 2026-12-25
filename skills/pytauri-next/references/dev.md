@@ -1,6 +1,6 @@
 # Dev mode, for an agent
 
-`uv run pytauri-next dev` (computer) and `uv run pytauri-next android dev` (phone or emulator) work the same way: they run until
+`uv run pytauri-next dev` (computer), `android dev` (phone or emulator) and `ios dev` (simulator or iPhone, on a Mac) work the same way: they run until
 they are stopped, and follow the files.
 
 ## Run it without blocking
@@ -48,6 +48,7 @@ fixed. It does not exist in a built app: still handle errors with `InvokeExcepti
 
 ```bash
 adb exec-out screencap -p > /tmp/screen.png                      # Android: then look at the picture
+xcrun simctl io booted screenshot /tmp/screen.png                # iOS simulator
 adb logcat -d -v brief python:V pytauri:V AndroidRuntime:E '*:S'  # logs of a release build
 ```
 

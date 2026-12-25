@@ -115,3 +115,14 @@ an SVG file: open the folder `src-android`, then right-click on `res` → **New 
 ## On a computer
 
 The title and the text are shown by the system. The rest is ignored, and `at=` is an error.
+
+## On an iPhone
+
+The same code. What changes:
+
+- iOS asks for the permission **once**. Ask when the user understands why, with `await
+  notifications.request_permission()`, rather than when the first notification comes;
+- there is no bar (`progress`) and no notification that stays (`ongoing`): they are ignored;
+- a `channel` only puts the notifications together; `important` adds the sound;
+- the icon is the one of the app;
+- `at` is exact, and survives a restart of the phone.

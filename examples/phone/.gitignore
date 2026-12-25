@@ -35,3 +35,7 @@ src-android/.gradle/
 src-android/.kotlin/
 src-android/**/build/
 src-android/app/src/main/jniLibs/
+
+# pytauri-next ios: build outputs
+src-ios/.pytauri/
+src-ios/**/xcuserdata/
