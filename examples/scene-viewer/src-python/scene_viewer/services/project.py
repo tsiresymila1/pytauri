@@ -58,6 +58,7 @@ class View(BaseModel):
 class Weather(BaseModel):
     kind: str = "clear"
     strength: float = 0.6
+    ground: str = "grass"  # or "sand"
 
 
 class Project(BaseModel):

@@ -6,6 +6,7 @@ import type { Objects } from "./scene/objects";
 import type { Painter } from "./scene/painter";
 import { placed } from "./scene/placed";
 import type { Shaper } from "./scene/shaper";
+import type { Ground } from "./scene/environment";
 import type { Kind } from "./scene/weather";
 import type { Visibility } from "./visibility";
 
@@ -18,7 +19,12 @@ export type Parts = {
   shaper: Shaper;
   visibility: Visibility;
   path: CameraPath;
-  weather: { kind: Kind; strength: number; set(kind: Kind, strength: number): void };
+  weather: {
+    kind: Kind;
+    strength: number;
+    ground: Ground;
+    set(kind: Kind, strength: number): void;
+  };
   /** The GUID of each element. */
   guids: string[];
 };
@@ -102,7 +108,7 @@ export class Project {
         hour,
         seconds,
       })),
-      weather: { kind: weather.kind, strength: weather.strength },
+      weather: { kind: weather.kind, strength: weather.strength, ground: weather.ground },
     };
   }
 
@@ -136,6 +142,7 @@ export class Project {
     const gone = hidden.flatMap((guid) => ids.get(guid) ?? []);
     if (gone.length) parts.visibility.show(gone, false);
     parts.weather.set((weather?.kind ?? "clear") as Kind, weather?.strength ?? 0.6);
+    parts.weather.ground = (weather?.ground ?? "grass") as Ground;
     parts.path.restore(
       views.map(({ position, target, hour, seconds = 4 }) => ({
         position: vector(position),

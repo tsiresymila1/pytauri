@@ -1,14 +1,14 @@
 """What the name of a surface says, as ArchiCAD writes it."""
 
 import pytest
-from scene_viewer.services.merged import Surface
+from scene_viewer.services.merged import Surface, joinery
 
 
 @pytest.mark.parametrize(
     ("name", "look"),
     [
         ("Paint - Brick Red", "paint"),
-        ("Glass - Mirror", "metal"),
+        ("Glass - Mirror", "chrome"),
         ("Glass - Clear", "glass"),
         ("Ceiling - Tile-60x120", "plaster"),
         ("Roof Tiles - Asphalt Shingle Drop", "slate"),
@@ -26,3 +26,12 @@ from scene_viewer.services.merged import Surface
 )
 def test_look(name: str, look: str) -> None:
     assert Surface(name).look == look
+
+
+def test_the_frame_of_a_window_is_not_made_of_boards() -> None:
+    pale = joinery(Surface("Wood - Pine", (0.93, 0.85, 0.72)))
+    assert pale.look == "joinery"
+    assert pale.color[2] < 0.5  # wood is never white
+    dark = joinery(Surface("Wood - Walnut", (0.5, 0.25, 0.0)))
+    assert dark.color == (0.5, 0.25, 0.0)
+    assert joinery(Surface("Metal - Iron")).look == "metal"

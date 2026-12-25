@@ -5,6 +5,7 @@ import brick from "../assets/finishes/brick.webp";
 import granite from "../assets/finishes/granite.webp";
 import marble from "../assets/finishes/marble.webp";
 import parquet from "../assets/finishes/parquet.webp";
+import oak from "../assets/finishes/oak.webp";
 import paving from "../assets/finishes/paving.webp";
 import slate from "../assets/finishes/slate.webp";
 import stone from "../assets/finishes/stone.webp";
@@ -16,7 +17,7 @@ import skyPicture from "../assets/sky.jpg";
 import tiles from "../assets/tiles_color.webp";
 import wood from "../assets/wood_color.webp";
 
-const FILES = 14;
+const FILES = 15;
 
 /**
  * Anisotropic filtering, for floors seen at an angle. Not on Linux: without a graphics
@@ -88,12 +89,13 @@ export async function loadAssets(onPart: (part: number) => void) {
     parquetPhoto,
     slatePhoto,
     pavingPhoto,
+    joineryPhoto,
   ] = await Promise.all([
     picture(skyPicture),
     new HDRLoader().loadAsync(skyLight).then(count),
     photo(wood, 1.6, 1, 121, 88, 57),
     photo(concrete, 3, 0.35, 119, 110, 90),
-    photo(plaster, 3, 0.7, 171, 162, 161),
+    photo(plaster, 3, 0.18, 171, 162, 161),
     photo(tiles, 3, 1, 145, 79, 44),
     photo(grass, 4, 1, 80, 61, 22),
     photo(brick, 1.7, 1, 100, 74, 60),
@@ -101,8 +103,9 @@ export async function loadAssets(onPart: (part: number) => void) {
     photo(marble, 1.5, 0.35, 177, 157, 121),
     photo(granite, 2.3, 0.8, 78, 79, 78),
     photo(parquet, 3.4, 1, 147, 112, 77),
-    photo(slate, 3, 1, 144, 134, 117),
+    photo(slate, 3, 0.5, 144, 134, 117),
     photo(paving, 2.2, 0.9, 115, 102, 81),
+    photo(oak, 1.2, 0.35, 162, 118, 84), // no joints of boards on the frame of a window
   ]);
   const photos = {
     wood: woodPhoto,
@@ -116,6 +119,7 @@ export async function loadAssets(onPart: (part: number) => void) {
     parquet: parquetPhoto,
     slate: slatePhoto,
     paving: pavingPhoto,
+    joinery: joineryPhoto,
   };
   return { sky, light, grass: grassPhoto, photos };
 }

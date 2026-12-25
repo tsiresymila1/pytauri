@@ -5,6 +5,7 @@ import { finishOf } from "../scene/finishes";
 import { nameOf } from "../scene/library";
 import { type Placed, placed } from "../scene/placed";
 import { isShape, withFinish } from "../scene/shapes";
+import type { Ground } from "../scene/environment";
 import { type Kind, KINDS } from "../scene/weather";
 import { degrees, fromPage, radians, sizeFromPage, sizeToPage, toPage, type Triple } from "./units";
 
@@ -112,12 +113,19 @@ export const furnishing = (app: App) => {
       const { painter, painting } = app;
       const same = (name: string) =>
         !material || name.toLowerCase().includes(material.toLowerCase());
-      const parts = painter.materials
-        .filter(same)
-        .flatMap((name) => painter.everywhere(name))
+      const partsOf = (names: string[]) => names.flatMap((name) => painter.everywhere(name));
+      let parts = partsOf(painter.materials.filter(same));
+      if (!parts.length) {
+        // the name of what it is built with, not of its surface
+        const built = app.building!.elements.filter((e) => same(e.material)).map((e) => e.guid);
+        parts = partsOf(painter.materials).filter(
+          (part) => built.includes(part.guid) && !part.material.startsWith("glass"),
+        );
+      }
+      parts = parts
         .filter((part) => !guids || guids.includes(part.guid))
         // a window keeps its glass, unless it is asked for
-        .filter((part) => material || !part.material.startsWith("glass"));
+        .filter((part) => material || id === "original" || !part.material.startsWith("glass"));
       if (!parts.length)
         throw new Error(`nothing has it; there is ${painter.materials.join(", ")}`);
       painting.paint(parts, id === "original" ? null : finish(id));
@@ -129,15 +137,21 @@ export const furnishing = (app: App) => {
       day,
       weather,
       strength,
+      ground,
     }: {
       hour?: number;
       day?: string;
       weather?: Kind;
+      ground?: Ground;
       strength?: number;
     }) => {
       if (weather && !KINDS.includes(weather)) throw new Error(`weather: ${KINDS.join(", ")}`);
       if (weather || strength !== undefined) {
         app.weather.set(weather ?? app.weather.kind, strength ?? app.weather.strength);
+        app.project.touch();
+      }
+      if (ground) {
+        app.weather.ground = ground;
         app.project.touch();
       }
       if (hour !== undefined) app.sun.hour = Math.min(24, Math.max(0, hour));

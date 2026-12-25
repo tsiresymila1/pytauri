@@ -138,8 +138,10 @@ def describe() -> dict[str, Any]:
 def elements(
     kind: str | None = None, storey: str | None = None, name: str | None = None
 ) -> list[dict[str, Any]]:
-    """The elements of the building: guid, name, kind, material, area, volume, place, size.
-    Each word filters, wherever it is in the text."""
+    """The elements of the building: guid, name, kind, area, volume, place, size, `material`
+    (what it is built with) and `surfaces` (what is seen of it: the names for `paint`).
+    Each word filters, wherever it is in the text. Without any, a large building is
+    summed up."""
     return ask("elements", kind=kind, storey=storey, name=name)
 
 
@@ -294,8 +296,10 @@ def change_elements(
 def paint(
     finish: str, material: str | None = None, guids: list[str] | None = None
 ) -> str:
-    """Give another finish to everything that has a `material`, or to some elements.
-    `finish`: from `library`, "paint#rrggbb", or "original"."""
+    """Give another finish to everything that has a surface (`material`), or to some elements.
+    `finish`: from `library`, "paint#rrggbb", or "original": as in the file. A project of
+    ArchiCAD comes with the colours that its architect chose: look before you change them, and
+    never paint a whole building in one colour unless it was asked in these words."""
     return ask("paint", finish=finish, material=material, guids=guids)
 
 
@@ -305,10 +309,13 @@ def sky(
     day: Annotated[str | None, Field(description="2026-06-21")] = None,
     weather: Literal["clear", "cloudy", "fog", "rain", "snow"] | None = None,
     strength: Annotated[float | None, Field(ge=0, le=1)] = None,
+    ground: Literal["grass", "sand"] | None = None,
 ) -> str:
     """The sun of a day and an hour at the place of the building, and the weather. Lamps show
     at night, after 21 in summer."""
-    return ask("sky", hour=hour, day=day, weather=weather, strength=strength)
+    return ask(
+        "sky", hour=hour, day=day, weather=weather, strength=strength, ground=ground
+    )
 
 
 @server.tool()

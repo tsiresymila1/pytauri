@@ -29,7 +29,9 @@ const ROUGHNESS: Record<string, number> = {
   stone: 0.9,
   wood: 0.62,
   tiles: 0.8,
-  metal: 0.35,
+  metal: 0.45,
+  chrome: 0.15,
+  joinery: 0.55,
   paint: 0.7,
   marble: 0.2,
   granite: 0.35,
@@ -57,7 +59,7 @@ export function realMaterial(
   if (look === "glass") return glass(own, context);
   const photo = photos[look as keyof typeof photos];
   const picture = original.map ? architectsPicture(original.map) : photo && photograph(photo);
-  const metalness = look === "metal" ? 0.6 : 0;
+  const metalness = { metal: 0.2, chrome: 0.9 }[look] ?? 0; // most metals are painted
   const shine = { roughness: ROUGHNESS[look] ?? 0.8, metalness };
   return solid(picture ? picture.mul(own) : own, shine, context);
 }

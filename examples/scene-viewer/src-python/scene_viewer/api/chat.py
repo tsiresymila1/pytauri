@@ -142,7 +142,9 @@ def _prepare(body: ChatIn, assistant: Assistant, program: str, folder: Path) -> 
         paths = [attachments.allowed(Path(p), listed) for p in body.files]
         files = [attachments.attach(p, listed) for p in paths]
         images = [
-            attachments.ready(Path(f.path), folder) for f in files if f.kind == "image"
+            attachments.ready(Path(f.path), folder)
+            for f in files
+            if f.kind in ("image", "video")
         ]
     except SceneError as e:
         raise InvokeException(str(e)) from None

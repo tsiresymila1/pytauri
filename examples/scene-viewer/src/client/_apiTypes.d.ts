@@ -94,7 +94,7 @@ export type Paths = string[];
 export type Path5 = string;
 export type Name10 = string;
 export type Size = number;
-export type Kind2 = "image" | "pdf" | "model" | "document" | "text" | "other";
+export type Kind2 = "image" | "video" | "pdf" | "model" | "document" | "text" | "other";
 export type Pages = number;
 export type Preview = string;
 export type RootModelListAttachment = Attachment[];
@@ -163,6 +163,7 @@ export type Seconds = number;
 export type Views = View[];
 export type Kind4 = string;
 export type Strength = number;
+export type Ground = string;
 export type Path7 = string;
 export type Source3 = string;
 export type Source4 = string;
@@ -541,6 +542,7 @@ export interface View {
 export interface Weather {
   kind?: Kind4;
   strength?: Strength;
+  ground?: Ground;
   [k: string]: unknown;
 }
 export interface ProjectOf {

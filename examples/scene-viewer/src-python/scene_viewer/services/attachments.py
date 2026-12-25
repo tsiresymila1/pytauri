@@ -11,11 +11,13 @@ import io
 import json
 import os
 import re
+import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from typing import Literal
 
+import imageio_ffmpeg
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 
@@ -33,7 +35,10 @@ MODELS = (
 )
 OFFICE = ("docx", "pptx", "xlsx", "odt", "odp", "ods")
 
-Kind = Literal["image", "pdf", "model", "document", "text", "other"]
+VIDEOS = ("mp4", "mov", "m4v", "webm", "mkv", "avi")
+MOMENTS = 12  # pictures of a video
+
+Kind = Literal["image", "video", "pdf", "model", "document", "text", "other"]
 
 
 class Attachment(BaseModel):
@@ -63,6 +68,8 @@ def attach(path: Path, listed: Path) -> Attachment:
     try:
         if kind == "image":
             small = picture(file, THUMB)
+        elif kind == "video":
+            small, pages = _moment(file, 0.0, THUMB), MOMENTS + 1
         elif kind == "pdf":
             small, _, pages = _page(file, 1, THUMB)
     except SceneError:
@@ -87,6 +94,8 @@ def told(files: list[Attachment]) -> str:
     for file in files:
         how = "`open_file` shows it" if file.kind == "model" else "`read_attachment`"
         pages = f", {file.pages} pages" if file.pages else ""
+        if file.kind == "video":
+            pages = ", its moments side by side are shown here"
         lines.append(f"- {file.path} ({file.kind}{pages}): {how}")
     return "Attached files:\n" + "\n".join(lines)
 
@@ -113,6 +122,8 @@ def read(file: Path, page: int = 1) -> Reading:
     kind = _kind(file)
     if kind == "image":
         return Reading(text=file.name, picture=picture(file))
+    if kind == "video":
+        return _seen(file, page)
     if kind == "pdf":
         shown, words, pages = _page(file, page)
         return Reading(text=f"Page {page} of {pages}.\n\n{words}", picture=shown)
@@ -150,7 +161,7 @@ def ready(file: Path, folder: Path) -> Path:
     out = folder / "seen" / f"{key}.jpg"
     if not out.exists():
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(picture(file))
+        out.write_bytes(sheet(file) if _kind(file) == "video" else picture(file))
     return out
 
 
@@ -167,6 +178,8 @@ def _kind(file: Path) -> Kind:
         return "model"
     if end == "pdf":
         return "pdf"
+    if end in VIDEOS:
+        return "video"
     if end in OFFICE:
         return "document"
     try:
@@ -205,6 +218,68 @@ def _page(file: Path, page: int, side: int = SIDE) -> tuple[bytes, str, int]:
         return _jpeg(image), words[:LETTERS], pages
     finally:
         document.close()
+
+
+def _seen(file: Path, page: int) -> Reading:
+    """A video: all of it in one picture, then each of its moments, large."""
+    if page > MOMENTS + 1:
+        raise SceneError(f"it has {MOMENTS + 1} pages")
+    if page > 1:
+        part = (page - 2) / (MOMENTS - 1)
+        said = f"Moment {page - 1} of {MOMENTS}."
+        return Reading(text=said, picture=_moment(file, part, SIDE))
+    said = (
+        f"A video, in {MOMENTS} moments from left to right. Pages 2 to {MOMENTS + 1} "
+        "show each one, large."
+    )
+    return Reading(text=said, picture=sheet(file))
+
+
+def sheet(file: Path) -> bytes:
+    """The moments of a video, side by side."""
+    pictures = []
+    for i in range(MOMENTS):
+        moment = _moment(file, i / (MOMENTS - 1), SIDE // 3)
+        with Image.open(io.BytesIO(moment)) as opened:
+            pictures.append(opened.convert("RGB"))
+    wide, high = pictures[0].size
+    whole = Image.new("RGB", (wide * 3, high * 4))
+    for i, picture_ in enumerate(pictures):
+        whole.paste(picture_, (i % 3 * wide, i // 3 * high))
+    return _jpeg(whole)
+
+
+def _moment(file: Path, part: float, side: int) -> bytes:
+    """A picture of a video. `part`: 0 is its start, 1 its end."""
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    told = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(file)],
+        capture_output=True,
+        check=False,
+        creationflags=hidden,
+    ).stderr.decode("utf-8", "replace")
+    length = re.search(r"Duration: (\d+):(\d+):([\d.]+)", told)
+    hours, minutes, seconds = (
+        (float(v) for v in length.groups()) if length else (0, 0, 0)
+    )
+    last = max(0.0, hours * 3600 + minutes * 60 + seconds - 0.2)
+    # fmt: off
+    done = subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-ss", f"{part * last:.2f}", "-i", str(file),
+            "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-",
+        ],
+        capture_output=True, check=False, creationflags=hidden,
+    )
+    # fmt: on
+    try:
+        with Image.open(io.BytesIO(done.stdout)) as opened:
+            image = opened.convert("RGB")
+    except (OSError, UnidentifiedImageError):
+        raise SceneError(f"cannot read the video {file.name}") from None
+    image.thumbnail((side, side))
+    return _jpeg(image)
 
 
 def _part(text: str, part: int) -> Reading:

@@ -36,7 +36,10 @@ GUIDE = """\
 You are the assistant in the chat of Scene Viewer, a desktop app for architects. The user has \
 the 3D view under their eyes. Do what they ask with the scene-viewer tools, the only ones you \
 have, and look at the result with `picture` before you say it is done: they see in the chat the \
-pictures that you take. If a request is only a question, only answer. Use the skill \
+pictures that you take. When a picture or a video shows \
+the result that they want, first say what you see in it, part by part, and compare it with \
+`picture` from the same side: it may be their own building with its first colours, that \
+`paint` with "original" brings back. If a request is only a question, only answer. Use the skill \
 `scene-viewer` before you make, furnish or present a building. The files of a skill are read \
 with `read_skill`, and those that the user attaches with `read_attachment`; what a skill asks \
 from other tools than yours cannot be done here: say so. Write in the language of the user, \
@@ -104,6 +107,7 @@ class ClaudeTalk(Talk):
             "command": command,
             "args": arguments,
             "env": server_environment(self.folder),
+            "alwaysLoad": True,  # it waits for the tools before it speaks
         }
         config = _write(self.folder / "claude.json", {"mcpServers": {SERVER: server}})
         session, model = self.asked.session, self.asked.model
@@ -118,6 +122,12 @@ class ClaudeTalk(Talk):
             *(("--resume", session) if session else ()),
             *(("--model", model) if model else ()),
         ]
+
+    environment: Mapping[str, str] = {
+        "MCP_TIMEOUT": "60000",
+        "MCP_CONNECT_TIMEOUT_MS": "60000",
+        "MCP_CONNECTION_NONBLOCKING": "0",
+    }
 
     def begin(self) -> Iterator[Message]:
         content: list[Message] = [{"type": "text", "text": self.asked.text}]

@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 
 from scene_viewer.services import enclosed, ifc_data, notes, quantities, solids
 from scene_viewer.services.building import Building, Element, Room, Storey
-from scene_viewer.services.merged import Merged, Surface
+from scene_viewer.services.merged import Merged, Surface, joinery
 
 Z_UP_TO_Y_UP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 NOT_DRAWN = ("OpeningElement", "Space", "Annotation", "Grid", "VirtualElement")
@@ -50,7 +50,10 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
             style = shape.geometry.materials[int(i)] if i >= 0 else None
             named = ifc_data.name_of_style(model, style.name) if style else None
             triangles = vertices[faces[materials == i]] @ Z_UP_TO_Y_UP.T
-            merged.add(_surface(style, named, element), triangles, element.id)
+            surface = _surface(style, named, element)
+            if kind in ("Window", "Door"):
+                surface = joinery(surface)
+            merged.add(surface, triangles, element.id)
 
     if not rooms:
         rooms = _enclosed(bodies, openings, storeys, notes.read(path))

@@ -61,7 +61,13 @@ export const looking = (app: App) => ({
       ground: viewer.ground,
       objects: objects.all.length,
       hidden: app.visibility.hidden.size,
-      sky: { hour: app.sun.hour, weather: weather.kind, strength: weather.strength },
+      painted: painted(app),
+      sky: {
+        hour: app.sun.hour,
+        weather: weather.kind,
+        strength: weather.strength,
+        ground: app.weather.ground,
+      },
     };
   },
 
@@ -71,7 +77,25 @@ export const looking = (app: App) => ({
     const chosen = (app.building?.elements ?? []).filter(
       (e) => like(e.kind, kind) && like(e.storey, storey) && like(e.name, name),
     );
-    return chosen.slice(0, 400).map((e) => ({ ...plain(e), ...where(app, e.guid) }));
+    const surfaces = new Map<string, string[]>();
+    for (const material of app.painter.materials)
+      for (const { guid } of app.painter.everywhere(material))
+        surfaces.set(guid, [...(surfaces.get(guid) ?? []), material.split("|")[1]]);
+    if (!kind && !storey && !name && chosen.length > 60) {
+      const groups = new Map<string, number>();
+      for (const e of chosen) {
+        const key = JSON.stringify([e.kind, e.storey, surfaces.get(e.guid) ?? []]);
+        groups.set(key, (groups.get(key) ?? 0) + 1);
+      }
+      const rows = [...groups].map(([key, count]) => {
+        const [of, on, what] = JSON.parse(key);
+        return { kind: of, storey: on, surfaces: what, count };
+      });
+      return [{ note: "a summary: filter to have the elements one by one" }, ...rows];
+    }
+    return chosen
+      .slice(0, 400)
+      .map((e) => ({ ...plain(e), surfaces: surfaces.get(e.guid) ?? [], ...where(app, e.guid) }));
   },
 
   library: () => ({
@@ -139,6 +163,22 @@ export const looking = (app: App) => ({
     return { jpeg: base64(new Uint8Array(bytes)) };
   },
 });
+
+/** What covers the colours of the file: an agent must not take it for them. */
+function painted(app: App) {
+  const over: Record<string, Record<string, number>> = {};
+  for (const { material, finish } of app.painter.paints) {
+    const surface = (over[material.split("|")[1]] ??= {});
+    surface[finish] = (surface[finish] ?? 0) + 1;
+  }
+  const none = "nothing: the colours are those of the file";
+  return Object.keys(over).length
+    ? {
+        surfaces: over,
+        note: 'painted here, over the colours of the file: "original" brings them back',
+      }
+    : none;
+}
 
 const plain = ({ guid, name, kind, storey, material, area, volume }: Element) => ({
   guid,

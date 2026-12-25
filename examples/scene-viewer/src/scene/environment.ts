@@ -1,14 +1,27 @@
 // The place: sky, ground, weather, and the sun where Python says it is. The moon at night.
 import * as THREE from "three/webgpu";
-import { color, float, positionWorld, smoothstep, texture, vec3 } from "three/tsl";
+import {
+  color,
+  float,
+  positionGeometry,
+  positionWorld,
+  mix,
+  mx_noise_float,
+  smoothstep,
+  texture,
+  uniform,
+  vec3,
+} from "three/tsl";
 import type { Assets } from "./assets";
 import { Lamps } from "./lamps";
 import { Shelter } from "./shelter";
 import { Sky } from "./sky";
 import { type Kind, Weather } from "./weather";
 
-const DAY = { sky: 1.05, ambient: 0.75, sun: 4.2 };
+const DAY = { sky: 1.05, ambient: 0.62, sun: 4.6, bounce: 3 };
 const MOON = { light: 0.4, ambient: 0.06, way: new THREE.Vector3(-0.45, 0.75, 0.5).normalize() };
+export const GROUNDS = ["grass", "sand"] as const;
+export type Ground = (typeof GROUNDS)[number];
 const GROUND = 160; // metres
 
 export class Environment {
@@ -16,12 +29,16 @@ export class Environment {
   readonly lamps = new Lamps();
   readonly weather: Weather;
   readonly ground: THREE.Mesh;
+  /** 0: a lawn, 1: sand. */
+  private readonly sand = uniform(0);
   /** 0 by day, 1 at night. */
   night = 0;
   /** The sun, the moon or the clouds changed. */
   onLight = () => {};
   private readonly sky: Sky;
   private readonly sun = new THREE.DirectionalLight(0xffffff, DAY.sun);
+  /** The light that the ground sends up: a wall in the shade is not blue. */
+  private readonly bounce = new THREE.HemisphereLight(0x000000, 0xffffff, 0);
   private readonly scene: THREE.Scene;
   private kept = { kind: "clear" as Kind, strength: 0 };
   private direction = new THREE.Vector3(0.5, 0.75, 0.45).normalize(); // towards the sun
@@ -45,7 +62,7 @@ export class Environment {
       this.lawn(grass),
     );
     this.ground.receiveShadow = true;
-    scene.add(this.sun, this.sun.target, this.ground);
+    scene.add(this.sun, this.sun.target, this.ground, this.bounce);
   }
 
   /** Fit the ground and the shadows to a model. */
@@ -86,6 +103,14 @@ export class Environment {
     return this.weather.weathered(own, float(rough));
   }
 
+  get around(): Ground {
+    return this.sand.value ? "sand" : "grass";
+  }
+
+  set around(ground: Ground) {
+    this.sand.value = Number(ground === "sand");
+  }
+
   /** White around the building, for drawings: no sky, no lawn, no weather. */
   paper(on: boolean) {
     this.scene.backgroundNode = on ? vec3(80) : this.sky.background(); // white, past the film curve
@@ -110,7 +135,9 @@ export class Environment {
       ? MOON.light * ease(-up, 0.05, 0.2) * (1 - 0.8 * clouds)
       : DAY.sun * ease(up, 0, 0.18) * (1 - 0.93 * clouds);
     if (byMoon) this.sun.color.set(0x9db8ee);
-    else this.sun.color.set(0xff9a50).lerp(new THREE.Color(0xfff4e2), ease(up, 0, 0.45));
+    else this.sun.color.set(0xff9a50).lerp(new THREE.Color(0xfff4e2), ease(up, -0.06, 0.24));
+    this.bounce.intensity = byMoon ? 0 : DAY.bounce * day * ease(up, 0, 0.3) * (1 - 0.7 * clouds);
+    this.bounce.groundColor.copy(this.sun.color).lerp(new THREE.Color(0xe8d8c4), 0.6);
     this.sky.brightness.value = 0.012 + DAY.sky * day * (1 - 0.12 * clouds);
     this.sky.night.value = this.night;
     this.weather.light.value = 0.25 + 0.75 * day;
@@ -132,13 +159,22 @@ export class Environment {
       .mul(vec3(r, g, b))
       .mul(large)
       .mul(color(0x57692f));
-    const { albedo, roughness } = this.weather.weathered(green, float(1));
+    // low dunes, that are only drawn
+    const { x, z } = positionWorld;
+    const dunes = mx_noise_float(vec3(x.div(23), z.div(9), 0))
+      .mul(0.07)
+      .add(1);
+    const grains = mx_noise_float(vec3(x.mul(14), z.mul(14), 0))
+      .mul(0.03)
+      .add(1);
+    const sand = color(0xd9c09a).mul(dunes).mul(grains);
+    const { albedo, roughness } = this.weather.weathered(mix(green, sand, this.sand), float(1));
     material.colorNode = albedo;
     material.roughnessNode = roughness.max(0.55); // a lawn does not become a mirror
     material.aoNode = this.shelter.sky();
     material.emissiveNode = albedo.mul(this.lamps.light());
     // the lawn fades into the haze
-    material.opacityNode = smoothstep(GROUND * 0.98, GROUND * 0.35, positionWorld.xz.length());
+    material.opacityNode = smoothstep(GROUND * 0.98, GROUND * 0.35, positionGeometry.xz.length());
     return material;
   }
 }

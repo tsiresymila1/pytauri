@@ -9,6 +9,7 @@ export type Attached = Awaited<ReturnType<typeof api.chatPaste>>;
 
 const ICONS: Record<Attached["kind"], IconName> = {
   image: "image",
+  video: "film",
   pdf: "file",
   model: "box",
   document: "file",
@@ -102,7 +103,8 @@ export function chipOf({ name, kind, size, pages, preview }: Attached): HTMLElem
     chip.append(image);
   } else chip.append(icon(ICONS[kind], 20));
   if (kind !== "image" || !preview) {
-    const about = pages ? `${pages} page${pages > 1 ? "s" : ""}` : weight(size);
+    const about =
+      kind === "video" ? "Video" : pages ? `${pages} page${pages > 1 ? "s" : ""}` : weight(size);
     chip.append(h("div", {}, h("strong", {}, name), h("span", {}, about)));
   }
   return chip;

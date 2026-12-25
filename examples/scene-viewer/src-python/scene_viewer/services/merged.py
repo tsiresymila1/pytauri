@@ -20,8 +20,10 @@ NO_AREA = 1e-7  # m2: such a triangle faces nowhere, and leaves a black spot
 CLEAR = 0.9  # under this opacity, a surface is glass
 # words in the name of a material: the photo the page puts on it
 LOOKS = {
+    "joinery": r"^joinery ",  # see `joinery`
     "paint": r"^paint\b|peinture",  # whatever the name of its colour
-    "metal": r"mirror|miroir|alumin|steel|metal|zinc|acier|iron|chrome|nickel|copper|inox",
+    "chrome": r"mirror|miroir|chrome|stainless|inox|polished",
+    "metal": r"alumin|steel|metal|zinc|acier|iron|nickel|copper",
     "glass": r"glass|glaz|verre|vitr",
     "brick": r"brick|brique",
     "marble": r"marble|marbre",
@@ -55,6 +57,19 @@ class Surface(NamedTuple):
             if re.search(words, self.name, re.IGNORECASE):
                 return look
         return "paint"
+
+
+# most programs give a pale colour to wood, since a photo covers it
+PALE, GOLDEN = 0.6, (0.74, 0.52, 0.32)
+JOINERY = "Joinery "
+
+
+def joinery(surface: Surface) -> Surface:
+    """The wood of a window or of a door: smooth, not boards; and never white."""
+    if surface.look != "wood" or surface.picture:
+        return surface
+    color = GOLDEN if min(surface.color) > PALE else surface.color
+    return surface._replace(name=JOINERY + surface.name, color=color)
 
 
 class Part(NamedTuple):

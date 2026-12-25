@@ -115,3 +115,32 @@ def test_conversations_are_kept(tmp_path: Path) -> None:
         talks.read(tmp_path, "../a-1")
     talks.forget(tmp_path, "a-1")
     assert not talks.listed(tmp_path)
+
+
+def test_a_video(tmp_path: Path, listed: Path) -> None:
+    from scene_viewer.services.video import Recorder  # noqa: PLC0415
+
+    recorder = Recorder(tmp_path / "visit.mp4", fps=10)
+    for i in range(20):
+        frame = io.BytesIO()
+        Image.new("RGB", (320, 200), "red" if i < 10 else "blue").save(frame, "JPEG")
+        recorder.write(frame.getvalue())
+    file = recorder.close()
+    found = attachments.attach(file, listed)
+    assert (found.kind, found.pages) == ("video", 13)
+    assert found.preview
+    shown = attachments.read(file).picture
+    assert shown
+    image = Image.open(io.BytesIO(shown)).convert("RGB")
+    red, blue = (
+        image.getpixel((5, 5)),
+        image.getpixel((image.width - 5, image.height - 5)),
+    )
+    assert red[0] > 200
+    assert red[2] < 60
+    assert blue[2] > 200
+    assert blue[0] < 60
+    assert attachments.read(file, 13).picture
+    liar = tmp_path / "a.mov"
+    liar.write_bytes(b"no")
+    assert attachments.attach(liar, listed).kind == "other"

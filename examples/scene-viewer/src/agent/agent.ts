@@ -35,7 +35,9 @@ async function answer(tools: Record<string, Tool>, { id, tool, arguments: given 
     await api.agentAnswer({ id, result: (result ?? "done") as never });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    status(`The agent could not do it: ${error}`);
+    // it reads why, and tries something else: the user only needs to know that it did not work
+    status(`The agent could not: ${error.length > 80 ? `${error.slice(0, 80)}…` : error}`);
+    setTimeout(() => status(""), 6000);
     await api.agentAnswer({ id, error });
   } finally {
     document.body.classList.remove("agent");

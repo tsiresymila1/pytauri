@@ -59,6 +59,7 @@ export class Picture {
     const drawn = pass(scene, camera, { samples: 4 });
     drawn.contextNode = builtinAOContext(corners.getTextureNode().sample(screenUV).r);
     this.passes = [shapes, drawn];
+    this.vary(corners);
     this.sharpen(1);
     this.fast = new THREE.RenderPipeline(renderer);
     this.fast.outputNode = drawn;
@@ -70,6 +71,7 @@ export class Picture {
     bounce.resolutionScale = HALF;
     bounce.radius.value = 8;
     bounce.giIntensity.value = BOUNCE;
+    this.vary(bounce);
     const shine = shapes.getTextureNode("shine");
     const mirror = ssr(beauty, depth, normal as unknown as THREE.Node<"vec3">, {
       metalnessNode: shine.r,
@@ -116,6 +118,19 @@ export class Picture {
     this.into(this.fine);
     shift(0, 0);
     this.shown.render();
+  }
+
+  /** Another grain in each picture that is averaged, so that none is left. The effect only has
+   * twelve of them: its own numbers are replaced. While something moves, always the same one,
+   * or the picture trembles. */
+  private vary(effect: object) {
+    const { _temporalDirection: turn, _temporalOffset: offset } = effect as Record<
+      string,
+      { value: number }
+    >;
+    const own = (base: number) => ({ get: () => halton(this.count, base), set: () => {} });
+    Object.defineProperty(turn, "value", own(5));
+    Object.defineProperty(offset, "value", own(7));
   }
 
   private sharpen(scale: number) {
