@@ -3,10 +3,12 @@
 import * as THREE from "three/webgpu";
 import type { Triangles } from "./triangles";
 import {
+  Break,
   Fn,
   If,
   int,
   ivec3,
+  Loop,
   normalWorld,
   positionWorld,
   smoothstep,
@@ -92,43 +94,40 @@ export class Lamps {
       const at = ivec3(place.mul(SIDE));
       const [first, second] = this.near.map((map) =>
         texture3D(map).load(at).mul(255).add(0.5).toVar(),
-      );
-      const add = (own: THREE.Node<"float">) =>
-        If(own.greaterThan(1), () => {
-          sum.addAssign(this.from(int(own).sub(1)));
+      ) as unknown as { element(i: THREE.Node<"int">): THREE.Node<"float"> }[]; // not in the types
+      // a loop, not eight copies: Windows takes long to compile those
+      Loop(8, ({ i }) => {
+        const at = i.bitAnd(3);
+        const own = i.lessThan(4).select(first.element(at), second.element(at));
+        If(own.lessThan(1), () => {
+          Break(); // they come first
         });
-      for (const own of [first.x, first.y, first.z, first.w]) add(own);
-      // most places have no more than four
-      If(second.x.greaterThan(1), () => {
-        for (const own of [second.x, second.y, second.z, second.w]) add(own);
+        this.add(sum, int(own).sub(1));
       });
     });
     return sum.div(Math.PI);
   });
 
   /** The light of one lamp. */
-  private from(lamp: THREE.Node<"int">) {
-    const low = this.lows.element(lamp).xyz;
-    const high = this.highs.element(lamp).xyz;
-    const inside = positionWorld.greaterThan(low).all().and(positionWorld.lessThan(high).all());
-    const place = this.places.element(lamp);
-    const fromLow = positionWorld.sub(low).div(this.softLows.element(lamp).xyz).clamp(0, 1);
-    const fromHigh = high.sub(positionWorld).div(this.softHighs.element(lamp).xyz).clamp(0, 1);
-    const fade = fromLow.mul(fromHigh);
-    const way = place.xyz.sub(positionWorld);
-    const distance = way.length();
-    const towards = way.div(distance);
-    // a roof seen from above has ribs that look aside: a lamp under it does not light them
-    const behind = normalWorld.y.greaterThan(0.05).and(towards.y.lessThan(0));
-    const facing = behind.select(0, normalWorld.dot(towards).max(0));
-    const cone = place.w.greaterThan(0.5).select(smoothstep(SPOT, SPOT + 0.14, towards.y), 1);
-    const strength = facing
-      .mul(cone)
-      .mul(fade.x)
-      .mul(fade.y)
-      .mul(fade.z)
-      .div(distance.mul(distance).add(GLOBE));
-    return this.colors.element(lamp).xyz.mul(inside.select(strength, 0));
+  private add(sum: THREE.Node<"vec3">, lamp: THREE.Node<"int">) {
+    const low = this.lows.element(lamp).xyz.toVar();
+    const high = this.highs.element(lamp).xyz.toVar();
+    If(positionWorld.greaterThan(low).all().and(positionWorld.lessThan(high).all()), () => {
+      const place = this.places.element(lamp).toVar();
+      const fromLow = positionWorld.sub(low).div(this.softLows.element(lamp).xyz).clamp(0, 1);
+      const fromHigh = high.sub(positionWorld).div(this.softHighs.element(lamp).xyz).clamp(0, 1);
+      const fade = fromLow.mul(fromHigh).toVar();
+      const way = place.xyz.sub(positionWorld);
+      const distance = way.length().toVar();
+      const towards = way.div(distance).toVar();
+      // a roof seen from above has ribs that look aside: a lamp under it does not light them
+      const behind = normalWorld.y.greaterThan(0.05).and(towards.y.lessThan(0));
+      const facing = behind.select(0, normalWorld.dot(towards).max(0));
+      const cone = place.w.greaterThan(0.5).select(smoothstep(SPOT, SPOT + 0.14, towards.y), 1);
+      const strength = facing.mul(cone).mul(fade.x).mul(fade.y).mul(fade.z);
+      const light = strength.div(distance.mul(distance).add(GLOBE));
+      sum.addAssign(this.colors.element(lamp).xyz.mul(light));
+    });
   }
 
   /** Which lamps matter where. */

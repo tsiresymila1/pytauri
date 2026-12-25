@@ -100,8 +100,15 @@ def frame_stats(path: Path) -> tuple[int, float]:
     """Frame count and mean brightness of the middle frame."""
     if not path.exists():
         return 0, 0.0
-    reader = imageio_ffmpeg.read_frames(str(path))
-    meta = next(reader)
+    for left in (2, 1, 0):
+        try:
+            reader = imageio_ffmpeg.read_frames(str(path))
+            meta = next(reader)
+            break
+        except OSError:  # it gives up after 10 s, on a computer that is still busy
+            if not left:
+                raise
+            time.sleep(5)
     frames = [np.frombuffer(f, np.uint8) for f in reader]
     w, h = meta["size"]
     mid = frames[len(frames) // 2].reshape(h, w, 3) if frames else np.zeros(1)
