@@ -61,10 +61,10 @@ data: Any
 ## cancel <Badge type="info" text="function" /> <Badge type="info" text="async" /> {#pytauri_wheel-notifications-cancel}
 
 ```python
-async def cancel(id: int) -> None
+async def cancel(id: Optional[int]) -> None
 ```
 
-Remove a notification, shown or planned.
+Remove a notification, shown or planned; nothing for the `None` of a refused one.
 
 ## opened <Badge type="info" text="function" /> <Badge type="info" text="async" /> {#pytauri_wheel-notifications-opened}
 

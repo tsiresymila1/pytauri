@@ -97,7 +97,8 @@ pytauri-next dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--
 | `q`, `Ctrl+C` | stop the app and the dev server |
 | `h` | help |
 
-A file with a syntax error is not sent: the message gives the line, and the app goes on with the previous
+An error covers the app with a red screen, until it is fixed: a failed reload, an uncaught error in a command,
+in a background task or in the page. A file with a syntax error is not sent, and the app goes on with the previous
 code. If the app crashes, saving a file starts it again.
 
 | Option | |
@@ -249,9 +250,9 @@ pytauri-next android wheel    NAME==VERSION [--target {aarch64,x86_64}] [--out D
 
 See the [Android guide](../guide/android.md). With several devices, choose one with `--device`, or with
 `ANDROID_SERIAL` like `adb`. `dev` runs the app on a device with hot reload; `run`
-installs and starts an APK, and follows its logs; `build` makes the release, signed when
-`PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
-`PYTAURI_ANDROID_KEY_PASSWORD` are set. No command needs Rust, but to build a package from its source. `init` only writes the project (`src-android/`), which the others
+installs and starts an APK, and follows its logs; `build` makes the release, signed with the key
+that `keystore` made in `~/.pytauri-next`, or with the one of `PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
+`PYTAURI_ANDROID_KEY_PASSWORD`. No command needs Rust, but to build a package from its source. `init` only writes the project (`src-android/`), which the others
 do too. `keystore` creates a signing key; `wheel` builds the Android wheel of a package.
 
 A project with Rust (`new --mobile`) only has `init` and `build --python-root DIR [--apk]`, where `DIR` is a

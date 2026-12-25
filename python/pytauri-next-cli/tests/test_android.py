@@ -419,6 +419,24 @@ def test_the_key_made_for_the_app_is_found_again(
     assert found[1]["PYTAURI_ANDROID_KEYSTORE_PASSWORD"] == "x=y"
 
 
+@pytest.mark.parametrize(
+    ("output", "advice"),
+    [
+        ("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: ...]", "uninstall com.x"),
+        ("java.io.IOException: Requested internal only, but not enough space", "full"),
+        ("Failure [INSTALL_FAILED_USER_RESTRICTED]", "Install via USB"),
+        (
+            "a\n\tat b.c\nFailure [INSTALL_PARSE_FAILED_X: y]\n\tat d",
+            "PARSE_FAILED_X: y",
+        ),
+    ],
+)
+def test_a_refused_installation_says_what_to_do(output: str, advice: str) -> None:
+    device = object.__new__(android.Device)
+    device.package, device.serial = "com.x", "s"
+    assert advice in device._why_not_installed(output)
+
+
 def test_a_package_without_wheel_nor_rust_says_what_to_do(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

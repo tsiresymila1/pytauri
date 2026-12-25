@@ -708,8 +708,11 @@ def _uptime_ms() -> int:
     return int((time.clock_gettime(time.CLOCK_BOOTTIME) - started) * 1000)  # type: ignore[attr-defined, unused-ignore]
 
 
+_LOOP_FILES = {"selectors.py", "base_events.py", "events.py", "windows_events.py"}
+
+
 def _watch_event_loop(
-    loop: asyncio.AbstractEventLoop, thread: threading.Thread, threshold: float = 0.25
+    loop: asyncio.AbstractEventLoop, thread: threading.Thread
 ) -> Callable[[], None]:
     """In `pytauri-next dev`: warn, with the line running, when the event loop is blocked.
 
@@ -717,6 +720,7 @@ def _watch_event_loop(
     every command, background task and server: it cannot be moved to a thread
     automatically, but it can be pointed at. Returns the function that stops watching.
     """
+    threshold = 1.0 if IS_ANDROID else 0.25  # a phone that opens an app is busy
     beat = [time.monotonic()]
     stopped = threading.Event()
 
@@ -734,6 +738,8 @@ def _watch_event_loop(
                 continue
             reported = since
             frame = sys._current_frames().get(thread.ident or 0)  # pyright: ignore[reportPrivateUsage]
+            if frame and Path(frame.f_code.co_filename).name in _LOOP_FILES:
+                continue  # it waits, or the device is slow: no code to blame
             where = "".join(traceback.format_stack(frame)[-2:]) if frame else ""
             _logger.warning(
                 "the event loop has been blocked for %.2fs: every command, background "
@@ -861,14 +867,17 @@ def _start_portal() -> tuple[BlockingPortal, threading.Thread]:
 
 
 _restart: Optional[
-    tuple[dict[Any, CancelScope], Callable[[Background, Background], Any]]
+    tuple[dict[Any, CancelScope], Callable[[Background, Optional[Background]], Any]]
 ] = None
 
 
-def restart_background(replaced: Mapping[Any, Any]) -> list[str]:
+def restart_background(
+    replaced: Mapping[Any, Any], removed: Sequence[Any] = ()
+) -> list[str]:
     """After a hot reload (`pytauri-next dev`): run the new code of the background tasks.
 
-    `replaced`: old function -> new function. Returns the names of the tasks concerned.
+    `replaced`: old function -> new function; `removed`: they stop. Returns the names of the
+    tasks that restart.
     """
     if _restart is None:
         return []
@@ -878,6 +887,9 @@ def restart_background(replaced: Mapping[Any, Any]) -> list[str]:
         if old in running:
             names.append(getattr(new, "__name__", str(new)))
             restart(old, new)
+    for old in removed:
+        if old in running:  # else it fails on the names that are gone too
+            restart(old, None)
     return names
 
 
@@ -909,9 +921,10 @@ async def _supervise(
                 task_status.started(scope)
                 async with create_task_group() as group:
 
-                    def restart(old: Background, new: Background) -> None:
+                    def restart(old: Background, new: Optional[Background]) -> None:
                         scopes.pop(old).cancel()
-                        group.start_soon(run, new)
+                        if new is not None:
+                            group.start_soon(run, new)
 
                     for task in background:
                         group.start_soon(run, task)

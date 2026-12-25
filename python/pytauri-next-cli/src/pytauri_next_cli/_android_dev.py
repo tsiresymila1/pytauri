@@ -39,8 +39,12 @@ class Changes:
                 if not pending.endswith("\n"):
                     time.sleep(self.interval)
                     continue
-                paths = [self.path.parent / p for p in json.loads(pending)]
+                message = json.loads(pending)
                 pending = ""
+                if isinstance(message, dict):  # an error in the code, to show
+                    yield json.dumps(message)
+                    continue
+                paths = [self.path.parent / p for p in message]
                 for path in paths:
                     # a cached .pyc is valid for the same size and second: two quick
                     # edits would reload the first one

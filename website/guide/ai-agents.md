@@ -2,7 +2,7 @@
 
 PyTauri Next ships an **agent skill**: instructions that teach AI coding agents (Claude
 Code, Claude.ai, and any agent that reads `SKILL.md` files) how to create, extend and
-ship a PyTauri Next app: the project layout, commands, events, concurrency (long
+ship a PyTauri Next app, on computers and on Android: the project layout, commands, events, concurrency (long
 commands, background tasks, `lifespan`, a FastAPI server), windows, tray and menus,
 plugins, `app.toml`, tests, the CLI, packaging, and the mistakes to avoid. With it, an agent writes code that matches
 the current API instead of guessing from older pytauri or Tauri examples.
@@ -28,7 +28,7 @@ curl -sL https://pytauri-next.vercel.app/skills/pytauri-next.tar.gz | tar -xz -C
 it in *Settings → Capabilities → Skills*.
 
 The agent then uses it on its own whenever you ask for something like *"make me a desktop
-app in Python to rename photos"*, *"add a settings page saved with the store plugin"* or
+app in Python to rename photos"*, *"put my app on Android and remind me every hour"*, *"add a settings page saved with the store plugin"* or
 *"run a FastAPI server inside the app"*.
 
 **Other agents** (Cursor, Copilot, Codex, Windsurf...): point them to the docs in your
@@ -50,6 +50,8 @@ and follow it; the full docs are at https://pytauri-next.vercel.app/llms-full.tx
 | `references/plugins.md` | native plugins, store / sql / log / keyring, writing plugins |
 | `references/config.md` | `app.toml`, capabilities, `[tool.pytauri-next]` |
 | `references/distribute.md` | bundles per OS, icons, signing, updates, CI |
+| `references/android.md` | everything about phones: each feature with its code, the background process, packages, Kotlin plugins, release, errors |
+| `references/dev.md` | how an agent runs `dev`: in the background, with its keys, its log, screenshots; what a hot reload does |
 | `references/cli.md` | every `pytauri-next` command and flag |
 
 The source lives in the repository, in
@@ -69,6 +71,6 @@ For agents and tools that read [`llms.txt`](https://llmstxt.org):
 - Ask the agent to verify its work: `uv run pytauri-next test` (tests of the commands),
   `uv run pytauri-next gen-ts` + `npx tsc --noEmit` (frontend types), `uv run
   pytauri-next inspect` (config and capabilities). The skill tells it to.
-- It cannot see the window: describe what you see, or paste the errors of
-  `pytauri-next dev` (the Python traceback is in the terminal, the frontend's in the
-  web inspector).
+- On a computer, it cannot see the window: describe what you see, or send a picture of the
+  [red screen](android-dev.md#an-error-the-red-screen). On Android, it can take screenshots of an emulator by itself.
+- Update the skill when you update PyTauri: run the install command again.

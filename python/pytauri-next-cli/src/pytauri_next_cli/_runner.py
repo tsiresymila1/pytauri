@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pytauri_next_cli._hot_reload import Reloader
+    from pytauri_next_cli._red_screen import RedScreen
 
 
 def _log(msg: str) -> None:
@@ -85,26 +86,36 @@ def _regen_ts_client() -> None:
         _log("could not update the TypeScript client")
 
 
-def _watch_stdin(reloader: Reloader, app: str) -> None:
+_PREVIOUS = "The app goes on with the previous code. Fix it and save."
+
+
+def _watch_stdin(reloader: Reloader, app: str, screen: RedScreen) -> None:
     for line in sys.stdin:
-        paths = [Path(p) for p in json.loads(line)]
+        message: Any = json.loads(line)
+        if isinstance(message, dict):  # a file that `dev` did not send: it has an error
+            screen.show("Error in the code", note=_PREVIOUS, **message)
+            continue
+        paths = [Path(p) for p in message]
         try:
             result = reloader.reload(paths)
         except SyntaxError as e:
             traceback.print_exception(type(e), e, None)
             _log("still running the previous code")
+            screen.show_exception("Hot reload failed", e, _PREVIOUS)
             continue
-        except Exception:
+        except Exception as e:
             traceback.print_exc()
             _log("hot reload failed, still running the previous code (r: restart)")
+            screen.show_exception("Hot reload failed", e, _PREVIOUS)
             continue
+        screen.clear()
         for warning in result.warnings:
             _log(f"warning: {warning}")
         if not result.modules:
             _log("nothing to reload: " + ", ".join(p.name for p in paths))
             continue
         _log("hot reloaded " + ", ".join(result.modules))
-        restarted = _restart_background(result.replaced)
+        restarted = _restart_background(result.replaced, result.removed)
         if restarted:
             _log("restarted the background tasks " + ", ".join(restarted))
         module, _, function = app.partition(":")
@@ -118,12 +129,12 @@ def _watch_stdin(reloader: Reloader, app: str) -> None:
     os.kill(os.getpid(), signal.SIGTERM)
 
 
-def _restart_background(replaced: dict[Any, Any]) -> list[str]:
+def _restart_background(replaced: dict[Any, Any], removed: list[Any]) -> list[str]:
     """`run(background=[...])`: start the new code of the tasks, instead of the old one."""
     from pytauri_wheel import lib  # noqa: PLC0415
 
     restart = getattr(lib, "restart_background", None)  # pytauri-next-wheel >= 0.9.18
-    return [] if restart is None else restart(replaced)
+    return [] if restart is None else restart(replaced, removed)
 
 
 def _listen_for_debugger(port: int) -> None:
@@ -162,10 +173,16 @@ def main() -> int:
     from pytauri.ipc import Commands  # noqa: PLC0415
 
     from pytauri_next_cli._hot_reload import Reloader  # noqa: PLC0415
+    from pytauri_next_cli._red_screen import RedScreen  # noqa: PLC0415
 
     reloader = Reloader((Commands,))
     reloader.remember([module_name.partition(".")[0]])
-    threading.Thread(target=_watch_stdin, args=(reloader, app), daemon=True).start()
+    module = sys.modules[module_name.partition(".")[0]]
+    screen = RedScreen(Path(str(module.__file__)).parent.parent)
+    screen.start()
+    threading.Thread(
+        target=_watch_stdin, args=(reloader, app, screen), daemon=True
+    ).start()
     # the app must run on the main thread (required by the macOS event loop)
     code = func()
     return code if isinstance(code, int) else 0

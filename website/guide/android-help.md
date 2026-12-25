@@ -63,11 +63,11 @@ It is normal: it downloads several hundred MB. The next ones take less than a mi
 The phone has a version of your app that comes from elsewhere: another computer, Google Play... Android refuses to replace it.
 Remove it from the phone. **Its data is deleted.**
 
-**`INSTALL_FAILED_INSUFFICIENT_STORAGE`**
+**`the device is full`**
 
-The phone is full.
+Remove some apps or videos. On an emulator, remove the apps of your previous tries.
 
-**`INSTALL_FAILED_USER_RESTRICTED`** (Xiaomi, Redmi, Poco)
+**`the phone refused the app`** (Xiaomi, Redmi, Poco)
 
 Turn on **Install via USB** in Developer options, and accept on the phone.
 

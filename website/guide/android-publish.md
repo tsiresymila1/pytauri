@@ -55,7 +55,7 @@ uv run pytauri-next android build
 It makes an **AAB**, the format of Google Play:
 
 ```text
-[pytauri-next] built .../src-android/app/build/outputs/bundle/release/app-release.aab (39 MB)
+[pytauri-next] built .../src-android/app/build/outputs/bundle/release/app-release.aab (22 MB)
 ```
 
 Each phone downloads less than that: Google sends it only its part.

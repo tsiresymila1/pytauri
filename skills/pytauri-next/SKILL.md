@@ -1,6 +1,6 @@
 ---
 name: pytauri-next
-description: Build desktop apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about `pytauri-next new|init|dev|build|bundle|add|gen-ts|test|inspect|capability|permission|plugin new|icon|signer`, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events or channels between Python and the frontend, long-running commands, background tasks, a FastAPI server inside the app, `lifespan`, multiple windows, tray icons and menus, single instance, built-in plugins (dialog, fs, notification, updater, store, sql, log, keyring...), testing commands with pytest, `.dmg`/`.deb`/AppImage/Windows installers of a Python app, auto-updates, or running a PyTauri app on Android, even if they only say "Tauri with Python" or "an Electron alternative in Python".
+description: Build desktop and Android apps with Python and a web frontend using PyTauri Next (pytauri-next, pytauri-next-wheel, pytauri-next-cli, the `pytauri-next` npm package) on Tauri 2, without Rust. Use this skill whenever the user wants to create, extend, debug, test, package or ship a PyTauri / pytauri-next app, a Python desktop or phone app with a React/Vue/Svelte/Solid/Preact/vanilla UI, or asks about the `pytauri-next` command, `app.toml`, `pyInvoke`, Python commands called from JavaScript, events, channels, background tasks, a FastAPI server inside the app, windows, tray, plugins (dialog, fs, updater, store, sql...), hot reload, installers (`.dmg`, `.deb`, AppImage, Windows), auto-updates, or Android with Python (APK, AAB, Google Play, notifications, background service, camera, GPS, sensors, fingerprint, Kotlin plugins, `src-android`), even if they only say "Tauri with Python", "an Electron alternative in Python" or "a mobile app in Python".
 ---
 
 # PyTauri Next
@@ -166,11 +166,10 @@ Only add a plugin the task needs: each one widens what the frontend may do.
 uv run pytauri-next dev           # dev server + app, hot reload
 ```
 
-Saving a `.py` file reloads the changed modules **inside the running app** (windows and
-UI state kept); Vite HMR handles the frontend; editing `app.toml` or `capabilities/`
-restarts the app. Changes to `main()` or `run(...)` arguments need `--cold` (restart on
-every `.py` change) or a manual restart. `--debug` waits for a debugpy debugger on port
-5678 (VS Code: "Attach to pytauri-next dev").
+Saving a file updates the running app: only the changed code runs again, in every module that uses it, and the state is kept.
+`app.toml`, `capabilities/` and `uv add` restart the app. `r` restarts it, for a change in `main()`; `q` quits. Errors are in the
+terminal, and on a red screen over the app. **To run it as an agent (background, keys, log, screenshots), read `references/dev.md`.**
+`--debug` waits for a debugpy debugger on port 5678.
 
 ### 7. Build and ship
 
@@ -185,13 +184,22 @@ only). Each OS builds its own bundles: use a CI matrix for all three. Code signi
 auto-updates (`signer generate`, `[plugins.updater]`), CI workflow:
 `references/distribute.md`.
 
-Android (experimental): `uv run pytauri-next android dev` runs the same app on a phone or
-emulator, `android build` makes the signed AAB. `pytauri_wheel` has `notifications`,
-`background` (services and periodic tasks, in another process), `device`, `sensors`, `location`,
-`camera`, `biometric`; the rest of Android goes through Kotlin plugins (`pytauri.Plugin`). Read
-<https://pytauri-next.vercel.app/guide/android> before working on it.
+### 8. Android
 
-### 8. Test
+The same project runs on phones, with Python on the phone: no Rust, no Kotlin for the usual features. **Read
+`references/android.md` before you write anything for Android**: a service runs in another process, permissions come from
+`app.toml`, and Tauri's own Android API must not be used.
+
+```bash
+uv run pytauri-next info                  # is the SDK, Java and a device there?
+uv run pytauri-next android dev           # hot reload on the device
+uv run pytauri-next android build --apk   # after `android keystore`, once
+```
+
+`pytauri_wheel` has `notifications`, `background` (services, periodic tasks), `device`, `sensors`, `location`, `camera`,
+`biometric`, and `data_dir()`. Each one needs its `[plugins.x]` table.
+
+### 9. Test
 
 Test commands without a window with pytest (`references/python-api.md`, "Testing"):
 
@@ -239,4 +247,6 @@ You usually cannot see the window, so check what can be checked headlessly:
 | `references/plugins.md` | using a built-in plugin, store/sql/log/keyring, writing a plugin |
 | `references/config.md` | editing `app.toml`, capabilities, `[tool.pytauri-next]` |
 | `references/distribute.md` | building installers, icons, signing, updates, CI |
+| `references/android.md` | anything about Android or phones: features, services, packages, Kotlin, release, errors |
+| `references/dev.md` | running `dev` yourself: background, keys, what each log line means, screenshots |
 | `references/cli.md` | exact flags of every `pytauri-next` command |

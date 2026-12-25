@@ -19,6 +19,24 @@ Leave it running while you work. When you save a file, the phone follows.
 A mistake in your code does not break anything: the terminal gives the file and the line, and the phone goes on
 with the previous version. Correct it and save again.
 
+## An error? The red screen
+
+When something fails, the whole app becomes **red**, with the error, the file and the line:
+
+```text
+Error in a command
+ZeroDivisionError: division by zero
+
+water/__init__.py:37 in drink
+glasses = read(app_handle) / 0
+```
+
+Correct the code and save: the red screen goes away by itself. **Close** hides it, **Copy** copies everything, to ask for help
+(or to give it to an [AI agent](ai-agents.md)).
+
+It shows the mistakes in your code, the errors in a command or in a background loop, those of the page, and an app that cannot
+start. It exists only in `dev`: your users never see it. For them, [say what is wrong](commands.md#errors) yourself.
+
 ## The keys
 
 Click in the terminal, then press:

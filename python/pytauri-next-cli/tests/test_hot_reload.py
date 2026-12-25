@@ -294,3 +294,9 @@ def test_a_module_imported_later_by_a_function(app: App) -> None:
     assert app.a.f() == 1
     app.edit("late", "1", "2")
     assert app.a.f() == 2
+
+
+def test_the_functions_that_are_gone(app: App) -> None:
+    app.start(a="def f():\n    pass\n\n\ndef g():\n    pass\n")
+    f = app.a.f
+    assert app.edit("a", "def f():\n    pass\n", "").removed == [f]

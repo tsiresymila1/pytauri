@@ -12,14 +12,14 @@ project (it finds the `pyproject.toml` with `[tool.pytauri-next]`).
 | `build` | `build [-b BUNDLES] [--no-bundle] [--smoke DRIVER]` | beforeBuildCommand → gen-ts first → `target/wheels/` → `target/bundle/`; `--smoke` runs an e2e driver in the macOS `.app`, fails if a check fails |
 | `bundle` | `bundle [-b BUNDLES]` | bundles from the last wheel |
 | `add` / `remove` | `add PLUGIN` | edits `[plugins.PLUGIN]` in `app.toml` |
-| `info` | `info` | versions, missing build tools (with install commands), config summary |
+| `info` | `info` | versions, Android (SDK, Java, devices), missing build tools (with install commands), config summary |
 | `gen-ts` | `gen-ts` | writes `ts-client` (`apiClient.ts`, `_apiTypes.d.ts`, and `events.ts` for `@commands.event`); uses the frontend's `json-schema-to-typescript`, else npx |
 | `inspect` | `inspect` | app config as the app reads it + each capability (windows, permissions) |
 | `capability` | `capability list` / `capability new ID --window LABEL [--permission P]... [--description D] [--force]` | capability files in `capabilities/` |
 | `permission` | `permission grant CAP PERM` / `permission revoke CAP PERM` | e.g. `permission grant default dialog:default` |
 | `plugin new` | `plugin new NAME [--directory DIR] [--android] [--force]` | Python plugin project `pytauri-NAME/` (entry point, test, README) |
 | `test` | `test [PYTEST_ARGS]...` | pytest in the project env (`uv run --with pytest`); see python-api.md "Testing" |
-| `android` | `android dev [--device SERIAL]` / `android run [--release] [--no-logs]` / `android build [--apk] [--target aarch64\|x86_64]` / `android keystore [PATH]` / `android wheel NAME==VERSION` | experimental; needs the Android SDK and Java 17 (no Rust, no NDK). Creates `src-android/`. Signing from `PYTAURI_ANDROID_*` env vars. Read <https://pytauri-next.vercel.app/guide/android> first |
+| `android` | `android dev [--device SERIAL] [--cold] [--rebuild]` / `android run [--release] [--no-logs]` / `android build [--apk] [--target aarch64\|x86_64]` / `android keystore [PATH]` / `android wheel NAME==VERSION` | needs Android Studio (SDK, Java); no Rust, no NDK. See android.md |
 | `completions` | `completions bash\|zsh\|fish` | shell completion script |
 | `icon` | `icon [IMAGE] [-o DIR]` | default input `app-icon.png`, output the app's `icons/` |
 | `signer` | `signer generate [-w FILE] [-p PASS] [-f] [--ci]` / `signer sign FILE [-k KEY] [-p PASS]` | update signing keys (distribute.md) |
@@ -31,12 +31,7 @@ Non-interactive use (agents, CI): always pass `-y` to `new`, `--ci` to `init` an
 `signer generate`, otherwise the command waits for answers. `dev` runs until the window
 closes: start it for the user, or in the background, rather than waiting on it.
 
-## `dev`: state across hot reloads
+## `dev`
 
-Only the changed statements of a module run again, and what depends on them, also in the modules that
-import them: other globals keep their value. Running coroutines keep their old code, but the tasks of
-`run(background=[...])`, which restart. `r` + Enter on its standard input restarts the app (needed for
-`main()`, `setup`, `lifespan`), `q` stops it. A module can define `__hot_reload__(previous: dict)` to close
-what was replaced. A busy `devUrl` port is replaced by the next free one. After `uv add`, the app restarts
-by itself (on Android too, without building the APK). `dev` warns when a newer CLI or wheel is on
-PyPI (once a day; off with `PYTAURI_NEXT_NO_UPDATE_CHECK=1`).
+See dev.md: how to run it as an agent, its keys, its log, what a hot reload does. A busy `devUrl` port is replaced by the next free
+one. `dev` warns when a newer CLI or wheel is on PyPI (once a day; off with `PYTAURI_NEXT_NO_UPDATE_CHECK=1`).

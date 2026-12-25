@@ -116,9 +116,9 @@ async def show(
     return id if shown else None
 
 
-async def cancel(id: int) -> None:  # noqa: A002
-    """Remove a notification, shown or planned."""
-    if IS_ANDROID:
+async def cancel(id: Optional[int]) -> None:  # noqa: A002
+    """Remove a notification, shown or planned; nothing for the `None` of a refused one."""
+    if IS_ANDROID and id is not None:
         await _android.call("cancel", {"id": id})
 
 

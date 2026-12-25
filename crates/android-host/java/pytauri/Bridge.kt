@@ -98,10 +98,11 @@ internal object Bridge {
     val debug = activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     activity.runOnUiThread {
       if (activity.isFinishing) return@runOnUiThread
+      if (debug) return@runOnUiThread showRedScreen(activity, message)
       AlertDialog.Builder(activity)
         .setTitle(activity.applicationInfo.loadLabel(activity.packageManager))
-        // the end of the traceback tells the error; in a release, it is only in the logs
-        .setMessage(if (debug) message.takeLast(1500) else "The app stopped because of an error.")
+        // the error itself is in the logs
+        .setMessage("The app stopped because of an error.")
         .setPositiveButton(android.R.string.ok) { _, _ -> activity.finishAndRemoveTask() }
         .setCancelable(false)
         .show()

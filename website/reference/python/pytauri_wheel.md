@@ -1275,6 +1275,18 @@ def delete_cookie(cookie: Cookie, /) -> None
 def as_ref_webview() -> Webview
 ```
 
+## data_dir <Badge type="info" text="function" /> {#pytauri_wheel-data_dir}
+
+```python
+def data_dir() -> Path
+```
+
+The directory for the files of the app, that only it can read on a phone.
+
+The same in the app and in its [background tasks](/reference/python/pytauri_wheel.background), which have no
+`app_handle`. It is `Manager.path(app_handle).app_data_dir()`, made if missing; on a
+computer, only once the app is started.
+
 ## run <Badge type="info" text="function" /> {#pytauri_wheel-run}
 
 ```python

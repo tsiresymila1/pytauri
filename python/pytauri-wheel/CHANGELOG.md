@@ -11,6 +11,8 @@
 - `pytauri_wheel.notifications`, `device`, `sensors`, `location`, `camera`, `biometric`: see
   [Phone Features](https://pytauri-next.vercel.app/guide/phone).
 - Android: an error of Python at the start is shown, instead of an empty window.
+- A red screen over the app for the errors, in `pytauri-next dev` and `android dev`.
+- `data_dir()`: the directory for the files of the app, the same in its background tasks.
 
 ### Changed
 

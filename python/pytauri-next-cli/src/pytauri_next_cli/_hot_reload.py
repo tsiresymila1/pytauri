@@ -39,6 +39,8 @@ class Result:
     """The modules with new code, in order."""
     replaced: dict[Any, Any] = field(default_factory=dict)
     """Functions: old -> new. The caller may restart those that run."""
+    removed: list[Any] = field(default_factory=list)
+    """Functions that the new code no longer has."""
     warnings: list[str] = field(default_factory=list)
 
 
@@ -507,6 +509,13 @@ class _Run:
                     and old is not value
                 ):
                     self.result.replaced[old] = value
+            self.result.removed += [
+                old
+                for key, old in before.items()
+                if isinstance(old, FunctionType)
+                and old.__module__ == name
+                and key not in vars(sys.modules[name])
+            ]
             hook = vars(sys.modules[name]).get("__hot_reload__")
             if callable(hook):
                 try:

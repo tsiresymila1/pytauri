@@ -380,8 +380,8 @@ def _sync(project: Project) -> None:
         subprocess.run(cmd, cwd=project.root, check=False)
 
 
-def _broken(paths: Iterable[Path]) -> bool:
-    """Whether one of the `.py`, `.toml` or `.json` cannot be parsed: says where."""
+def _broken(paths: Iterable[Path]) -> dict[str, str] | None:
+    """The error of the first `.py`, `.toml` or `.json` that cannot be parsed; says it."""
     for path in paths:
         try:
             if path.suffix == ".py":
@@ -395,11 +395,14 @@ def _broken(paths: Iterable[Path]) -> bool:
         except (SyntaxError, ValueError) as e:
             line = getattr(e, "lineno", None)
             where = f"{path}:{line}" if line else str(path)
-            _log(
-                f"{where}: {getattr(e, 'msg', e)}. The app goes on with the previous code"
-            )
-            return True
-    return False
+            message = str(getattr(e, "msg", e))
+            _log(f"{where}: {message}. The app goes on with the previous code")
+            code = str(getattr(e, "text", None) or "").strip()
+            return {
+                "message": f"{type(e).__name__}: {message}",
+                "where": f"{path.name}:{line}\n{code}" if line else path.name,
+            }
+    return None
 
 
 def _runner_cmd(project: Project) -> list[str]:
@@ -606,6 +609,12 @@ def dev(  # noqa: C901, PLR0912, PLR0915
                 or (p.parent == project.root and p.name in _DEPENDENCIES)
             )
 
+        def send(message: Any) -> None:
+            if runner is not None and runner.stdin is not None:
+                with contextlib.suppress(BrokenPipeError):
+                    runner.stdin.write(json.dumps(message) + "\n")
+                    runner.stdin.flush()
+
         waiting: set[Path] = set()  # changed, but not running yet: an error to fix
         with _dev.Keys().listen() as keys:
             for changes in watch(
@@ -635,8 +644,12 @@ def dev(  # noqa: C901, PLR0912, PLR0915
                         )
                         runner = None
                 waiting |= {Path(p) for _, p in changes}
-                if key != "r" and (not changes or _broken(waiting)):
-                    continue
+                if key != "r":
+                    if not changes:
+                        continue
+                    if error := _broken(waiting):
+                        send(error)
+                        continue
                 paths, waiting = sorted(waiting), set()
                 dependencies = [p for p in paths if p.name in _DEPENDENCIES]
                 if (
@@ -659,13 +672,7 @@ def dev(  # noqa: C901, PLR0912, PLR0915
                             _wait_for_url(project.dev_url, frontend, timeout=120)
                     runner = start()
                 else:
-                    assert runner.stdin is not None
-                    try:
-                        line = json.dumps([str(p) for p in paths])
-                        runner.stdin.write(line + "\n")
-                        runner.stdin.flush()
-                    except BrokenPipeError:
-                        pass
+                    send([str(p) for p in paths])
         return 0
     except KeyboardInterrupt:
         return 130
@@ -734,7 +741,7 @@ def build(project: Project) -> int:
     """Run `beforeBuildCommand`, then build the sdist and wheel into `target/wheels/`."""
     if project.ts_client is not None and gen_ts(project) != 0:
         raise CliError(
-            "could not generate the TypeScript client (`pytauri-next gen-ts`)"
+            "the code of the app has an error, see above: it cannot be imported"
         )
     if project.before_build is not None:
         _log(f"running `{project.before_build.script}` in {project.before_build.cwd}")
@@ -1766,6 +1773,8 @@ def _android_logs(
             if match is None:
                 continue  # "--------- beginning of main"
             level, tag, message = match.groups()
+            if tag == "Tauri/Console" and "Cannot redefine property: " in message:
+                continue  # Tauri prepares the page twice: nothing is wrong
             if tag == "python":
                 print(message, file=sys.stderr, flush=True)
             else:
@@ -1976,9 +1985,12 @@ def _android_dev(  # noqa: C901, PLR0912, PLR0915
                         continue
                     lost, key = False, key or "r"
                     _log(f"{device.serial} is back")
-                if key is None and (not waiting or not changes or _broken(waiting)):
+                if key is None and (not waiting or not changes):
                     continue
                 try:
+                    if key is None and (error := _broken(waiting)):
+                        android.push_message(device, error)
+                        continue
                     apply(sorted(waiting), key)
                     waiting.clear()
                 except (AndroidError, CliError) as e:

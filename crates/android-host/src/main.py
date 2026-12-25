@@ -82,13 +82,28 @@ if BACKGROUND:
         runner["load_libraries"](HOME / "dev-site")
     importlib.import_module(MODULE)  # declares the tasks
     sys.exit(importlib.import_module("pytauri_wheel.background").main())
-elif DEBUG and dev.is_file():  # `pytauri-next android dev`
-    runpy.run_path(str(dev), run_name="__main__")
 else:
     try:
-        code = getattr(importlib.import_module(MODULE), FUNCTION)()
-    except Exception:
-        # shown by the activity: there is no terminal to read it in
-        (HOME / "crash.txt").write_text(traceback.format_exc(), "utf-8")
+        if DEBUG and dev.is_file():  # `pytauri-next android dev`
+            runpy.run_path(str(dev), run_name="__main__")
+            code = 0
+        else:
+            code = getattr(importlib.import_module(MODULE), FUNCTION)()
+    except Exception as e:
+        # shown by the activity: there is no terminal to read it in. The error first, then
+        # the lines of code that led to it, without those of Python itself
+        frames = traceback.extract_tb(e.__traceback__)
+        mine = [
+            f
+            for f in frames
+            if not f.filename.startswith(("<", str(HOME / "python"), str(dev)))
+            and "pytauri_next_cli" not in f.filename
+        ]
+        places = [
+            f"{f.filename.removeprefix(str(dev.parent) + '/')}:{f.lineno}\n    {f.line}"
+            for f in reversed(mine or frames)
+        ]
+        error = "".join(traceback.format_exception_only(type(e), e)).strip()
+        (HOME / "crash.txt").write_text("\n\n".join([error, *places]), "utf-8")
         raise
     sys.exit(code)

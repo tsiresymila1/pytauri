@@ -931,13 +931,27 @@ class Device:
         try:
             self.run("install", "-r", str(apk))
         except AndroidError as e:
-            if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" not in str(e):
-                raise
-            raise AndroidError(
+            raise AndroidError(self._why_not_installed(str(e))) from None
+
+    def _why_not_installed(self, output: str) -> str:
+        """What to do, instead of the errors of Android in Java."""
+        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in output:
+            return (
                 f"{self.package} is installed, signed with another key (a release?). "
                 "Uninstall it first, which deletes its data: "
                 f"adb -s {self.serial} uninstall {self.package}"
-            ) from None
+            )
+        if re.search("INSUFFICIENT_STORAGE|not enough space", output):
+            return "the device is full: remove some apps, and try again"
+        if "INSTALL_FAILED_USER_RESTRICTED" in output:
+            return (
+                "the phone refused the app: turn on `Install via USB` in its Developer "
+                "options, and accept on its screen"
+            )
+        if "INSTALL_FAILED_VERSION_DOWNGRADE" in output:
+            return "the device has a newer version of the app: uninstall it first"
+        code = re.search(r"INSTALL_\w+[^\n]*|\S*Exception: [^\n]*", output)
+        return f"the app was not installed: {code[0] if code else output[-300:]}"
 
     def target(self) -> str:
         """Its architecture, as a target of tauri-cli."""
@@ -1030,6 +1044,7 @@ def dev_files(package_dir: Path, env: dict[str, str]) -> dict[str, bytes]:
         "pytauri_next_cli/__init__.py": b"",
         "pytauri_next_cli/_runner.py": (here / "_runner.py").read_bytes(),
         "pytauri_next_cli/_hot_reload.py": (here / "_hot_reload.py").read_bytes(),
+        "pytauri_next_cli/_red_screen.py": (here / "_red_screen.py").read_bytes(),
     }
     for path in app_files(package_dir):
         files[path.relative_to(package_dir.parent).as_posix()] = path.read_bytes()
@@ -1059,8 +1074,13 @@ def push_changes(device: Device, package_dir: Path, paths: list[Path]) -> None:
         device.run_as("tar -x -f - -C files/dev", data=tar(files))
     modules = [n for n in files if n.endswith(".py")]
     if modules:
-        line = json.dumps(modules) + "\n"
-        device.run_as("cat >> files/dev/changes", data=line.encode())
+        push_message(device, modules)
+
+
+def push_message(device: Device, message: Any) -> None:
+    """Add a line for `Changes`: the modules to reload, or an error to show."""
+    line = json.dumps(message) + "\n"
+    device.run_as("cat >> files/dev/changes", data=line.encode())
 
 
 def push_packages(device: Device, site: Path | None) -> None:

@@ -1316,6 +1316,18 @@ This type-hinted wrapper function for [`pytauri.context_factory`](/reference/pyt
 | `src_tauri_dir` | `Path` | The **absolute** path of the pytauri project directory. In a typical Tauri project, it exists as the `src-tauri` directory; in the `pytauri-wheel` project, you only need to provide a similar file layout to `src-tauri`:     ```text     src-tauri/         __init__.py         tauri.conf.json         capabilities/         ...     ``` |
 | `tauri_config` | Optional[_PySerdeFrom[_ConfigFrom]] | The config to be merged with `tauri.conf.json`, equivalent to the `--config` of `tauri-cli`. See: <https://tauri.app/develop/configuration-files/#extending-the-configuration>.  If `str` or `bytes` is provided, it will be deserialized into a JSON object.  ```python tauri_config = {     "build": {         "frontendDist": "http://localhost:1420",     }, }  # Or  tauri_config = json.dumps(     {         "build": {             "frontendDist": "http://localhost:1420",         },     } ) ``` |
 
+## data_dir <Badge type="info" text="function" /> {#pytauri_wheel-lib-data_dir}
+
+```python
+def data_dir() -> Path
+```
+
+The directory for the files of the app, that only it can read on a phone.
+
+The same in the app and in its [background tasks](/reference/python/pytauri_wheel.background), which have no
+`app_handle`. It is `Manager.path(app_handle).app_data_dir()`, made if missing; on a
+computer, only once the app is started.
+
 ## load_app_config <Badge type="info" text="function" /> {#pytauri_wheel-lib-load_app_config}
 
 ```python
