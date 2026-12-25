@@ -27,6 +27,7 @@ build() {  # build PYTHON [CARGO_BUILD_TARGET]
   echo "== $1 ${2:-native}"
   # built outside the repository: inside it, cargo would take the root workspace
   (cd "$work" && CARGO_BUILD_TARGET="${2:-}" UV_PYTHON="$1" uv build --wheel --out-dir "$work/dist" "$sdist")
+  rm -rf "$CARGO_TARGET_DIR"  # several GB for each
 }
 build cpython-3.12-macos-aarch64 aarch64-apple-darwin
 build cpython-3.12-macos-aarch64 x86_64-apple-darwin
