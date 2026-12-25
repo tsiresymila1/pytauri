@@ -1,6 +1,6 @@
 [project]
 name = "ridge-run"
-version = "0.2.0"
+version = "0.2.1"
 description = "A mountain time trial: WebGPU rendering, tracks and records in Python (pytauri-next example)"
 requires-python = ">=3.11"
 dependencies = [
