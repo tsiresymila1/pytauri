@@ -27,6 +27,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -1559,15 +1560,18 @@ def _android_keystore(project: Project, path: Path | None) -> int:
     android.make_key(path, "upload", password, f"CN={title}")
     env = path.with_suffix(".env")
     lines = {
-        "PYTAURI_ANDROID_KEYSTORE": str(path),
+        "PYTAURI_ANDROID_KEYSTORE": path.as_posix(),  # the shell drops a `\\`
         "PYTAURI_ANDROID_KEYSTORE_PASSWORD": password,
         "PYTAURI_ANDROID_KEY_ALIAS": "upload",
         "PYTAURI_ANDROID_KEY_PASSWORD": password,
     }
     env.touch(mode=0o600)
-    env.write_text("".join(f"{k}={v}\n" for k, v in lines.items()), "utf-8")
+    text = "".join(f"{k}={shlex.quote(v)}\n" for k, v in lines.items())
+    env.write_text(text, "utf-8")
     _log(f"created {path}, and {env} with its password: back them up, not in git")
-    _log(f"to sign: set -a; . {env}; set +a; pytauri-next android build")
+    _log(
+        f"to sign: set -a; . {shlex.quote(env.as_posix())}; set +a; pytauri-next android build"
+    )
     return 0
 
 

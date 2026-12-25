@@ -87,13 +87,23 @@ def patch_gradle(gradle_file: Path) -> bool:
     return True
 
 
+def _property(value: str) -> str:
+    r"""Escape a value of a Java `.properties` file (`C:\key` would lose its backslash)."""
+    escaped = value.replace("\\", "\\\\")
+    if escaped.startswith(" "):
+        escaped = "\\" + escaped
+    utf16 = escaped.encode("utf-16-be")
+    units = (int.from_bytes(utf16[i : i + 2], "big") for i in range(0, len(utf16), 2))
+    return "".join(chr(u) if u < 128 else f"\\u{u:04x}" for u in units)
+
+
 def write_keystore_properties(gen_dir: Path, env: dict[str, str] | None = None) -> bool:
     """Write `keystore.properties` from the env vars. Returns False (and writes nothing) if unset."""
     env = os.environ if env is None else env
     values = {key: env.get(var) for key, var in _ENV.items()}
     if not all(values.values()):
         return False
-    lines = [f"{key}={value}" for key, value in values.items() if value]
+    lines = [f"{key}={_property(value)}" for key, value in values.items() if value]
     (gen_dir / "keystore.properties").write_text("\n".join(lines) + "\n", "utf-8")
     return True
 

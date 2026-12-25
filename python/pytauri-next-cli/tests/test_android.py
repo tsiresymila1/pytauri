@@ -400,3 +400,17 @@ def test_a_built_wheel_is_found_with_an_empty_cache(
         ["x"], tmp_path / "site", abi, env={}, wheels=[], index_urls=[]
     )
     assert str(cache / "wheels") in calls[0]
+
+
+def test_keystore_properties_escape_what_java_reads(tmp_path: Path) -> None:
+    env = {
+        "PYTAURI_ANDROID_KEYSTORE": r"D:\a\_temp\app.keystore",
+        "PYTAURI_ANDROID_KEYSTORE_PASSWORD": " é\\n",
+        "PYTAURI_ANDROID_KEY_ALIAS": "app",
+        "PYTAURI_ANDROID_KEY_PASSWORD": "p=#!:",
+    }
+    assert android.write_keystore_properties(tmp_path, env)
+    text = (tmp_path / "keystore.properties").read_text("utf-8")
+    assert r"storeFile=D:\\a\\_temp\\app.keystore" in text
+    assert r"password=\ \u00e9\\n" in text
+    assert "=p=#!:" in text  # only special before the first `=`
