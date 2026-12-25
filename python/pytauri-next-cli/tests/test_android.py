@@ -375,6 +375,19 @@ def test_a_project_of_the_previous_version_is_upgraded(tmp_path: Path) -> None:
         assert "// mine" in text
 
 
+def test_gradle_and_we_sign_with_the_same_debug_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANDROID_HOME", str(tmp_path))
+    monkeypatch.setenv("ANDROID_USER_HOME", str(tmp_path / "user"))
+    (tmp_path / "user").mkdir()
+    (tmp_path / "user" / "debug.keystore").write_bytes(b"")
+    key = android._debug_key(android.sdk_env())["PYTAURI_ANDROID_KEYSTORE"]
+    assert Path(key) == tmp_path / "user" / "debug.keystore"
+    monkeypatch.delenv("ANDROID_USER_HOME")
+    assert android.sdk_env()["ANDROID_USER_HOME"] == str(Path.home() / ".android")
+
+
 def test_a_package_without_wheel_nor_rust_says_what_to_do(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

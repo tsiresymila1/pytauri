@@ -257,6 +257,9 @@ def sdk_env() -> dict[str, str]:
         ndk = str(versions[-1]) if versions else None
     if ndk:
         env["NDK_HOME"] = env["ANDROID_NDK_HOME"] = ndk
+    # Gradle may look elsewhere on Linux: one debug key, or an app signed with the other
+    # one could not be updated
+    env.setdefault("ANDROID_USER_HOME", str(Path.home() / ".android"))
     # the packages in Rust, built from source
     env.setdefault("CARGO_TARGET_DIR", str(CACHE / "target"))
     return env
@@ -719,7 +722,7 @@ def build_host(
     generated = host / GENERATED
     (generated / "keystore.properties").unlink(missing_ok=True)
     if release and not write_keystore_properties(generated, env) and test_key:
-        write_keystore_properties(generated, _debug_key())
+        write_keystore_properties(generated, _debug_key(env))
     suffix = "aab" if aab else "apk"
     kind = "release" if release else "debug"
     outputs = host / "app" / "build" / "outputs"
@@ -736,9 +739,9 @@ def build_host(
     return found[-1]
 
 
-def _debug_key() -> dict[str, str]:
+def _debug_key(env: dict[str, str]) -> dict[str, str]:
     """The key Android Studio and Gradle sign debug builds with, made if missing."""
-    path = Path.home() / ".android" / "debug.keystore"
+    path = Path(env["ANDROID_USER_HOME"]) / "debug.keystore"
     if not path.is_file():
         make_key(path, "androiddebugkey", "android", "CN=Android Debug,O=Android,C=US")
     return {

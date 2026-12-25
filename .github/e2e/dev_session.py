@@ -100,7 +100,9 @@ def expect(what: str, *patterns: str, since: int, timeout: float = 45) -> None:
                 (i for i in range(at, len(log)) if re.search(pattern, log[i])), None
             )
             if found is not None:
-                at = found + 1
+                at = (
+                    found  # the next one may be on this line: two outputs, one terminal
+                )
                 break
             if time.monotonic() - start > timeout or dev.poll() is not None:
                 print(f"FAILED {what}: no /{pattern}/", flush=True)
