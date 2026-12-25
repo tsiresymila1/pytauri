@@ -193,6 +193,9 @@ dt {
 #fullscreen {
   width: 100%;
 }
+summary {
+  display: none; /* with room, the options are always open: see small.css */
+}
 dl {
   display: grid;
   grid-template-columns: 1fr 1fr;

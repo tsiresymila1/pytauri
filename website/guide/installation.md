@@ -72,7 +72,7 @@ Python >= 3.10):
 On other platforms, `pip` builds the wheel from source, which needs the
 [Rust prerequisites](../advanced/rust/index.md).
 
-Android 7 and later is experimental, and needs more tools: see [Android](android.md#what-you-need).
+Android 7 and later is experimental, and needs more tools: see [Install the Android Tools](android-install.md).
 
 ## To build installers
 

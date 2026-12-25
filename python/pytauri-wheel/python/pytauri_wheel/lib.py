@@ -80,6 +80,7 @@ __all__ = [
     "WebviewWindow",
     "builder_factory",
     "context_factory",
+    "data_dir",
     "load_app_config",
     "plugins",
     "run",
@@ -294,6 +295,20 @@ def current_app() -> AppHandle:
     if _app is None:
         raise RuntimeError("the app is not started")
     return _app
+
+
+def data_dir() -> Path:
+    """The directory for the files of the app, that only it can read on a phone.
+
+    The same in the app and in its [background tasks][pytauri_wheel.background], which have no
+    `app_handle`. It is `Manager.path(app_handle).app_data_dir()`, made if missing; on a
+    computer, only once the app is started.
+    """
+    if IS_ANDROID:  # the parent of `files`, where `HOME` is
+        return Path.home().parent
+    directory = Manager.path(current_app()).app_data_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
 
 
 PLUGIN_ENTRY_POINTS = "pytauri_next.plugins"

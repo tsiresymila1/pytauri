@@ -235,6 +235,96 @@ def _default_sdk() -> Path:
     return Path.home() / "Android" / "Sdk"
 
 
+def _java_version(home: Path) -> int:
+    """The major version of a JDK; 0 if it is not one."""
+    java = home / "bin" / ("java.exe" if sys.platform == "win32" else "java")
+    try:
+        out = subprocess.run(
+            [str(java), "-version"], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        return 0
+    match = re.search(r'version "(?:1\.)?(\d+)', out.stderr + out.stdout)
+    return int(match.group(1)) if match and out.returncode == 0 else 0
+
+
+def java_home() -> Path | None:
+    """A JDK 17 or later: `JAVA_HOME`, the one on `PATH`, or Android Studio's own."""
+    found = [Path(home)] if (home := os.environ.get("JAVA_HOME")) else []
+    if java := shutil.which("java"):
+        found.append(Path(java).resolve().parent.parent)
+    if sys.platform == "darwin":
+        apps = [Path("/Applications"), Path.home() / "Applications"]
+        found += [a / "Android Studio.app/Contents/jbr/Contents/Home" for a in apps]
+    elif sys.platform == "win32":
+        programs = os.environ.get("PROGRAMFILES", "C:/Program Files")
+        found.append(Path(programs) / "Android" / "Android Studio" / "jbr")
+    else:
+        places = (
+            "/opt",
+            "/usr/local",
+            str(Path.home()),
+            "/snap/android-studio/current",
+        )
+        found += [Path(p) / "android-studio" / "jbr" for p in places]
+    return next((h for h in found if _java_version(h) >= 17), None)
+
+
+def _need_java() -> Path:
+    home = java_home()
+    if home is None:
+        raise AndroidError(
+            "no Java 17 or later: install Android Studio, which has one, or set JAVA_HOME"
+        )
+    return home
+
+
+def report() -> list[str]:
+    """For `pytauri-next info`: what building for Android needs."""
+    ok = "✔"
+    try:
+        env = sdk_env()
+        sdk = [f"    {ok} SDK: {env['ANDROID_HOME']}"]
+    except AndroidError as e:
+        return ["[✗] Android (only to make Android apps)", f"    ✗ {e}"]
+    java = java_home()
+    sdk.append(
+        f"    {ok} Java {_java_version(java)}: {java}"
+        if java
+        else "    ✗ no Java 17 or later: install Android Studio, or set JAVA_HOME"
+    )
+    try:
+        out = subprocess.run(
+            [adb(env), "devices", "-l"], capture_output=True, text=True, check=False
+        ).stdout
+    except OSError:
+        sdk.append("    ✗ no adb: install the Platform-Tools in Android Studio")
+        return ["[✗] Android", *sdk]
+    for line in out.splitlines()[1:]:
+        serial, _, rest = line.partition(" ")
+        state = rest.split()[0] if rest.split() else ""
+        if state == "device":
+            model = re.search(r"model:(\S+)", rest)
+            sdk.append(f"    {ok} device: {model[1] if model else '?'} ({serial})")
+        elif state == "unauthorized":
+            sdk.append(
+                f"    ✗ {serial}: accept this computer on the screen of the phone"
+            )
+    if not any("device: " in line for line in sdk):
+        sdk.append("    - no phone nor emulator is connected")
+    return [f"[{ok if java else '✗'}] Android", *sdk]
+
+
+def saved_key(name: str) -> tuple[Path, dict[str, str]] | None:
+    """The key made by `android keystore` for the app `name`: its file, its environment."""
+    path = Path.home() / ".pytauri-next" / f"{name}.env"
+    if not path.is_file():
+        return None
+    pairs = (line.partition("=") for line in path.read_text("utf-8").splitlines())
+    values = {k: "".join(shlex.split(v)) for k, _, v in pairs if k in _ENV.values()}
+    return (path, values) if len(values) == len(_ENV) else None
+
+
 def sdk_env() -> dict[str, str]:
     """The environment with `ANDROID_HOME`, `NDK_HOME` (if any) and the build cache."""
     env = dict(os.environ)
@@ -675,10 +765,7 @@ def set_icon(host: Path, app_dir: Path) -> bool:
 
 def _gradle(host: Path, task: str, env: dict[str, str], *options: str) -> None:
     """Run a task of the Gradle project, which downloads Gradle the first time."""
-    if not env.get("JAVA_HOME") and shutil.which("java") is None:
-        raise AndroidError(
-            "Java not found: install a JDK 17 or later, or set JAVA_HOME"
-        )
+    env = {**env, "JAVA_HOME": str(_need_java())}
     windows = sys.platform == "win32"
     # not executable once installed from a wheel
     wrapper = [str(host / "gradlew.bat")] if windows else ["sh", "gradlew"]
@@ -754,10 +841,7 @@ def _debug_key(env: dict[str, str]) -> dict[str, str]:
 
 def make_key(path: Path, alias: str, password: str, name: str) -> None:
     """Create a keystore with one key, valid for 30 years (Google Play wants 25)."""
-    home = os.environ.get("JAVA_HOME")
-    keytool = str(Path(home) / "bin" / "keytool") if home else shutil.which("keytool")
-    if keytool is None:
-        raise AndroidError("keytool not found: install a JDK, or set JAVA_HOME")
+    keytool = str(_need_java() / "bin" / "keytool")
     if path.exists():
         raise AndroidError(
             f"{path} exists: a lost key cannot be replaced, remove it yourself"

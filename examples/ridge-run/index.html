@@ -105,101 +105,104 @@
         /></label>
         <button id="random" type="button">Another road</button>
       </form>
-      <form id="options" aria-label="Options">
-        <label
-          >Traffic
-          <select name="traffic">
-            <option value="none">None: time trial</option>
-            <option value="light">Light</option>
-            <option value="heavy">Heavy</option>
-          </select>
-        </label>
-        <label
-          >Time of day
-          <select name="moment">
-            <option value="morning">Morning</option>
-            <option value="dusk">Dusk</option>
-            <option value="night">Night</option>
-          </select>
-        </label>
-        <label
-          >Camera
-          <select name="view">
-            <option value="chase">Behind</option>
-            <option value="far">Far behind</option>
-            <option value="bonnet">Bonnet</option>
-            <option value="driver">Driver</option>
-            <option value="roadside">Roadside</option>
-          </select>
-        </label>
-        <label
-          >Picture
-          <select name="quality">
-            <option value="auto">Automatic</option>
-            <option value="high">Sharp</option>
-            <option value="low">Fast</option>
-          </select>
-        </label>
-        <label
-          >Speed in
-          <select name="units">
-            <option value="km/h">km/h</option>
-            <option value="mph">mph</option>
-          </select>
-        </label>
-        <label>Sound <input name="volume" type="range" min="0" max="100" step="10" /></label>
-      </form>
-      <button id="fullscreen" type="button">Full screen</button>
-      <dl>
-        <div>
-          <dt>W A S D / arrows</dt>
-          <dd>drive</dd>
-        </div>
-        <div>
-          <dt>Space</dt>
-          <dd>handbrake</dd>
-        </div>
-        <div>
-          <dt>C</dt>
-          <dd>camera</dd>
-        </div>
-        <div>
-          <dt>F</dt>
-          <dd>full screen</dd>
-        </div>
-        <div>
-          <dt>Double click</dt>
-          <dd>enlarge</dd>
-        </div>
-        <div>
-          <dt>Mouse</dt>
-          <dd>look around</dd>
-        </div>
-        <div>
-          <dt>Q / E</dt>
-          <dd>look aside</dd>
-        </div>
-        <div>
-          <dt>B</dt>
-          <dd>look behind</dd>
-        </div>
-        <div>
-          <dt>P</dt>
-          <dd>photo</dd>
-        </div>
-        <div>
-          <dt>R</dt>
-          <dd>restart</dd>
-        </div>
-        <div>
-          <dt>M</dt>
-          <dd>sound</dd>
-        </div>
-        <div>
-          <dt>Esc</dt>
-          <dd>menu</dd>
-        </div>
-      </dl>
+      <details id="more" open>
+        <summary>Options</summary>
+        <form id="options" aria-label="Options">
+          <label
+            >Traffic
+            <select name="traffic">
+              <option value="none">None: time trial</option>
+              <option value="light">Light</option>
+              <option value="heavy">Heavy</option>
+            </select>
+          </label>
+          <label
+            >Time of day
+            <select name="moment">
+              <option value="morning">Morning</option>
+              <option value="dusk">Dusk</option>
+              <option value="night">Night</option>
+            </select>
+          </label>
+          <label
+            >Camera
+            <select name="view">
+              <option value="chase">Behind</option>
+              <option value="far">Far behind</option>
+              <option value="bonnet">Bonnet</option>
+              <option value="driver">Driver</option>
+              <option value="roadside">Roadside</option>
+            </select>
+          </label>
+          <label
+            >Picture
+            <select name="quality">
+              <option value="auto">Automatic</option>
+              <option value="high">Sharp</option>
+              <option value="low">Fast</option>
+            </select>
+          </label>
+          <label
+            >Speed in
+            <select name="units">
+              <option value="km/h">km/h</option>
+              <option value="mph">mph</option>
+            </select>
+          </label>
+          <label>Sound <input name="volume" type="range" min="0" max="100" step="10" /></label>
+        </form>
+        <button id="fullscreen" type="button">Full screen</button>
+        <dl>
+          <div>
+            <dt>W A S D / arrows</dt>
+            <dd>drive</dd>
+          </div>
+          <div>
+            <dt>Space</dt>
+            <dd>handbrake</dd>
+          </div>
+          <div>
+            <dt>C</dt>
+            <dd>camera</dd>
+          </div>
+          <div>
+            <dt>F</dt>
+            <dd>full screen</dd>
+          </div>
+          <div>
+            <dt>Double click</dt>
+            <dd>enlarge</dd>
+          </div>
+          <div>
+            <dt>Mouse</dt>
+            <dd>look around</dd>
+          </div>
+          <div>
+            <dt>Q / E</dt>
+            <dd>look aside</dd>
+          </div>
+          <div>
+            <dt>B</dt>
+            <dd>look behind</dd>
+          </div>
+          <div>
+            <dt>P</dt>
+            <dd>photo</dd>
+          </div>
+          <div>
+            <dt>R</dt>
+            <dd>restart</dd>
+          </div>
+          <div>
+            <dt>M</dt>
+            <dd>sound</dd>
+          </div>
+          <div>
+            <dt>Esc</dt>
+            <dd>menu</dd>
+          </div>
+        </dl>
+      </details>
     </section>
     <output id="perf"></output>
     <script type="module" src="/src/main.ts"></script>

@@ -388,6 +388,37 @@ def test_gradle_and_we_sign_with_the_same_debug_key(
     assert android.sdk_env()["ANDROID_USER_HOME"] == str(Path.home() / ".android")
 
 
+def test_java_of_android_studio_is_used_when_the_other_is_too_old(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("JAVA_HOME", str(tmp_path / "java8"))
+    monkeypatch.setattr(android.shutil, "which", lambda _: None)
+    monkeypatch.setattr(
+        android, "_java_version", lambda home: 21 if "jbr" in str(home) else 8
+    )
+    assert "jbr" in str(android.java_home())
+    monkeypatch.setattr(android, "_java_version", lambda _: 0)
+    assert android.java_home() is None
+
+
+def test_the_key_made_for_the_app_is_found_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(android.Path, "home", lambda: tmp_path)
+    assert android.saved_key("app") is None
+    (tmp_path / ".pytauri-next").mkdir()
+    (tmp_path / ".pytauri-next" / "app.env").write_text(
+        "PYTAURI_ANDROID_KEYSTORE='/a b/k.keystore'\n"
+        "PYTAURI_ANDROID_KEYSTORE_PASSWORD=x=y\n"
+        "PYTAURI_ANDROID_KEY_ALIAS=upload\nPYTAURI_ANDROID_KEY_PASSWORD=z\n",
+        "utf-8",
+    )
+    found = android.saved_key("app")
+    assert found is not None
+    assert found[1]["PYTAURI_ANDROID_KEYSTORE"] == "/a b/k.keystore"
+    assert found[1]["PYTAURI_ANDROID_KEYSTORE_PASSWORD"] == "x=y"
+
+
 def test_a_package_without_wheel_nor_rust_says_what_to_do(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

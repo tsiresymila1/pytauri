@@ -1,92 +1,110 @@
-/* A narrow or a low window, and fingers instead of keys. */
+/* A narrow or a low window, and fingers instead of keys. The classes come from ui/layout.ts. */
 
 /* the buttons on the screen: with a finger, or when there is no room for much else */
 #pads {
   display: none;
 }
-@media (pointer: coarse), (max-width: 640px) {
-  #pads {
-    display: contents;
-  }
-  #pads > div {
-    position: fixed;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    display: flex;
-    gap: min(10px, 2vw);
-    align-items: end;
-  }
-  #pads .steer {
-    left: 14px;
-  }
-  #pads .pedals {
-    right: 14px;
-  }
-  #pads .tools {
-    top: 82px;
-    bottom: auto;
-    left: 14px;
-  }
-  #pads button {
-    width: min(66px, 15.5vw);
-    height: 66px;
-    padding: 0;
-    border: 1.5px solid #ffffff80;
-    border-radius: 14px;
-    background: #17191c8c;
-    color: #fff;
-    font-size: 14px;
-    touch-action: none;
-  }
-  #pads button.on {
-    background: #ffc331;
-    color: #17191c;
-  }
-  #pads .gas {
-    height: 104px;
-  }
-  #pads .tools button {
-    width: auto;
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 8px;
-    font-size: 13px;
-  }
-  #speed {
-    top: 14px;
-    right: 14px;
-    bottom: auto;
-    padding: 6px 10px;
-  }
-  #kmh {
-    min-width: 58px;
-    font-size: 32px;
-  }
-  #limit {
-    top: 76px;
-    right: 14px;
-    bottom: auto;
-    width: 54px;
-    height: 54px;
-    border-width: 6px;
-    font-size: 20px;
-  }
-  #times {
-    top: 14px;
-    left: 14px;
-    padding: 6px 10px;
-  }
-  #time {
-    font-size: 24px;
-  }
-  #perf {
-    display: none;
-  }
+.pads #pads {
+  display: contents;
+}
+.pads #pads > div {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: min(10px, 2vw);
+  align-items: end;
+}
+.pads #pads .steer {
+  left: 14px;
+}
+.pads #pads .pedals {
+  right: 14px;
+}
+.pads #pads .tools {
+  top: 82px;
+  bottom: auto;
+  left: 14px;
+}
+.pads #pads button {
+  width: min(66px, 15.5vw);
+  height: 66px;
+  padding: 0;
+  border: 1.5px solid #ffffff80;
+  border-radius: 14px;
+  background: #17191c8c;
+  color: #fff;
+  font-size: 14px;
+  touch-action: none;
+}
+.pads #pads button.on {
+  background: #ffc331;
+  color: #17191c;
+}
+.pads #pads .gas {
+  height: 104px;
+}
+.pads #pads .tools button {
+  width: auto;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.pads #speed {
+  top: 14px;
+  right: 14px;
+  bottom: auto;
+  padding: 6px 10px;
+}
+.pads #kmh {
+  min-width: 58px;
+  font-size: 32px;
+}
+.pads #limit {
+  top: 76px;
+  right: 14px;
+  bottom: auto;
+  width: 54px;
+  height: 54px;
+  border-width: 6px;
+  font-size: 20px;
+}
+.pads #times {
+  top: 14px;
+  left: 14px;
+  padding: 6px 10px;
+}
+.pads #time {
+  font-size: 24px;
+}
+.pads #perf {
+  display: none;
 }
 
-@media (pointer: coarse) {
-  #menu dl {
-    display: none; /* the keys of a keyboard that is not there */
-  }
+.touch #menu dl,
+.touch #menu #fullscreen {
+  display: none; /* the keys of a keyboard that is not there; a phone has no windows */
+}
+
+/* the options fold, so that the car is seen behind the menu */
+.compact summary {
+  display: block;
+  margin-top: 10px;
+  padding: 7px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.compact summary::-webkit-details-marker {
+  display: none;
+}
+.compact summary::after {
+  content: " +";
+}
+.compact [open] > summary::after {
+  content: " \2212";
 }
 
 /* the height of a phone held upright: the menu is a sheet at the bottom */
@@ -112,18 +130,20 @@
   }
 }
 
-/* held sideways: the menu in two columns, so that it does not have to be scrolled */
+/* held sideways: a card in the corner; the open options go beside it, without scrolling */
 @media (max-height: 520px) and (min-width: 641px) {
   #menu {
-    left: 16px;
-    right: 16px;
+    left: max(16px, env(safe-area-inset-left));
     bottom: 12px;
-    width: auto;
-    max-width: 760px;
+    width: 330px;
     max-height: calc(100vh - 24px);
     padding: 16px 18px;
+  }
+  #menu:has([open]) {
+    width: min(760px, 100vw - 32px);
     display: grid;
     grid-template-columns: 1fr 1.25fr;
+    grid-template-rows: auto auto 1fr;
     column-gap: 24px;
     align-content: start;
   }
@@ -131,16 +151,20 @@
     font-size: 30px;
   }
   #menu #record {
-    grid-row: 2;
     margin: 6px 0 10px;
   }
   #menu #form {
-    grid-row: 3;
+    align-self: start;
   }
-  #menu #options {
+  #menu #more[open] {
     grid-column: 2;
     grid-row: 1 / 4;
-    margin: 0;
+  }
+  #menu #more[open] summary {
+    margin-top: 0;
+  }
+  #menu #options {
+    margin: 10px 0 0;
   }
   #menu #fullscreen,
   #menu dl {
@@ -155,8 +179,8 @@
 }
 
 /* beside the speed: above it, there is the mirror */
-@media (max-height: 520px) and (min-width: 641px) and (pointer: fine) {
-  #limit {
+@media (max-height: 520px) and (min-width: 641px) {
+  html:not(.pads) #limit {
     right: 190px;
     bottom: 20px;
     width: 56px;

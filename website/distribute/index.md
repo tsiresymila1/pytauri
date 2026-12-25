@@ -16,7 +16,7 @@ builds everything your users need, for the OS it runs on:
 | Linux | `deb`, `appimage`, `rpm` | `.deb` and `.rpm` packages, a portable `.AppImage` | [Linux](linux.md) |
 | Windows | `app`, `nsis`, `msi` | `My App.exe`, its `setup.exe` installer and an `.msi` | [Windows](windows.md) |
 
-For Android (AAB, APK), use `pytauri-next android build`: see [Android](../guide/android.md#release).
+For Android (AAB, APK), use `pytauri-next android build`: see [Share and Publish](../guide/android-publish.md).
 
 Your users need **nothing else**: no Python, no Node.js. Nothing is compiled on your
 side either: no Rust, no C compiler.

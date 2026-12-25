@@ -1625,6 +1625,10 @@ def _android_command(  # noqa: C901, PLR0912
         return 0
     if command == "build":
         release = not args.debug
+        saved = android.saved_key(project.app.partition(":")[0].split(".")[0])
+        if release and saved and not os.environ.get("PYTAURI_ANDROID_KEYSTORE"):
+            _log(f"signing with the key of {saved[0]}")
+            os.environ.update(saved[1])
         targets = args.target or ["aarch64"]
         out = _android_build(
             project, args, src, targets, release=release, aab=release and not args.apk
@@ -1672,9 +1676,11 @@ def _android_keystore(project: Project, path: Path | None) -> int:
     text = "".join(f"{k}={shlex.quote(v)}\n" for k, v in lines.items())
     env.write_text(text, "utf-8")
     _log(f"created {path}, and {env} with its password: back them up, not in git")
-    _log(
-        f"to sign: set -a; . {shlex.quote(env.as_posix())}; set +a; pytauri-next android build"
-    )
+    if path.parent == Path.home() / ".pytauri-next":
+        _log("`pytauri-next android build` now signs the app with it")
+    else:
+        source = shlex.quote(env.as_posix())
+        _log(f"to sign: set -a; . {source}; set +a; pytauri-next android build")
     return 0
 
 

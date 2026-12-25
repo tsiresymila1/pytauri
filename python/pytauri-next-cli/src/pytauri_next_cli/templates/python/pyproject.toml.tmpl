@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A desktop app built with pytauri-next"
 requires-python = ">=3.10"
 dependencies = [
-    "pytauri-next-wheel >= 0.9.14",  # brings pytauri-next
+    "pytauri-next-wheel >= 0.9.18",  # brings pytauri-next
     "pydantic >= 2",
     "anyio >= 4",
 ]
@@ -13,7 +13,7 @@ dependencies = [
 {{name}} = "{{package}}:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
+dev = ["pytauri-next-cli >= 0.9.11", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
 
 [tool.pytauri-next]
 app = "{{package}}:main"

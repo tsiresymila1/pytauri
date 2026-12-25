@@ -5,6 +5,7 @@ import { fetchEngine } from "./game/records";
 import { loadAssets } from "./scene/assets";
 import { View } from "./scene/view";
 import { byId } from "./ui/dom";
+import { watchLayout } from "./ui/layout";
 import { loading } from "./ui/loading";
 
 const FIRST_ROAD = 7;
@@ -21,6 +22,7 @@ async function start() {
   exposeForTests(game, view);
 }
 
+watchLayout();
 start().catch((e) => {
   console.error(e);
   const reason = e instanceof Error ? e.message : (e?.target?.src ?? e);

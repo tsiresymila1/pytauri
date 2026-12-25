@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         Listener,
         Manager,
         WebviewWindow,
+        data_dir,
         run,
         sidecar_path,
     )
@@ -39,6 +40,7 @@ __all__ = [
     "Listener",
     "Manager",
     "WebviewWindow",
+    "data_dir",
     "run",
     "sidecar_path",
 ]
