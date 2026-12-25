@@ -13,6 +13,7 @@ import {
   texture,
 } from "three/tsl";
 import type { Assets } from "./assets";
+import { BUDGET } from "./budget";
 import { hazeTint, skyTint } from "./daylight";
 
 /** Where the sun is in the picture, raised a little so that it reaches the road. */
@@ -30,7 +31,7 @@ export function addSky(scene: THREE.Scene, { sky, light }: Assets): THREE.Direct
 
   const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(BUDGET.shadowMap, BUDGET.shadowMap);
   const r = SHADOW_RANGE;
   Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 320 });
   sun.shadow.normalBias = 0.06;

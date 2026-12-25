@@ -39,6 +39,8 @@ export class World {
       o.matrixAutoUpdate = false; // nothing here moves
       o.updateMatrix();
     });
+    this.group.updateMatrixWorld(true);
+    this.group.matrixWorldAutoUpdate = false; // a thousand objects to walk through otherwise
   }
 
   /** Show the lights of a new race. */
@@ -46,6 +48,7 @@ export class World {
     if (this.lights) this.group.remove(...this.lights.meshes);
     this.lights = new TrafficLights(track, lights);
     this.group.add(...this.lights.meshes);
+    this.group.updateMatrixWorld(true);
   }
 
   update(camera: THREE.Camera) {

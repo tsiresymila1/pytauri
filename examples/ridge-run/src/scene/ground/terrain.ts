@@ -3,7 +3,7 @@ import * as THREE from "three/webgpu";
 import type { Track } from "../../sim/track";
 import { gridGeometry } from "../gridGeometry";
 
-const TILE = 128; // cells
+const TILE = 64; // cells
 
 export function buildTerrain(track: Track, material: THREE.Material): THREE.Mesh[] {
   const tiles: THREE.Mesh[] = [];

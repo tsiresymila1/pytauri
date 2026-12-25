@@ -1,8 +1,8 @@
 // Counts the frames, and adapts the resolution to the GPU: lower when frames are late,
 // back up when there is margin.
+import { BUDGET } from "./budget";
 import type { View } from "./view";
 
-const MIN_SCALE = 0.65;
 const [SLOW, FAST] = [54, 58]; // frames per second
 const FIXED = { high: 1.5, low: 0.7 }; // of the usual resolution
 
@@ -54,7 +54,7 @@ export class FrameRate {
     const { scale } = this.view;
     // do not come back to what was too much, or the picture would keep changing
     this.ceiling = Math.max(1, scale - 0.1);
-    this.setScale(Math.max(MIN_SCALE, scale * Math.max(0.7, Math.sqrt(fps / 60))));
+    this.setScale(Math.max(BUDGET.minScale, scale * Math.max(0.7, Math.sqrt(fps / 60))));
   }
 
   private setScale(scale: number) {

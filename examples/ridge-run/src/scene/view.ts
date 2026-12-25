@@ -1,13 +1,11 @@
 // The screen: renderer, camera and sky, and the size they draw at.
 import * as THREE from "three/webgpu";
 import type { Assets } from "./assets";
+import { BUDGET } from "./budget";
 import { Mirrors } from "./car/mirrors";
 import { MirrorOverlay } from "./mirrorOverlay";
 import { postProcessing } from "./postProcessing";
 import { addSky } from "./sky";
-
-/** Pixels drawn at scale 1: full screen costs the same as a window. */
-const PIXELS = 1_600_000;
 
 export class View {
   readonly scene = new THREE.Scene();
@@ -39,7 +37,7 @@ export class View {
 
   /** Fill the window. */
   fit() {
-    const budget = Math.sqrt(PIXELS / (innerWidth * innerHeight));
+    const budget = Math.sqrt(BUDGET.pixels / (innerWidth * innerHeight));
     this.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, budget * this.scale));
   }
 

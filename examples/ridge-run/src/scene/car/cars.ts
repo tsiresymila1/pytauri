@@ -4,6 +4,7 @@ import type { Car, Input } from "../../sim/car";
 import type { Pose } from "../../sim/pose";
 import type { Track } from "../../sim/track";
 import type { Assets } from "../assets";
+import { BUDGET } from "../budget";
 import { lamps } from "../daylight";
 import { aimCabinLight } from "./cabinLight";
 import { buildCar, buildGhost, type CarModel, WHEEL_RADIUS } from "./carModel";
@@ -94,6 +95,7 @@ export class Cars {
   /** From inside, the head of the driver is where the camera is. */
   showDriver(visible: boolean) {
     this.player.driver.showHead(visible);
+    this.player.live("steering-merged").visible = !visible || BUDGET.cabinFromOutside;
   }
 
   /** `null`: no ghost to show. */

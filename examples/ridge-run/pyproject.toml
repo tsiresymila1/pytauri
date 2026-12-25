@@ -25,6 +25,8 @@ ts-client = "src/client"
 [tool.pytauri-next.android]
 # Android versions of the packages that are not on PyPI yet, such as pydantic's
 index-urls = ["https://pypi.flet.dev"]
+fullscreen = true
+orientation = "landscape"
 
 [build-system]
 requires = ["hatchling >= 1.26"]

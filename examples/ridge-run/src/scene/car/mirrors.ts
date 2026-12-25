@@ -4,11 +4,11 @@ import * as THREE from "three/webgpu";
 import { mix, positionGeometry, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import type { Pose } from "../../sim/pose";
+import { BUDGET } from "../budget";
 
 const SIZE = [1024, 300] as const; // pixels
 const WIDE = 100; // degrees, from one side to the other
 const EYE = { height: 1.12, back: 1.2 }; // metres
-const EVERY = 2; // frames
 
 /** The part of the picture in each mirror: from its left, from its bottom, width, height. */
 const PARTS = {
@@ -21,7 +21,7 @@ export type MirrorName = keyof typeof PARTS;
 export class Mirrors {
   private readonly picture = new THREE.RenderTarget(...SIZE, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: BUDGET.samples,
   });
   private readonly camera: THREE.PerspectiveCamera;
   private frame = 0;
@@ -61,7 +61,7 @@ export class Mirrors {
     { x, y, z, yaw }: Pose,
     hidden: THREE.Object3D[],
   ) {
-    if (this.frame++ % EVERY) return;
+    if (this.frame++ % BUDGET.mirrorEvery) return;
     const { camera } = this;
     camera.position.set(x - Math.sin(yaw) * EYE.back, y + EYE.height, z - Math.cos(yaw) * EYE.back);
     camera.rotation.set(-0.02, yaw, 0, "YXZ"); // a camera looks along -z: backwards already

@@ -3,6 +3,7 @@ import type * as THREE from "three/webgpu";
 import type { Race } from "../game/race";
 import type { Track } from "../sim/track";
 import type { Assets } from "./assets";
+import { BUDGET } from "./budget";
 import { Cameras, type ViewName } from "./cameras";
 import { Cars } from "./car/cars";
 import { aimSun, forgetShadows } from "./sky";
@@ -97,8 +98,10 @@ export class Stage {
     const [x, z] = [pose.x + Math.sin(pose.yaw) * 35, pose.z + Math.cos(pose.yaw) * 35];
     aimSun(this.view.sun, x, pose.y, z);
     const from = this.cameras.view;
-    if (from !== "roadside") this.cars.drawMirrors(this.view.renderer, this.view.scene, pose);
-    this.view.overlay.show(from === "driver" || from === "bonnet");
+    const aboard = from === "driver" || from === "bonnet";
+    if (aboard || (BUDGET.cabinFromOutside && from !== "roadside"))
+      this.cars.drawMirrors(this.view.renderer, this.view.scene, pose);
+    this.view.overlay.show(aboard);
     this.view.render();
   }
 }
