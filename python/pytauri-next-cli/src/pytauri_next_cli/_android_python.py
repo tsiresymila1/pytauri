@@ -539,7 +539,7 @@ def dependencies(root: Path) -> list[str]:
     return [str(d) for d in data.get("project", {}).get("dependencies", [])]
 
 
-def new_packages(
+def new_packages(  # noqa: C901
     requirements: list[str],
     installed: Path,
     out: Path,
