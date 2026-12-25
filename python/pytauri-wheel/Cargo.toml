@@ -20,6 +20,38 @@ name = "pytauri_wheel_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 
+[features]
+# Every plugin, like the wheels. The Android host of an app only takes the ones its
+# `app.toml` enables: `pytauri_plugins.<name>` is missing for the others.
+default = [
+    "plugin-opener",
+    "plugin-clipboard-manager",
+    "plugin-dialog",
+    "plugin-fs",
+    "plugin-notification",
+    "plugin-deep-link",
+    "plugin-http",
+    "plugin-os",
+    "plugin-persisted-scope",
+    "plugin-process",
+    "plugin-shell",
+    "plugin-upload",
+    "plugin-websocket",
+]
+plugin-opener = ["dep:tauri-plugin-opener", "pytauri/plugin-opener"]
+plugin-clipboard-manager = ["dep:tauri-plugin-clipboard-manager", "pytauri/plugin-clipboard-manager"]
+plugin-dialog = ["dep:tauri-plugin-dialog", "pytauri/plugin-dialog"]
+plugin-fs = ["dep:tauri-plugin-fs", "pytauri/plugin-fs"]
+plugin-notification = ["dep:tauri-plugin-notification", "pytauri/plugin-notification"]
+plugin-deep-link = ["dep:tauri-plugin-deep-link", "pytauri/plugin-deep-link"]
+plugin-http = ["dep:tauri-plugin-http", "pytauri/plugin-http"]
+plugin-os = ["dep:tauri-plugin-os", "pytauri/plugin-os"]
+plugin-persisted-scope = ["dep:tauri-plugin-persisted-scope", "pytauri/plugin-persisted-scope"]
+plugin-process = ["dep:tauri-plugin-process", "pytauri/plugin-process"]
+plugin-shell = ["dep:tauri-plugin-shell", "pytauri/plugin-shell"]
+plugin-upload = ["dep:tauri-plugin-upload", "pytauri/plugin-upload"]
+plugin-websocket = ["dep:tauri-plugin-websocket", "pytauri/plugin-websocket"]
+
 [build-dependencies]
 tauri-build = { version = "2.4" }
 
@@ -41,25 +73,19 @@ tauri-utils = { version = "~2.7", features = [
     "config-json5",
     "build",
 ] }
-tauri-plugin-opener = { version = "2.5" }
-tauri-plugin-clipboard-manager = { version = "2.3" }
-tauri-plugin-dialog = { version = "2.3" }
-tauri-plugin-fs = { version = "2.4", features = ["watch"] }
-tauri-plugin-notification = { version = "2.3" }
-tauri-plugin-autostart = { version = "2.5" }
-tauri-plugin-deep-link = { version = "2.4" }
-tauri-plugin-http = { version = "2.5" }
-tauri-plugin-os = { version = "2.3" }
-tauri-plugin-persisted-scope = { version = "2.3" }
-tauri-plugin-positioner = { version = "2.3", features = ["tray-icon"] }
-tauri-plugin-process = { version = "2.3" }
-tauri-plugin-shell = { version = "2.3" }
-tauri-plugin-single-instance = { version = "2.3", features = ["deep-link"] }
-tauri-plugin-updater = { version = "2.9" }
-tauri-plugin-upload = { version = "2.3" }
-tauri-plugin-websocket = { version = "2.4" }
-tauri-plugin-window-state = { version = "2.4" }
-tauri-plugin-global-shortcut = { version = "2.3" }
+tauri-plugin-opener = { version = "2.5", optional = true }
+tauri-plugin-clipboard-manager = { version = "2.3", optional = true }
+tauri-plugin-dialog = { version = "2.3", optional = true }
+tauri-plugin-fs = { version = "2.4", features = ["watch"], optional = true }
+tauri-plugin-notification = { version = "2.3", optional = true }
+tauri-plugin-deep-link = { version = "2.4", optional = true }
+tauri-plugin-http = { version = "2.5", optional = true }
+tauri-plugin-os = { version = "2.3", optional = true }
+tauri-plugin-persisted-scope = { version = "2.3", optional = true }
+tauri-plugin-process = { version = "2.3", optional = true }
+tauri-plugin-shell = { version = "2.3", optional = true }
+tauri-plugin-upload = { version = "2.3", optional = true }
+tauri-plugin-websocket = { version = "2.4", optional = true }
 # Keep it the same as the version specified in `tauri-utils`,
 # TODO, FIXME: or we can create a feature request to tauri to re-export it.
 json-patch = { version = "3" }
@@ -72,27 +98,26 @@ pyo3 = { version = "0.29" }
 pytauri = { package = "pytauri-next", version = "0.9", features = [
     "tauri-devtools",
     "tauri-macos-private-api",
-    "plugin-notification",
-    "plugin-dialog",
-    "plugin-clipboard-manager",
-    "plugin-fs",
-    "plugin-opener",
-    "plugin-autostart",
-    "plugin-deep-link",
-    "plugin-http",
-    "plugin-os",
-    "plugin-persisted-scope",
-    "plugin-positioner",
-    "plugin-process",
-    "plugin-shell",
-    "plugin-single-instance",
-    "plugin-updater",
-    "plugin-upload",
-    "plugin-websocket",
-    "plugin-window-state",
-    "plugin-global-shortcut",
 ] }
 pytauri-core = { package = "pytauri-next-core", version = "0.9" }
 tauri-plugin-pytauri = { package = "tauri-plugin-pytauri-next", version = "0.9" }
 pyo3-utils = { package = "pytauri-next-pyo3-utils", version = "0.5", features = ["unstable"] }
 # 👆
+
+# Desktop-only plugins: they do not build for Android/iOS (`pytauri_plugins.<name>`
+# is then missing, and `app.toml` cannot enable them there).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-autostart = { version = "2.5" }
+tauri-plugin-global-shortcut = { version = "2.3" }
+tauri-plugin-positioner = { version = "2.3", features = ["tray-icon"] }
+tauri-plugin-single-instance = { version = "2.3", features = ["deep-link"] }
+tauri-plugin-window-state = { version = "2.4" }
+tauri-plugin-updater = { version = "2.9" }
+pytauri = { package = "pytauri-next", version = "0.9", features = [
+    "plugin-autostart",
+    "plugin-global-shortcut",
+    "plugin-positioner",
+    "plugin-single-instance",
+    "plugin-window-state",
+    "plugin-updater",
+] }

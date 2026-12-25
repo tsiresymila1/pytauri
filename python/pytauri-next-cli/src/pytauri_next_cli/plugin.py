@@ -14,7 +14,7 @@ from pathlib import Path
 __all__ = ["PluginError", "new_plugin"]
 
 _NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
-_TEMPLATE = Path(__file__).parent / "templates" / "plugin"
+_TEMPLATES = Path(__file__).parent / "templates"
 
 
 class PluginError(Exception):
@@ -26,9 +26,16 @@ def _class_name(name: str) -> str:
 
 
 def new_plugin(
-    name: str, directory: Path | None = None, *, force: bool = False
+    name: str,
+    directory: Path | None = None,
+    *,
+    android: bool = False,
+    force: bool = False,
 ) -> Path:
-    """Create a plugin project `directory` (default `pytauri-<name>`); returns its path."""
+    """Create a plugin project `directory` (default `pytauri-<name>`); returns its path.
+
+    `android`: with a side in Kotlin, for what only Android's own API gives.
+    """
     if not _NAME.fullmatch(name):
         raise PluginError(
             f"invalid plugin name {name!r}: use lowercase letters, digits and single '-' between them"
@@ -42,12 +49,19 @@ def new_plugin(
         "package": package,
         "class": _class_name(name),
     }
-    for src in sorted(_TEMPLATE.rglob("*")):
+    for template in ("plugin", "plugin-android") if android else ("plugin",):
+        _copy(_TEMPLATES / template, dest, values)
+    return dest
+
+
+def _copy(template: Path, dest: Path, values: dict[str, str]) -> None:
+    for src in sorted(template.rglob("*")):
         if src.is_dir() or "__pycache__" in src.parts:
             continue
-        rel = src.relative_to(_TEMPLATE)
-        parts = [package if part == "__package__" else part for part in rel.parts]
-        target = dest.joinpath(*parts)
+        rel = src.relative_to(template).as_posix()
+        for key in ("package", "class"):
+            rel = rel.replace(f"__{key}__", values[key])
+        target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         if src.suffix == ".tmpl":
             text = src.read_text("utf-8")
@@ -57,4 +71,3 @@ def new_plugin(
             target.write_text(text, "utf-8")
         else:
             shutil.copyfile(src, target)
-    return dest

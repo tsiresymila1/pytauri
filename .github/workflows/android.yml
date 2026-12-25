@@ -1,0 +1,103 @@
+name: Android
+
+# `pytauri-next new` -> `android build` on each OS, for phones and emulators, then the
+# app started in an emulator: the page calls Python, Python answers.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "python/pytauri-next-cli/**"
+      - "python/pytauri-wheel/**"
+      - "python/pytauri/src/**"
+      - "crates/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "python/pytauri-next-cli/**"
+      - "python/pytauri-wheel/**"
+      - "python/pytauri/src/**"
+      - "crates/**"
+      - ".github/workflows/android.yml"
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # the host is built from this checkout, not from the main branch
+  PYTAURI_NEXT_SRC: ${{ github.workspace }}
+  CLI: ${{ github.workspace }}/python/pytauri-next-cli
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli
+
+      - name: Create a project
+        working-directory: ${{ runner.temp }}
+        run: |
+          uvx --from "$CLI" pytauri-next new app -m npm -t vanilla-ts --identifier com.example.app -y
+          cd app && npm install && uv sync
+
+      - name: Build a signed release, for both architectures
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          uv run --with "$CLI" pytauri-next android keystore "$PWD/app.keystore"
+          set -a; . "$PWD/app.env"; set +a
+          uv run --with "$CLI" pytauri-next android build --target aarch64 --target x86_64
+          jarsigner -verify src-android/gen/android/app/build/outputs/bundle/*/*.aab | grep "jar verified"
+
+      - name: Allow the emulator to use KVM
+        if: runner.os == 'Linux'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run it in an emulator
+        if: runner.os == 'Linux'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          working-directory: ${{ runner.temp }}/app
+          script: |
+            uv run --with "$CLI" pytauri-next android run --release --no-logs
+            sleep 20
+            adb logcat -d -v brief python:V pytauri:V AndroidRuntime:E '*:S' | tee log.txt
+            adb exec-out screencap -p > screen.png
+            grep -q "Python started" log.txt
+            ! grep -q "python exited\|Traceback\|FATAL" log.txt
+            adb shell pidof com.example.app
+
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: android
+          path: |
+            ${{ runner.temp }}/app/screen.png
+            ${{ runner.temp }}/app/log.txt

@@ -75,13 +75,14 @@
         headers.set(PY_INVOKE_HEADER, funcName);
         return await invoke(PY_INVOKE_TAURI_CMD, bodyEncoded, {
             ...options,
-            headers,
+            // a plain object: on Android the IPC goes through `postMessage` as JSON,
+            // where a `Headers` object would be sent as `{}`
+            headers: Object.fromEntries(headers.entries()),
         });
     }
     /**
-     * Like {@link pyInvoke}, for a binary response: Python returns `bytes`, `bytearray`,
-     * `memoryview` or a `uint8` array, and it comes back as a `Uint8Array`, ready for a typed
-     * view (`new Float32Array(bytes.buffer)`) or for WebGPU (`device.queue.writeBuffer`).
+     * Like {@link pyInvoke}, for a binary response: Python returns `bytes`, and it comes back
+     * as a `Uint8Array`, ready for a typed view (`new Float32Array(bytes.buffer)`) or for WebGPU (`device.queue.writeBuffer`).
      *
      * @param funcName - The name of the Python function to invoke.
      * @param body - The body to send to the Python function.

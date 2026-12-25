@@ -47,6 +47,45 @@ def _modules_for(paths: Iterable[Path]) -> list[ModuleType]:
     return found
 
 
+def _take_commands(
+    mod: ModuleType, live_types: tuple[type[UserDict[Any, Any]], ...]
+) -> list[tuple[UserDict[Any, Any], dict[Any, Any]]]:
+    """Unregister the commands defined in `mod`, whose reload registers them again.
+
+    A registry is often created in one module (`registry.py`) and filled by others
+    (`api/track.py`): without this, `@commands.command()` refuses a name it already has.
+    Returns the registries concerned, with their content before.
+    """
+    if not live_types:
+        return []
+    registries = {
+        id(value): value
+        for module in list(sys.modules.values())
+        for value in list(getattr(module, "__dict__", {}).values())
+        if isinstance(value, live_types)
+    }
+    taken: list[tuple[UserDict[Any, Any], dict[Any, Any]]] = []
+    for registry in registries.values():
+        content = dict(registry.data)
+        own = [
+            name
+            for name, command in content.items()
+            if getattr(getattr(command, "handler", None), "__module__", None)
+            == mod.__name__
+        ]
+        if own:
+            taken.append((registry, content))
+        for name in own:
+            del registry.data[name]
+            # `Commands(experimental_gen_ts=True)`: the recorded types, for gen-ts
+            recorded: dict[Any, Any] | None = getattr(
+                registry, "_experimental_gen_ts", None
+            )
+            if recorded is not None:
+                recorded.pop(name, None)
+    return taken
+
+
 def hot_reload(
     paths: Iterable[Path], live_types: tuple[type[UserDict[Any, Any]], ...]
 ) -> list[str]:
@@ -65,7 +104,14 @@ def hot_reload(
             k: v for k, v in vars(mod).items() if isinstance(v, live_types)
         }
         previous = dict(vars(mod))
-        importlib.reload(mod)
+        taken = _take_commands(mod, live_types)
+        try:
+            importlib.reload(mod)
+        except BaseException:
+            for registry, content in taken:  # the previous code goes on
+                registry.data.clear()
+                registry.data.update(content)
+            raise
         for name, old in live.items():
             new: object = getattr(mod, name, None)
             if new is not old and isinstance(new, type(old)):

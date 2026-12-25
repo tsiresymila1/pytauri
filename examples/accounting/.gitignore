@@ -29,3 +29,10 @@ __pycache__/
 src-python/video_downloader/frontend/
 target/
 src-python/accounting/frontend/
+
+# pytauri-next android: build outputs
+src-android/target/
+src-android/gen/android/.gradle/
+src-android/gen/android/**/build/
+src-android/gen/android/app/src/main/jniLibs/
+src-android/gen/android/app/src/main/assets/

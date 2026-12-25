@@ -221,16 +221,22 @@ arguments go to pytest. See [Testing](../guide/testing.md).
 ## `android` (experimental) { #android }
 
 ```text
+pytauri-next android dev      [--device SERIAL] [--cold] [--rebuild] [--wheels DIR]
+pytauri-next android run      [--device SERIAL] [--release] [--no-logs] [--wheels DIR]
+pytauri-next android build    [--apk] [--debug] [--target {aarch64,x86_64}] [--wheels DIR]
 pytauri-next android init
-pytauri-next android build --python-root DIR [--apk]
+pytauri-next android keystore [PATH]
+pytauri-next android wheel    NAME==VERSION [--target {aarch64,x86_64}] [--out DIR]
 ```
 
-For a project made with `new --mobile`. `init` generates `gen/android/` and the release
-signing config; `build` packs a cross-compiled CPython (`DIR` holds `lib/python3.14/` and
-`lib/libpython3.14.so`, see `scripts/android/build-python.sh`) and builds the AAB (or APK
-with `--apk`). It is signed when `PYTAURI_ANDROID_KEYSTORE`,
-`PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
-`PYTAURI_ANDROID_KEY_PASSWORD` are set.
+See the [Android guide](../guide/android.md). `dev` runs the app on a device with hot reload; `run`
+installs and starts an APK, and follows its logs; `build` makes the release, signed when
+`PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
+`PYTAURI_ANDROID_KEY_PASSWORD` are set. `init` only writes the project (`src-android/`), which the others
+do too. `keystore` creates a signing key; `wheel` builds the Android wheel of a package.
+
+A project with Rust (`new --mobile`) only has `init` and `build --python-root DIR [--apk]`, where `DIR` is a
+cross-compiled CPython (see `scripts/android/build-python.sh`).
 
 ## `completions`
 

@@ -1,0 +1,49 @@
+package com.example.{{package}}
+
+import android.app.Activity
+import android.content.Context
+import android.os.BatteryManager
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Channel
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import kotlin.concurrent.thread
+
+@InvokeArg
+class CountArgs {
+  var until: Int = 3
+  lateinit var channel: Channel // `on_event` of Python
+}
+
+/**
+ * `AndroidPlugin("{{name}}")` in Python: each `@Command` is a method to `call`.
+ *
+ * They run on the main thread: do slow work in another one, and answer from there. For a
+ * permission of the user, declare it here and in plugin.toml:
+ * `@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.CAMERA], alias = "camera")])`
+ */
+@TauriPlugin
+class {{class}}(private val activity: Activity) : Plugin(activity) {
+  @Command
+  fun battery(invoke: Invoke) {
+    val manager = activity.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    invoke.resolve(JSObject().put("level", level))
+  }
+
+  /** Several answers: an event for each, then the end. */
+  @Command
+  fun count(invoke: Invoke) {
+    val args = invoke.parseArgs(CountArgs::class.java)
+    thread {
+      for (n in 1..args.until) {
+        args.channel.send(JSObject().put("n", n))
+        Thread.sleep(200)
+      }
+      invoke.resolve()
+    }
+  }
+}

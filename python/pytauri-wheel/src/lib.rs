@@ -305,6 +305,7 @@ pub fn context_factory(
 
         // Set tray icon.
         // ref: <https://github.com/tauri-apps/tauri/blob/339a075e33292dab67766d56a8b988e46640f490/crates/tauri-codegen/src/context.rs#L289-L299>
+        #[cfg(desktop)]
         if target.is_desktop() {
             if let Some(tray) = &ctx.config().app.tray_icon {
                 let tray_icon_path = src_tauri_dir.join(&tray.icon_path);

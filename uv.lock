@@ -2037,7 +2037,7 @@ provides-extras = ["pil", "keyring"]
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.9.8"
+version = "0.9.9"
 source = { editable = "python/pytauri-next-cli" }
 dependencies = [
     { name = "cryptography" },

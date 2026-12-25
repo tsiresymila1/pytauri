@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Phone",
+  "version": "0.1.0",
+  "identifier": "com.example.phone",
+  "build": {
+    "frontendDist": "../src-python/phone/frontend"
+  },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": true, "icon": ["../src-python/phone/icons/icon.png"] }
+}

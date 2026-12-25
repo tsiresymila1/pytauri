@@ -91,7 +91,7 @@ pytauri-next permission grant CAPABILITY PERMISSION   (or `revoke`)
 pytauri-next plugin new NAME   create a Python plugin (a package with an entry point and commands)
 pytauri-next completions zsh   print a completion script (bash, zsh, fish)
 pytauri-next signer ...        generate keys and sign update payloads
-pytauri-next android ...       Android: generate the Gradle project, build a signed app
+pytauri-next android ...       Android: dev, run, build, keystore, wheel
 ```
 
 `pytauri-next new --fastapi` adds a FastAPI server inside the app; `pytauri-next new --mobile` creates an Android project (see below).
@@ -123,13 +123,22 @@ def test_greet(commands):
 
 ## Android (experimental)
 
-Android is supported at the level of a working spike, not yet a stable release. Verified: the app starts on an emulator, Python 3.14 runs inside the app, and a command round trip works. Not done yet: `android dev`, iOS, and reproducible Android wheels for `pydantic-core` and `pytauri`.
+An app without Rust (`app.toml`) runs on Android as it is, with CPython 3.14:
 
-- `scripts/android/build-python.sh` cross-compiles CPython 3.14.4 and its C dependencies for arm64 (API 24). It needs the Android NDK (`ANDROID_NDK_HOME`).
-- `pytauri-next android init` generates `gen/android` and a release signing config.
-- `pytauri-next android build --python-root <dir>` packs the Python root as one `assets/python.zip`, signs with the keystore set in `PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and `PYTAURI_ANDROID_KEY_PASSWORD`, and produces the AAB (or `--apk`).
+```sh
+uv run pytauri-next android dev        # on a phone or emulator, with hot reload
+uv run pytauri-next android run        # debug APK, installed and started
+uv run pytauri-next android build      # signed release: AAB, or --apk
+uv run pytauri-next plugin new my-tools --android   # a plugin with a Kotlin side
+```
 
-Keep release keystores out of the repository.
+Python packages come from PyPI, from indexes of Android wheels, or are built from source. The camera,
+sensors and any API of Android are reached with [Kotlin plugins](website/guide/android.md) called from
+Python. See the [guide](website/guide/android.md). Not supported yet: iOS.
+
+An app with Rust (`src-tauri`) brings its own Python root: `scripts/android/build-python.sh`
+cross-compiles CPython, then `pytauri-next android build --python-root <dir>`
+(see [`examples/android-spike`](examples/android-spike)).
 
 ## Examples
 
@@ -138,6 +147,7 @@ Keep release keystores out of the repository.
 - [`examples/video-downloader`](examples/video-downloader): a small app with a Python backend.
 - [`examples/nicegui-app`](examples/nicegui-app): NiceGUI inside a Tauri window.
 - [`examples/showcase`](examples/showcase): several features together.
+- [`examples/phone`](examples/phone): the gyroscope and the camera of Android, from Python.
 - [`examples/android-spike`](examples/android-spike): the Android spike (Python embedded in the APK).
 
 ## Development

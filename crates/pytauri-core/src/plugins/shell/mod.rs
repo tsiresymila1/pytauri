@@ -31,6 +31,8 @@ impl From<PluginError> for PyErr {
             | plugin::Error::ProgramNotAllowed(_)
             | plugin::Error::UnknownEncoding(_)
             | plugin::Error::Json(_)) => PyRuntimeError::new_err(e.to_string()),
+            #[allow(unreachable_patterns)] // `PluginInvoke` on mobile
+            e => PyRuntimeError::new_err(e.to_string()),
         }
     }
 }

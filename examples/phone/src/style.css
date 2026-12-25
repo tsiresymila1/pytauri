@@ -1,0 +1,60 @@
+:root {
+  color-scheme: dark;
+  font: 17px/1.45 system-ui, sans-serif;
+  color: #f3ead7;
+  background: #1b2a49;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+  display: grid;
+  gap: 1rem;
+}
+h1,
+p,
+dl {
+  margin: 0;
+}
+.stage {
+  perspective: 700px;
+  display: grid;
+  place-items: center;
+  padding: 2rem 0;
+}
+#card {
+  width: 9rem;
+  height: 14rem;
+  border-radius: 1.2rem;
+  border: 3px solid #ffe8b0;
+  background: linear-gradient(#e4572e 50%, #ffe8b0 50%);
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+dd {
+  margin: 0;
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 3rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #ffe8b0;
+  color: #1b2a49;
+}
+button:focus-visible {
+  outline: 3px solid #e4572e;
+  outline-offset: 2px;
+}
+#picture {
+  width: 100%;
+  border-radius: 0.6rem;
+}

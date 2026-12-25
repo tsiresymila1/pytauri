@@ -23,7 +23,9 @@ impl From<PluginError> for PyErr {
     fn from(value: PluginError) -> Self {
         match value.0 {
             plugin::Error::Tauri(e) => TauriError::from(e).into(),
-            e @ plugin::Error::Clipboard(_) => PyRuntimeError::new_err(e.to_string()),
+            // `Clipboard` on desktop, `PluginInvoke` on mobile
+            #[allow(unreachable_patterns)]
+            e => PyRuntimeError::new_err(e.to_string()),
         }
     }
 }

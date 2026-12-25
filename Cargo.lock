@@ -3677,6 +3677,7 @@ version = "0.9.5"
 dependencies = [
  "pyo3",
  "pytauri-next-pyo3-utils",
+ "serde_json",
  "tauri",
  "tauri-plugin-autostart",
  "tauri-plugin-clipboard-manager",

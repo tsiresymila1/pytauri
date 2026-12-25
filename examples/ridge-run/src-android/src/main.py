@@ -1,0 +1,79 @@
+# ruff: noqa: ANN001, PLR0133
+"""`__main__` of the app on Android. `lib.rs` replaces the `@NAMES@` below."""
+
+import ctypes
+import importlib
+import logging
+import os
+import runpy
+import sys
+from pathlib import Path
+
+HOME = Path("@HOME@")
+DEBUG = "@DEBUG@" == "True"
+MODULE, FUNCTION = "@MODULE@", "@FUNCTION@"
+
+_write = ctypes.CDLL("liblog.so").__android_log_write
+
+
+class _Logcat:
+    """Standard output and error, that Android drops, to logcat."""
+
+    encoding = "utf-8"
+    errors = "replace"
+
+    def __init__(self, prio):
+        self.prio, self.buf = prio, ""
+
+    def write(self, text):
+        self.buf += text
+        while "\n" in self.buf:
+            line, self.buf = self.buf.split("\n", 1)
+            _write(self.prio, b"python", line.encode("utf-8", "replace")[:4000])
+        return len(text)
+
+    def flush(self):
+        pass
+
+    def isatty(self):
+        return False
+
+    def writable(self):
+        return True
+
+
+def _certificates():
+    """The authorities trusted by Android, in one file for OpenSSL (`urllib`, `ssl`).
+
+    Android keeps one file per authority, named for its own library: OpenSSL cannot
+    look them up there. Written again when the system's change (an update).
+    """
+    system = Path("/apex/com.android.conscrypt/cacerts")  # Android 14
+    if not system.is_dir():
+        system = Path("/system/etc/security/cacerts")
+    bundle = HOME / "cacert.pem"
+    changed = system.stat().st_mtime
+    if not bundle.is_file() or bundle.stat().st_mtime != changed:
+        end = "-----END CERTIFICATE-----"
+        texts = (p.read_text("utf-8", "replace") for p in sorted(system.iterdir()))
+        # after the certificate, the files describe it in plain text
+        bundle.write_text("".join(t.split(end)[0] + end + "\n" for t in texts))
+        os.utime(bundle, (changed, changed))
+    os.environ.setdefault("SSL_CERT_FILE", str(bundle))
+
+
+sys.stdout, sys.stderr = _Logcat(4), _Logcat(5)
+os.environ.setdefault("HOME", str(HOME))
+(HOME / "tmp").mkdir(exist_ok=True)
+os.environ.setdefault("TMPDIR", str(HOME / "tmp"))
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+try:
+    _certificates()
+except OSError as e:
+    logging.warning("no system certificates for ssl: %s", e)
+
+dev = HOME / "dev" / "main.py"
+if DEBUG and dev.is_file():  # `pytauri-next android dev`
+    runpy.run_path(str(dev), run_name="__main__")
+else:
+    sys.exit(getattr(importlib.import_module(MODULE), FUNCTION)())

@@ -15,6 +15,8 @@ use pyo3_utils::from_py_dict::{derive_from_py_dict, FromPyDict as _, NotRequired
 use tauri::Manager as _;
 use tauri_plugin_dialog::{self as plugin, DialogExt as _};
 
+#[cfg(not(desktop))]
+use self::mobile::{FileDialogMobile as _, MessageDialogMobile as _};
 use crate::{
     ext_mod::{manager_method_impl, plugin::Plugin, webview::WebviewWindow, ImplManager},
     pytauri_plugins,
@@ -647,4 +649,39 @@ pub mod dialog {
     };
 
     pub use super::{FileDialogBuilderArgs, FilePath, ImplDialogExt, MessageDialogBuilderArgs};
+}
+
+/// Android/iOS: no parent window, no folder picker in `tauri-plugin-dialog`.
+/// `parent` is ignored and the folder pickers answer `None`, as if cancelled.
+#[cfg(not(desktop))]
+mod mobile {
+    use tauri_plugin_dialog::{FileDialogBuilder, FilePath, MessageDialogBuilder};
+
+    use crate::tauri_runtime::Runtime;
+
+    pub(super) trait MessageDialogMobile: Sized {
+        fn parent<W: ?Sized>(self, _parent: &W) -> Self {
+            self
+        }
+    }
+    impl MessageDialogMobile for MessageDialogBuilder<Runtime> {}
+
+    pub(super) trait FileDialogMobile: Sized {
+        fn set_parent<W: ?Sized>(self, _parent: &W) -> Self {
+            self
+        }
+        fn pick_folder<F: FnOnce(Option<FilePath>)>(self, f: F) {
+            f(None)
+        }
+        fn blocking_pick_folder(self) -> Option<FilePath> {
+            None
+        }
+        fn pick_folders<F: FnOnce(Option<Vec<FilePath>>)>(self, f: F) {
+            f(None)
+        }
+        fn blocking_pick_folders(self) -> Option<Vec<FilePath>> {
+            None
+        }
+    }
+    impl FileDialogMobile for FileDialogBuilder<Runtime> {}
 }

@@ -28,3 +28,10 @@ dist-ssr
 __pycache__/
 target/
 src-python/ridge_run/frontend/
+
+# pytauri-next android: build outputs
+src-android/target/
+src-android/gen/android/.gradle/
+src-android/gen/android/**/build/
+src-android/gen/android/app/src/main/jniLibs/
+src-android/gen/android/app/src/main/assets/

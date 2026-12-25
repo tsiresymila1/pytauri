@@ -30,6 +30,10 @@ from pytauri_wheel import (
 )
 from yt_dlp.utils import DownloadCancelled, DownloadError
 
+IS_ANDROID = sys.platform == "android"
+if IS_ANDROID:
+    from video_downloader import phone
+
 # Apps started from Finder/Explorer get a minimal PATH: also look where package
 # managers install deno/node (YouTube's JS challenges) and ffmpeg (HD merging).
 _EXTRA_PATHS = [
@@ -90,7 +94,7 @@ class Tools(BaseModel):
 @commands.command()
 async def tools() -> Tools:
     return Tools(
-        ffmpeg=shutil.which("ffmpeg") is not None,
+        ffmpeg=IS_ANDROID or shutil.which("ffmpeg") is not None,
         js=shutil.which("deno") is not None or shutil.which("node") is not None,
     )
 
@@ -241,9 +245,11 @@ _cancelled: set[str] = set()
 
 def _format(quality: Quality) -> dict[str, Any]:
     """yt-dlp options picking the streams of `quality`."""
+    limit = "" if quality in ("best", "audio") else f"[height<={quality}]"
+    if IS_ANDROID:
+        return {"format": phone.formats(limit, audio=quality == "audio")}
     if quality == "audio":
         return {"format": "bestaudio[ext=m4a]/bestaudio"}
-    limit = "" if quality == "best" else f"[height<={quality}]"
     if shutil.which("ffmpeg"):
         # H.264 + AAC first: VP9/Opus in an .mp4 show no picture in QuickTime and
         # many players. YouTube has H.264 up to 1080p; higher resolutions stay VP9.
@@ -277,7 +283,10 @@ async def download(
 ) -> str:
     """Download into the Downloads folder; returns the path of the file."""
     channel = body.channel.channel_on(webview_window.as_ref_webview())
-    out_dir = Manager.path(app_handle).download_dir()
+    paths = Manager.path(app_handle)
+    out_dir = paths.app_cache_dir() if IS_ANDROID else paths.download_dir()
+    # Android: the picture and the sound in two files, merged at the end
+    name = "%(title)s [%(id)s]" + (".%(format_id)s" if IS_ANDROID else "")
 
     partial: set[str] = set()  # the `.part` files, removed if the download stops
 
@@ -293,7 +302,7 @@ async def download(
     options = (
         _base_options(body.browser)
         | {
-            "outtmpl": str(out_dir / "%(title)s [%(id)s].%(ext)s"),
+            "outtmpl": str(out_dir / f"{name}.%(ext)s"),
             "progress_hooks": [hook],
         }
         | _format(body.quality)
@@ -302,6 +311,8 @@ async def download(
     def run() -> str:
         with _ydl(options) as ydl:
             data = _extract(ydl, body.url, download=True)
+            if IS_ANDROID:
+                return phone.finish(data)
             requested: list[dict[str, Any]] = data.get("requested_downloads") or [{}]
             filepath: Optional[str] = requested[0].get("filepath")
             return filepath or ydl.prepare_filename(cast(Any, data))
@@ -343,6 +354,8 @@ class FilePath(BaseModel):
 @commands.command()
 async def reveal(body: FilePath, app_handle: AppHandle) -> None:
     """Show a downloaded file in Finder / Explorer / the file manager."""
+    if IS_ANDROID:
+        return await phone.show(body.path)
     path = Path(body.path).resolve()
     downloads = Manager.path(app_handle).download_dir().resolve()
     if downloads not in path.parents or not path.exists():

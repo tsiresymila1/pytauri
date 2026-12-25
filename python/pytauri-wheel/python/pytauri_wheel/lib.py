@@ -216,49 +216,53 @@ def load_app_config(src_dir: Path, /) -> Optional[dict[str, Any]]:
     return _toml(path.read_text("utf-8"))
 
 
-def _plugin_factories() -> dict[str, Callable[[], Plugin]]:
-    from pytauri_plugins import (  # noqa: PLC0415
-        autostart,
-        clipboard_manager,
-        deep_link,
-        dialog,
-        fs,
-        global_shortcut,
-        http,
-        notification,
-        opener,
-        os,
-        persisted_scope,
-        positioner,
-        process,
-        shell,
-        updater,
-        upload,
-        websocket,
-        window_state,
-    )
+_PLUGINS: dict[str, str] = {
+    "autostart": "autostart:init",
+    "clipboard-manager": "clipboard_manager:init",
+    "deep-link": "deep_link:init",
+    "dialog": "dialog:init",
+    "fs": "fs:init",
+    "global-shortcut": "global_shortcut:Builder.build",
+    "http": "http:init",
+    "notification": "notification:init",
+    "opener": "opener:init",
+    "os": "os:init",
+    "persisted-scope": "persisted_scope:init",
+    "positioner": "positioner:init",
+    "process": "process:init",
+    "shell": "shell:init",
+    "updater": "updater:Builder.build",
+    "upload": "upload:init",
+    "websocket": "websocket:init",
+    "window-state": "window_state:Builder.build",
+}
+"""Built-in plugin name -> `pytauri_plugins.<module>:<factory>`."""
 
-    return {
-        "autostart": autostart.init,
-        "clipboard-manager": clipboard_manager.init,
-        "deep-link": deep_link.init,
-        "dialog": dialog.init,
-        "fs": fs.init,
-        "global-shortcut": global_shortcut.Builder.build,
-        "http": http.init,
-        "notification": notification.init,
-        "opener": opener.init,
-        "os": os.init,
-        "persisted-scope": persisted_scope.init,
-        "positioner": positioner.init,
-        "process": process.init,
-        "shell": shell.init,
-        "single-instance": _single_instance,
-        "updater": updater.Builder.build,
-        "upload": upload.init,
-        "websocket": websocket.init,
-        "window-state": window_state.Builder.build,
-    }
+
+def _plugin_factories() -> dict[str, Callable[[], Plugin]]:
+    """The built-in plugins of this build.
+
+    The desktop-only ones (autostart, global-shortcut, positioner, single-instance,
+    updater, window-state) are not in the Android and iOS builds.
+    """
+    from importlib import import_module  # noqa: PLC0415
+
+    factories: dict[str, Callable[[], Plugin]] = {}
+    for name, target in _PLUGINS.items():
+        module_name, attr = target.split(":")
+        try:
+            obj: Any = import_module(f"pytauri_plugins.{module_name}")
+        except ImportError:  # feature not built (mobile)
+            continue
+        for part in attr.split("."):
+            obj = getattr(obj, part)
+        factories[name] = obj
+    try:
+        import_module("pytauri_plugins.single_instance")
+        factories["single-instance"] = _single_instance
+    except ImportError:
+        pass
+    return factories
 
 
 SECOND_INSTANCE = "second-instance"
@@ -298,7 +302,10 @@ def _enabled(app_config: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     names = list(app_config.get("plugins", {}))
     native = set(_plugin_factories())
     python = set(_python_plugins()) - native
-    unknown = sorted(set(names) - native - python)
+    absent = set(names) & {*_PLUGINS, "single-instance"} - native
+    if absent:  # the same `app.toml` runs on a computer and on a phone
+        _logger.info("plugins not available on this platform: %s", sorted(absent))
+    unknown = sorted(set(names) - native - python - absent)
     if unknown:
         raise ValueError(
             f"{APP_CONFIG}: unknown plugins {unknown}; built-in: {sorted(native)}; "

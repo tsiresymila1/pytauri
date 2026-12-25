@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from pytauri_next_cli import android
 from pytauri_next_cli.plugin import PluginError, new_plugin
 
 
@@ -29,3 +30,18 @@ def test_refuses_bad_name_and_non_empty_directory(tmp_path: Path) -> None:
         new_plugin("tools", dest)
     new_plugin("tools", dest, force=True)
     assert (dest / "pyproject.toml").is_file()
+
+
+def test_android_plugin_has_a_kotlin_side_the_build_finds(tmp_path: Path) -> None:
+    dest = new_plugin("my-tools", tmp_path / "out", android=True)
+    (found,) = android.find_native(dest)
+    assert found.name == "my-tools"
+    assert (found.package, found.class_name) == (
+        "com.example.my_tools",
+        "MyToolsPlugin",
+    )
+    assert [s.name for s in found.sources] == ["MyToolsPlugin.kt"]
+    assert "class MyToolsPlugin(" in found.sources[0].read_text("utf-8")
+    assert not [
+        p for p in dest.rglob("*") if p.is_file() and "{{" in p.read_text("utf-8")
+    ]

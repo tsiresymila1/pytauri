@@ -30,6 +30,8 @@ impl From<PluginError> for PyErr {
     fn from(value: PluginError) -> Self {
         match value.0 {
             plugin::Error::Io(e) => e.into(),
+            #[allow(unreachable_patterns)] // `PluginInvoke` on mobile
+            e => pyo3::exceptions::PyRuntimeError::new_err(e.to_string()),
         }
     }
 }

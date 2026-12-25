@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Phone</title>
+  </head>
+  <body>
+    <main>
+      <h1>Phone</h1>
+      <p id="device"></p>
+      <div class="stage"><div id="card"></div></div>
+      <dl>
+        <div><dt>x</dt><dd id="x">0.00 rad/s</dd></div>
+        <div><dt>y</dt><dd id="y">0.00 rad/s</dd></div>
+        <div><dt>z</dt><dd id="z">0.00 rad/s</dd></div>
+      </dl>
+      <button id="gyroscope">Start the gyroscope</button>
+      <button id="photo">Take a picture</button>
+      <p id="status" role="status"></p>
+      <img id="picture" alt="Your picture, as a poster" hidden />
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

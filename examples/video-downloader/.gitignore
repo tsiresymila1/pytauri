@@ -28,3 +28,10 @@ dist-ssr
 __pycache__/
 src-python/video_downloader/frontend/
 target/
+
+# pytauri-next android: build outputs
+src-android/target/
+src-android/gen/android/.gradle/
+src-android/gen/android/**/build/
+src-android/gen/android/app/src/main/jniLibs/
+src-android/gen/android/app/src/main/assets/

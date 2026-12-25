@@ -17,6 +17,7 @@ width = 1200
 height = 800
 minWidth = 720
 minHeight = 560
+backgroundColor = "#0f0f0f"  # the page's: no white flash, and the bars of Android
 
 [bundle]
 icon = ["icons/icon.png", "icons/icon.ico"]

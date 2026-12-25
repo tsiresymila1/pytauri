@@ -21,6 +21,10 @@ dev = ["pytauri-next-cli >= 0.9.8"]
 app = "accounting:main"
 python = "3.12"  # the bundled Python: a standard (GIL) build, not free-threaded
 
+[tool.pytauri-next.android]
+# Android wheels that are not on PyPI yet (greenlet, pillow...)
+index-urls = ["https://pypi.flet.dev"]
+
 [build-system]
 requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"

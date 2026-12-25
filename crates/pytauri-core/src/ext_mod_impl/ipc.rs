@@ -213,6 +213,21 @@ impl Invoke {
         let body_key = intern!(py, Invoke::BODY_KEY);
         if parameters.contains(body_key)? {
             match message.payload() {
+                // Android: no request body in custom protocols, so Tauri sends the IPC by
+                // `postMessage`, where an `ArrayBuffer`/`Uint8Array` becomes an array of bytes
+                InvokeBody::Json(serde_json::Value::Array(items)) => {
+                    let bytes: Option<Vec<u8>> = items
+                        .iter()
+                        .map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()))
+                        .collect();
+                    match bytes {
+                        Some(bytes) => arguments.set_item(body_key, PyBytes::new(py, &bytes))?,
+                        None => {
+                            resolver.reject("the body must be an `ArrayBuffer` or a `Uint8Array`");
+                            return Ok(None);
+                        }
+                    }
+                }
                 InvokeBody::Json(_) => {
                     resolver.reject(
                         "Please use `ArrayBuffer` or `Uint8Array` for `InvokeBody::Raw`. \

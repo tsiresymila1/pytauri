@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Accounting",
+  "version": "0.1.0",
+  "identifier": "com.example.accounting",
+  "build": {
+    "frontendDist": "../src-python/accounting/frontend"
+  },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": true, "icon": ["../src-python/accounting/icons/icon.png"] }
+}

@@ -25,21 +25,31 @@ import argparse
 import contextlib
 import json
 import os
+import re
+import secrets
 import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from watchfiles import watch
 
-from pytauri_next_cli import android, capabilities, sidecar, update_check
+from pytauri_next_cli import (
+    _android_python,
+    android,
+    capabilities,
+    sidecar,
+    update_check,
+)
 from pytauri_next_cli.android import AndroidError
 from pytauri_next_cli.plugin import PluginError
 
@@ -66,7 +76,16 @@ __all__ = [
 
 CONFIG_NAMES = ("app.toml", "Tauri.toml", "tauri.conf.json")
 _IGNORED_DIRS = frozenset(
-    {".git", ".venv", "venv", "node_modules", "target", "__pycache__", "dist"}
+    {
+        ".git",
+        ".venv",
+        "venv",
+        "node_modules",
+        "target",
+        "__pycache__",
+        "dist",
+        "src-android",
+    }
 )
 
 
@@ -396,8 +415,6 @@ def _free_dev_port(dev_url: str) -> None:
     Only orphaned `node` processes whose command mentions vite or npm are stopped: a live
     server of another run is never touched, and the port is then reported as busy.
     """
-    from urllib.parse import urlsplit  # noqa: PLC0415
-
     port = urlsplit(dev_url).port
     if port is None or sys.platform == "win32":
         return
@@ -1058,6 +1075,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         help="default: pytauri-NAME",
     )
     p2.add_argument(
+        "--android",
+        action="store_true",
+        help="with a side in Kotlin: camera, sensors, any API of Android",
+    )
+    p2.add_argument(
         "--force", action="store_true", help="write into a non-empty directory"
     )
 
@@ -1077,19 +1099,90 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         dest="android_command", required=True, metavar="<command>"
     )
     android_sub.add_parser(
-        "init", help="generate gen/android and the release signing config"
+        "init",
+        help="generate the Android project (src-android/ for apps without Rust) "
+        "and the release signing config",
     )
+
+    def android_build_args(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--python-root",
+            type=Path,
+            metavar="DIR",
+            help="Python root to embed (lib/python3.14), for apps with Rust; the others "
+            "get the official CPython for Android and their dependencies",
+        )
+        p.add_argument(
+            "--wheels",
+            type=Path,
+            action="append",
+            default=[],
+            metavar="DIR",
+            help="directory of Android wheels, besides PyPI and `index-urls`; repeatable",
+        )
+
     p = android_sub.add_parser(
         "build", help="stage the Python root, build the signed AAB (or APK)"
     )
-    p.add_argument(
-        "--python-root",
-        type=Path,
-        required=True,
-        metavar="DIR",
-        help="cross-compiled CPython root (lib/python3.14)",
-    )
+    android_build_args(p)
     p.add_argument("--apk", action="store_true", help="build an APK instead of an AAB")
+    p.add_argument(
+        "--target",
+        action="append",
+        choices=sorted(android.ABIS),
+        help="architecture (default: aarch64, the phones); repeatable",
+    )
+    p.add_argument(
+        "--debug", action="store_true", help="a debug build (APK, faster to build)"
+    )
+    p = android_sub.add_parser(
+        "dev",
+        help="run on the device or emulator with the frontend dev server, and hot "
+        "reload the frontend and Python without building the APK again",
+    )
+    android_build_args(p)
+    p.add_argument(
+        "--device", metavar="SERIAL", help="adb device (default: the only one)"
+    )
+    p.add_argument(
+        "--cold", action="store_true", help="restart the app on every Python change"
+    )
+    p.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="build and install the APK even if it looks up to date",
+    )
+    p = android_sub.add_parser(
+        "run",
+        help="build a debug APK, install it on the device or emulator, start it and "
+        "follow its logs",
+    )
+    android_build_args(p)
+    p.add_argument(
+        "--device", metavar="SERIAL", help="adb device (default: the only one)"
+    )
+    p.add_argument(
+        "--release", action="store_true", help="a release build instead of a debug one"
+    )
+    p.add_argument(
+        "--no-logs", action="store_true", help="return once started, without logcat"
+    )
+
+    p = android_sub.add_parser(
+        "keystore", help="create the key that signs the releases of the app"
+    )
+    p.add_argument(
+        "path",
+        type=Path,
+        nargs="?",
+        help="default: ~/.pytauri-next/<app>.keystore (keep it, and out of git)",
+    )
+    p = android_sub.add_parser(
+        "wheel", help="build the Android wheel of a package from its source"
+    )
+    p.add_argument("package", metavar="NAME==VERSION")
+    p.add_argument("--target", choices=sorted(android.ABIS), default="aarch64")
+    p.add_argument("--out", type=Path, help="default: the cache used by the builds")
 
     p = sub.add_parser("signer", help="update signing keys and signatures")
     signer_sub = p.add_subparsers(
@@ -1261,7 +1354,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
         if args.command == "plugin":
             from pytauri_next_cli.plugin import new_plugin  # noqa: PLC0415
 
-            dest = new_plugin(args.name, args.directory, force=args.force)
+            dest = new_plugin(
+                args.name, args.directory, android=args.android, force=args.force
+            )
             _log(f"created {dest}; try: cd {dest} && uv run --extra test pytest")
             return 0
         if args.command == "info":
@@ -1316,13 +1411,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
         if args.command == "gen-ts":
             return gen_ts(project)
         if args.command == "android":
-            if args.android_command == "init":
-                android.init(project.tauri_dir)
-                _log("android: gen/android ready")
-                return 0
-            out = android.build(project.tauri_dir, args.python_root, aab=not args.apk)
-            _log(f"built {out}")
-            return 0
+            return _android_command(project, args)
         if args.command == "test":
             # `uv run` keeps the app's own environment; pytest is added for this run only
             pytest_cmd = [sys.executable, "-m", "pytest", *args.pytest_args]
@@ -1382,6 +1471,332 @@ def _capability_lines(tauri_dir: Path) -> list[str]:
         f"  {cap.identifier}: windows {cap.windows}, permissions {cap.permissions}"
         for cap in caps
     ]
+
+
+def _android_command(  # noqa: C901, PLR0912
+    project: Project, args: argparse.Namespace
+) -> int:
+    """`android init|build|run|dev|keystore|wheel`.
+
+    An app with Rust (`tauri.conf.json`) uses its own `src-tauri`; an app without
+    (`app.toml`) gets the generated host `src-android/`.
+    """
+    command = args.android_command
+    if command == "wheel":
+        name, _, version = args.package.partition("==")
+        if not version:
+            raise CliError("give the version: NAME==VERSION")
+        abi = android.ABIS[args.target]
+        wheel = _android_python.build_wheel(
+            name, version, abi, android.sdk_env(), args.out
+        )
+        _log(f"built {wheel}")
+        return 0
+    if command == "keystore":
+        return _android_keystore(project, args.path)
+
+    if not (project.tauri_dir / "app.toml").is_file():
+        if command == "init":
+            android.init(project.tauri_dir)
+            _log("android: gen/android ready")
+            return 0
+        if command != "build" or args.python_root is None:
+            raise CliError(
+                "an app with Rust needs `android build --python-root DIR` "
+                "(see scripts/android/build-python.sh)"
+            )
+        out = android.build(project.tauri_dir, args.python_root, aab=not args.apk)
+        _log(f"built {out}")
+        return 0
+
+    src = android.find_pytauri_src(project.root)
+    host = android.sync_host(
+        project.root, project.tauri_dir, project.app, pytauri_src=src
+    )
+    if android.set_icon(host, project.tauri_dir):
+        _log("android: launcher icon updated")
+    if command == "init":
+        _log(f"android: {host.relative_to(project.root)}/ ready")
+        return 0
+    if command == "build":
+        release = not args.debug
+        targets = args.target or ["aarch64"]
+        out = _android_build(
+            project, args, src, targets, release=release, aab=release and not args.apk
+        )
+        if release and not (host / "gen/android/keystore.properties").is_file():
+            _log(
+                "warning: not signed, it cannot be installed. Create a key with "
+                "`pytauri-next android keystore`"
+            )
+        return 0
+
+    device = android.Device(
+        android.application_id(host / "gen" / "android"), args.device
+    )
+    if command == "dev":
+        return _android_dev(project, args, src, device)
+    out = _android_build(
+        project, args, src, [device.target()], release=args.release, aab=False
+    )
+    device.install(out)
+    if not args.release:
+        device.end_dev()
+    logs = None if args.no_logs else _android_logs(device)
+    device.restart()
+    _log(f"started {device.package}")
+    try:
+        return 0 if logs is None else logs.wait()
+    finally:
+        _stop(logs)
+
+
+def _android_keystore(project: Project, path: Path | None) -> int:
+    name = project.app.partition(":")[0].split(".")[0]
+    path = path or Path.home() / ".pytauri-next" / f"{name}.keystore"
+    password = secrets.token_urlsafe(24)
+    title = re.sub(r"[^\w .-]", "", project.root.name) or name
+    android.make_key(path, "upload", password, f"CN={title}")
+    env = path.with_suffix(".env")
+    lines = {
+        "PYTAURI_ANDROID_KEYSTORE": str(path),
+        "PYTAURI_ANDROID_KEYSTORE_PASSWORD": password,
+        "PYTAURI_ANDROID_KEY_ALIAS": "upload",
+        "PYTAURI_ANDROID_KEY_PASSWORD": password,
+    }
+    env.touch(mode=0o600)
+    env.write_text("".join(f"{k}={v}\n" for k, v in lines.items()), "utf-8")
+    _log(f"created {path}, and {env} with its password: back them up, not in git")
+    _log(f"to sign: set -a; . {env}; set +a; pytauri-next android build")
+    return 0
+
+
+def _android_build(
+    project: Project,
+    args: argparse.Namespace,
+    src: Path | None,
+    targets: list[str],
+    *,
+    release: bool,
+    aab: bool,
+) -> Path:
+    """Build the app, its Python root for each target, and the APK or AAB."""
+    env = android.sdk_env()
+    if args.python_root is not None:
+        roots = dict.fromkeys(targets, args.python_root)
+    else:
+        if build(project) != 0:  # the frontend, then the app's wheel
+            raise CliError("the app could not be built")
+        app_wheels = sorted(
+            (project.target / "wheels").glob("*.whl"), key=lambda p: p.stat().st_mtime
+        )
+        if not app_wheels:
+            raise CliError(f"no wheel built in {project.target / 'wheels'}")
+        roots = {}
+        for target in targets:
+            _log(f"installing {app_wheels[-1].name} and its dependencies for {target}")
+            roots[target] = _android_python.build_root(
+                [str(app_wheels[-1])],
+                project.target / "android" / target,
+                android.ABIS[target],
+                env=env,
+                config=_android_python.settings(project.root),
+                release=release,
+                wheels=[*args.wheels, android.CACHE / "wheels"],
+                pytauri_src=src,
+            )
+    native = android.find_native(next(iter(roots.values())))
+    if native:
+        _log("Kotlin plugins: " + ", ".join(p.name for p in native))
+    host = android.sync_host(
+        project.root, project.tauri_dir, project.app, pytauri_src=src, native=native
+    )
+    out = android.build_host(
+        host,
+        roots,
+        env=env,
+        release=release,
+        aab=aab,
+        test_key=args.android_command == "run",
+    )
+    _log(f"built {out} ({out.stat().st_size / 1e6:.0f} MB)")
+    return out
+
+
+_LOGCAT_LINE = re.compile(r"^([A-Z])/([^(]+?)\s*\(\s*\d+\): ?(.*)$")
+
+
+def _android_logs(
+    device: android.Device, on_exit: Callable[[int], None] | None = None
+) -> subprocess.Popen[Any]:
+    """Print the app's logs from a thread; `on_exit(code)` when its Python side ends."""
+    device.run("logcat", "-c", check=False)  # not the logs of the previous run
+    # not in the terminal's process group: Ctrl+C must not cut the last logs
+    proc = _spawn(
+        device.logcat(),
+        Path.cwd(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+    def follow() -> None:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            match = _LOGCAT_LINE.match(line.rstrip("\n"))
+            if match is None:
+                continue  # "--------- beginning of main"
+            level, tag, message = match.groups()
+            if tag == "python":
+                print(message, file=sys.stderr, flush=True)
+            else:
+                print(f"{level}/{tag}: {message}", file=sys.stderr, flush=True)
+            ended = re.match(r"python exited with (-?\d+)", message)
+            if tag == "pytauri" and ended and on_exit is not None:
+                on_exit(int(ended.group(1)))
+
+    threading.Thread(target=follow, daemon=True).start()
+    return proc
+
+
+def _android_package_dir(project: Project) -> Path:
+    """The directory of the app's Python package, which `android dev` copies."""
+    package = project.app.partition(":")[0].split(".")[0]
+    for d in (project.tauri_dir, *project.tauri_dir.parents):
+        if d.name == package:
+            return d
+    raise CliError(f"app.toml must be inside the package `{package}` for `android dev`")
+
+
+def _android_ensure_apk(
+    project: Project,
+    args: argparse.Namespace,
+    src: Path | None,
+    device: android.Device,
+    *,
+    rebuild: bool = False,
+) -> None:
+    """Build and install the debug APK, unless the one on the device is up to date."""
+    stamp = project.target / "android" / f"dev-{device.serial}.json"
+
+    def current() -> list[str]:
+        fingerprint = android.build_fingerprint(
+            project.root, project.tauri_dir, args.wheels, src
+        )
+        return [fingerprint, device.installed_at()]
+
+    installed = json.loads(stamp.read_text("utf-8")) if stamp.is_file() else None
+    if not rebuild and installed == current():
+        _log("the installed APK is up to date")
+        return
+    out = _android_build(
+        project, args, src, [device.target()], release=False, aab=False
+    )
+    device.install(out)
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.write_text(json.dumps(current()), "utf-8")
+
+
+def _android_dev(  # noqa: C901, PLR0912, PLR0915
+    project: Project,
+    args: argparse.Namespace,
+    src: Path | None,
+    device: android.Device,
+) -> int:
+    """`android dev`: hot reload on the device, without building the APK again.
+
+    The page comes from the dev server of this computer, the Python code from
+    `files/dev` on the device, where the sources are copied at each change.
+    """
+    if project.dev_url is None:
+        raise CliError("`android dev` needs `build.devUrl` in app.toml")
+    port = urlsplit(project.dev_url).port
+    if port is None:
+        raise CliError(f"no port in devUrl {project.dev_url}")
+    package_dir = _android_package_dir(project)
+    _android_ensure_apk(project, args, src, device, rebuild=args.rebuild)
+
+    frontend = logs = None
+    ended = threading.Event()  # the app's Python side is over
+
+    def on_exit(code: int) -> None:
+        ended.set()
+        what = "app closed" if code == 0 else f"app crashed (exit code {code})"
+        _log(f"{what}: save a file to start it again, Ctrl+C to stop")
+
+    def on_sigterm(_signum: int, _frame: object) -> None:
+        raise KeyboardInterrupt  # run the cleanup below
+
+    env = {
+        "PYTAURI_NEXT_APP": project.app,
+        "PYTAURI_NEXT_DEV_URL": project.dev_url,
+        "PYTAURI_NEXT_DEV": "1",
+    }
+
+    def start() -> None:
+        device.stop()
+        android.push_dev(device, package_dir, env)
+        ended.clear()
+        device.restart()
+
+    signal.signal(signal.SIGTERM, on_sigterm)
+    try:
+        if project.ts_client is not None and gen_ts(project) != 0:
+            _log("warning: the TypeScript client was not generated")
+        if project.before_dev is not None:
+            _free_dev_port(project.dev_url)
+            _log(f"running `{project.before_dev.script}` in {project.before_dev.cwd}")
+            frontend = _spawn(project.before_dev.script, project.before_dev.cwd)
+        _log(f"waiting for {project.dev_url}")
+        _wait_for_url(project.dev_url, frontend, timeout=120)
+        # `localhost:<port>` on the device is the dev server of this computer
+        device.run("reverse", f"tcp:{port}", f"tcp:{port}")
+        logs = _android_logs(device, on_exit)
+        start()
+        mode = "cold restart" if args.cold else "hot reload"
+        _log(f"started {device.package} on {device.serial}")
+        _log(f"watching {package_dir} ({mode} on .py, cold restart on app config)")
+
+        def interesting(_change: object, path: str) -> bool:
+            p = Path(path)
+            if "__pycache__" in p.parts:
+                return False
+            return (
+                p.suffix == ".py" or native(p) or is_config_file(p, project.tauri_dir)
+            )
+
+        def native(path: Path) -> bool:
+            return path.suffix == ".kt" or path.name == "plugin.toml"
+
+        for changes in watch(package_dir, watch_filter=interesting):
+            paths = sorted({Path(p) for _, p in changes})
+            if any(native(p) for p in paths):
+                _log("Kotlin changed: building the APK again")
+                try:
+                    _android_ensure_apk(project, args, src, device)
+                except (AndroidError, CliError) as e:
+                    _log(f"{e}: fix it and save again")
+                    continue
+            cold = args.cold or any(p.suffix != ".py" for p in paths)
+            if cold or ended.is_set() or not device.running():
+                _log("restarting: " + ", ".join(p.name for p in paths))
+                start()
+            else:
+                android.push_changes(device, package_dir, paths)
+            if project.ts_client is not None and gen_ts(project) != 0:
+                _log("the TypeScript client was not updated")
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        if logs is not None:  # started: the app runs what is in its APK again
+            device.stop()
+            device.end_dev()
+            device.run("reverse", "--remove", f"tcp:{port}", check=False)
+        _stop(logs)
+        _stop(frontend)
 
 
 def _capability_command(tauri_dir: Path, args: argparse.Namespace) -> int:

@@ -1,0 +1,566 @@
+"""The Python side of an Android app: CPython, the packages, and the archive in the APK.
+
+Packages are resolved by uv for Android (`sys_platform == "android"`), as wheels: from
+PyPI, the `index-urls` of `[tool.pytauri-next.android]`, and a local cache. A package
+without an Android wheel is built from its source, once: pure Python on this computer,
+Rust with maturin, C with cibuildwheel.
+"""
+
+from __future__ import annotations
+
+import base64
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib  # pyright: ignore[reportMissingImports]
+
+PYTHON = "3.14"
+CPYTHON = "3.14.9"
+"""The official CPython for Android (python.org) embedded in the app."""
+API = 24
+"""Android 7: the oldest version CPython 3.14 supports."""
+CACHE = Path(
+    os.environ.get("PYTAURI_ANDROID_CACHE", Path.home() / ".cache" / "pytauri-android")
+)
+"""Downloads, wheels built from source, and the Rust build of the hosts."""
+MATURIN = "maturin>=1.9,<2"
+CIBUILDWHEEL = "cibuildwheel>=4,<5"
+
+
+class AndroidError(Exception):
+    """A step of the Android pipeline failed; the message says which."""
+
+
+@dataclass(frozen=True)
+class Abi:
+    """A processor architecture. CPython 3.14 has no 32-bit version for Android."""
+
+    name: str
+    """Android's: the directory in `lib/`."""
+    target: str
+    """tauri-cli's `--target`."""
+
+    @property
+    def triple(self) -> str:
+        """Rust's and Clang's."""
+        return f"{self.target}-linux-android"
+
+    @property
+    def tag(self) -> str:
+        """The platform tag of its wheels."""
+        return f"android_{API}_{self.name.replace('-', '_')}"
+
+
+ABIS = {
+    "aarch64": Abi("arm64-v8a", "aarch64"),  # phones, emulators on Apple Silicon
+    "x86_64": Abi("x86_64", "x86_64"),  # emulators on Intel/AMD, ChromeOS
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    """`[tool.pytauri-next.android]` in `pyproject.toml`."""
+
+    index_urls: list[str] = field(default_factory=list)
+    """More package indexes with Android wheels, e.g. `https://pypi.flet.dev`."""
+    exclude: list[str] = field(default_factory=list)
+    """Files left out of the app: patterns relative to `site-packages`."""
+    sources: bool = False
+    """Release builds: keep the `.py` files, not only their bytecode."""
+    edge_to_edge: bool = False
+    """Draw the page under the system bars (games); it then leaves room itself, with
+    `env(safe-area-inset-top)` in its CSS."""
+
+
+def settings(root: Path) -> Settings:
+    """Read `[tool.pytauri-next.android]` of the project."""
+    data: dict[str, Any] = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))
+    table = data.get("tool", {}).get("pytauri-next", {}).get("android", {})
+    unknown = sorted(set(table) - {"index-urls", "exclude", "sources", "edge-to-edge"})
+    if unknown:
+        raise AndroidError(f"[tool.pytauri-next.android]: unknown settings {unknown}")
+    return Settings(
+        index_urls=[str(u) for u in table.get("index-urls", [])],
+        exclude=[str(p) for p in table.get("exclude", [])],
+        sources=bool(table.get("sources", False)),
+        edge_to_edge=bool(table.get("edge-to-edge", False)),
+    )
+
+
+# --- tools ----------------------------------------------------------------------
+
+
+def _uv() -> str:
+    uv = shutil.which("uv")
+    if uv is None:
+        raise AndroidError("uv is needed: https://docs.astral.sh/uv/")
+    return uv
+
+
+def host_python() -> str:
+    """CPython 3.14 of this computer: its bytecode is the one of the app's Python."""
+    find = [_uv(), "python", "find", "--no-project", f"{PYTHON}+gil"]
+    found = subprocess.run(find, capture_output=True, text=True, check=False)
+    if found.returncode != 0:
+        subprocess.run([_uv(), "python", "install", PYTHON], check=False)
+        found = subprocess.run(find, capture_output=True, text=True, check=False)
+    if found.returncode != 0:
+        raise AndroidError(f"no Python {PYTHON} on this computer: {found.stderr}")
+    return found.stdout.strip()
+
+
+def python_prefix(abi: Abi, version: str = CPYTHON) -> Path:
+    """The official CPython for Android, downloaded once into the cache.
+
+    Returns its `prefix/` dir: `lib/python3.14/`, `lib/libpython3.14.so`, `include/`.
+    """
+    name = f"python-{version}-{abi.triple}"
+    prefix = CACHE / name / "prefix"
+    libpython = prefix / "lib" / f"libpython{PYTHON}.so"
+    if libpython.is_file():
+        return prefix
+    CACHE.mkdir(parents=True, exist_ok=True)
+    archive = CACHE / f"{name}.tar.gz"
+    url = f"https://www.python.org/ftp/python/{version}/{name}.tar.gz"
+    print(f"[android] downloading {url}")
+    urllib.request.urlretrieve(url, archive)
+    with tarfile.open(archive) as tar:
+        tar.extractall(CACHE / name, filter="data")
+    archive.unlink()
+    if not libpython.is_file():
+        raise AndroidError(f"unexpected layout in {url}")
+    return prefix
+
+
+def ndk_bin(ndk: Path) -> Path:
+    """The NDK's tools for this computer (there is one build of it per system)."""
+    found = sorted((ndk / "toolchains" / "llvm" / "prebuilt").glob("*/bin"))
+    if not found:
+        raise AndroidError(f"no toolchain in the NDK {ndk}")
+    return found[0]
+
+
+def cross_env(env: dict[str, str], abi: Abi, prefix: Path) -> dict[str, str]:
+    """`env` with what cargo, cc and pyo3 need to compile for `abi`."""
+    tools = ndk_bin(Path(env["NDK_HOME"]))
+    suffix = ".cmd" if sys.platform == "win32" else ""
+    clang = str(tools / f"{abi.triple}{API}-clang{suffix}")
+    exe = ".exe" if sys.platform == "win32" else ""
+    triple = abi.triple.replace("-", "_")
+    return {
+        **env,
+        "PYO3_CROSS_LIB_DIR": str(prefix / "lib"),
+        "PYO3_CROSS_PYTHON_VERSION": PYTHON,
+        "ANDROID_API_LEVEL": str(API),
+        f"CC_{triple}": clang,
+        f"AR_{triple}": str(tools / f"llvm-ar{exe}"),
+        f"CARGO_TARGET_{triple.upper()}_LINKER": clang,
+    }
+
+
+def pyo3_env(env: dict[str, str], abis: list[Abi]) -> dict[str, str]:
+    """`env` for the build of the host: one cargo environment for all the `abis`.
+
+    pyo3 has a single directory for the settings of Python (one file per architecture)
+    and its library, which it would link for all: `pytauri-wheel/build.rs` adds the
+    directory of each library.
+    """
+    settings_dir = CACHE / f"python-{CPYTHON}-settings" / f"python{PYTHON}"
+    settings_dir.mkdir(parents=True, exist_ok=True)
+    env = {
+        **env,
+        "PYO3_CROSS_LIB_DIR": str(settings_dir.parent),
+        "PYO3_CROSS_PYTHON_VERSION": PYTHON,
+    }
+    for abi in abis:
+        lib = python_prefix(abi) / "lib"
+        for path in (lib / f"python{PYTHON}").glob("_sysconfigdata_*.py"):
+            shutil.copy2(path, settings_dir / path.name)
+        env[f"PYTAURI_ANDROID_PYTHON_LIB_{abi.target}"] = str(lib)
+    return env
+
+
+# --- wheels ---------------------------------------------------------------------
+
+
+def _record(files: dict[str, bytes], dist_info: str) -> bytes:
+    lines = [
+        f"{name},sha256={base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b'=').decode()},{len(data)}"
+        for name, data in files.items()
+    ]
+    return ("\n".join([*lines, f"{dist_info}/RECORD,,"]) + "\n").encode()
+
+
+def pytauri_wheel(out: Path, abi: Abi, src: Path | None) -> Path:
+    """The Python side of `pytauri-next-wheel`: its native module is in the host.
+
+    From the checkout `src`, else from the wheel published for this computer.
+    """
+    files: dict[str, bytes] = {}
+    if src is not None:
+        project = src / "python" / "pytauri-wheel"
+        meta = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))["project"]
+        version = str(meta["version"])
+        dist_info = f"pytauri_next_wheel-{version}.dist-info"
+        package = project / "python" / "pytauri_wheel"
+        for path in sorted(package.rglob("*")):
+            if path.suffix in (".py", ".typed", ".pyi"):
+                name = f"pytauri_wheel/{path.relative_to(package).as_posix()}"
+                files[name] = path.read_bytes()
+        lines = [
+            "Metadata-Version: 2.1",
+            f"Name: {meta['name']}",
+            f"Version: {version}",
+            f"Requires-Python: {meta['requires-python']}",
+            *(f"Requires-Dist: {d}" for d in meta["dependencies"]),
+        ]
+        files[f"{dist_info}/METADATA"] = ("\n".join(lines) + "\n").encode()
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            cmd = [_uv(), "tool", "run", "pip", "download", "--no-deps", "-d", tmp]
+            _run([*cmd, "--only-binary=:all:", "pytauri-next-wheel"])
+            with zipfile.ZipFile(next(Path(tmp).glob("*.whl"))) as z:
+                names = [
+                    n
+                    for n in z.namelist()
+                    if not n.endswith((".so", ".pyd", "/RECORD", "/WHEEL"))
+                ]
+                files = {n: z.read(n) for n in names}
+        dist_info = next(n for n in files if n.endswith("/METADATA")).split("/")[0]
+        version = dist_info.split("-")[1]
+    tag = f"cp314-cp314-{abi.tag}"
+    files[f"{dist_info}/WHEEL"] = (
+        f"Wheel-Version: 1.0\nGenerator: pytauri-next\nRoot-Is-Purelib: false\nTag: {tag}\n"
+    ).encode()
+    files[f"{dist_info}/RECORD"] = _record(files, dist_info)
+    out.mkdir(parents=True, exist_ok=True)
+    wheel = out / f"pytauri_next_wheel-{version}-{tag}.whl"
+    with zipfile.ZipFile(wheel, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return wheel
+
+
+def _run(cmd: list[str], **kw: Any) -> None:
+    result = subprocess.run(cmd, check=False, **kw)
+    if result.returncode != 0:
+        raise AndroidError(
+            f"`{' '.join(cmd[:6])}` failed with exit code {result.returncode}"
+        )
+
+
+def _sdist(name: str, version: str, into: Path) -> Path:
+    """Download and unpack the source of a package; returns its directory."""
+    url = f"https://pypi.org/pypi/{name}/{version}/json"
+    with urllib.request.urlopen(url) as r:
+        urls = json.load(r)["urls"]
+    sdist = next((u for u in urls if u["packagetype"] == "sdist"), None)
+    if sdist is None:
+        raise AndroidError(
+            f"{name} {version} has neither a wheel for Android nor its source on PyPI"
+        )
+    archive = into / sdist["filename"]
+    urllib.request.urlretrieve(sdist["url"], archive)
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != sdist["digests"]["sha256"]:
+        raise AndroidError(f"{sdist['url']}: wrong checksum")
+    with tarfile.open(archive) as tar:
+        tar.extractall(into / "src", filter="data")
+    return next(p for p in (into / "src").iterdir() if p.is_dir())
+
+
+def build_wheel(
+    name: str, version: str, abi: Abi, env: dict[str, str], out: Path | None = None
+) -> Path:
+    """Build a package from its source, for Android; returns the wheel, in the cache."""
+    out = out or CACHE / "wheels"
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="pytauri-android-") as tmp:
+        src = _sdist(name, version, Path(tmp))
+        pyproject = src / "pyproject.toml"
+        text = pyproject.read_text("utf-8") if pyproject.is_file() else ""
+        backend = str(tomllib.loads(text).get("build-system", {}).get("build-backend"))
+        built = Path(tmp) / "out"
+        if backend.startswith("maturin"):
+            print(f"[android] compiling {name} {version} (Rust) for {abi.name}")
+            _run(
+                [
+                    *(_uv(), "tool", "run", MATURIN, "build", "--release"),
+                    *("--target", abi.triple, "-i", f"python{PYTHON}"),
+                    *("--out", str(built)),
+                ],
+                cwd=src,
+                env=cross_env(env, abi, python_prefix(abi)),
+            )
+        else:
+            # pure Python: the wheel of this computer is the one of Android
+            print(f"[android] building {name} {version}")
+            pure = [_uv(), "build", "--wheel", "-q", "--python", host_python()]
+            subprocess.run([*pure, "-o", str(built), str(src)], check=False)
+            if not list(built.glob("*-none-any.whl")):
+                shutil.rmtree(built, ignore_errors=True)
+                arch = abi.name.replace("-", "_")
+                print(f"[android] compiling {name} {version} (C) for {abi.name}")
+                _run(
+                    [
+                        *(_uv(), "tool", "run", CIBUILDWHEEL, "--platform", "android"),
+                        *("--archs", arch, "--output-dir", str(built), str(src)),
+                    ],
+                    env={**env, "CIBW_BUILD": f"cp314-android_{arch}"},
+                )
+        wheel = next(built.glob("*.whl"), None)
+        if wheel is None:
+            raise AndroidError(f"building {name} {version} made no wheel")
+        return Path(shutil.copy2(wheel, out / wheel.name))
+
+
+_MISSING = re.compile(r"Wheels are required for `([\w.-]+)`")
+_PIN = re.compile(r"^([\w.-]+)(?:\[[^\]]*\])?==([^\s;]+)", re.MULTILINE)
+
+
+def install(
+    requirements: list[str],
+    site: Path,
+    abi: Abi,
+    *,
+    env: dict[str, str],
+    wheels: list[Path],
+    index_urls: list[str],
+) -> None:
+    """Install `requirements` for Android into `site`, building the missing wheels."""
+    python = host_python()
+    platform = [
+        *("--python-platform", abi.triple, "--python-version", PYTHON),
+        *(arg for url in index_urls for arg in ("--extra-index-url", url)),
+        # an index of Android wheels may be late on PyPI: take the best of both
+        *("--index-strategy", "unsafe-best-match"),
+        *(arg for d in wheels if d.is_dir() for arg in ("--find-links", str(d))),
+    ]
+    cmd = [_uv(), "pip", "install", "--python", python, "--target", str(site)]
+    uv_env = {**env, "ANDROID_API_LEVEL": str(API)}
+    pins: dict[str, str] | None = None
+    tried: set[str] = set()
+    while True:
+        result = subprocess.run(
+            [*cmd, *platform, "--only-binary", ":all:", *requirements],
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            env=uv_env,
+        )
+        if result.returncode == 0:
+            print(result.stderr, file=sys.stderr, end="")
+            return
+        missing = [
+            n for n in map(_normal, _MISSING.findall(result.stderr)) if n not in tried
+        ]
+        if not missing:
+            print(result.stderr, file=sys.stderr, end="")
+            raise AndroidError(
+                "could not install the dependencies for Android (see above). Wheels of "
+                "many packages are on https://pypi.flet.dev: add it to `index-urls` in "
+                "[tool.pytauri-next.android]"
+            )
+        if pins is None:  # the versions wanted, whatever their wheels
+            pins = _resolve(requirements, python, platform, uv_env)
+        # the first hint is the package without wheel, the next ones depend on it
+        name = next((n for n in missing if n in pins), missing[0])
+        tried.add(name)
+        if name not in pins:
+            continue
+        print(f"[android] {name} {pins[name]} has no wheel for {abi.name}")
+        build_wheel(name, pins[name], abi, env)
+
+
+def _normal(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _resolve(
+    requirements: list[str], python: str, platform: list[str], env: dict[str, str]
+) -> dict[str, str]:
+    """The versions uv chooses when packages may be built from source."""
+    result = subprocess.run(
+        [_uv(), "pip", "compile", "-q", "--python", python, *platform, "-"],
+        input="\n".join(requirements),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        env=env,
+    )
+    if result.returncode != 0:
+        print(result.stderr, file=sys.stderr, end="")
+        raise AndroidError("could not resolve the dependencies for Android")
+    return {_normal(name): version for name, version in _PIN.findall(result.stdout)}
+
+
+# --- the Python root ------------------------------------------------------------
+
+# not needed by an app (same list as the desktop bundles)
+_STDLIB_SKIP = frozenset(
+    {
+        *("test", "idlelib", "tkinter", "turtledemo", "ensurepip", "lib2to3"),
+        *("__pycache__", "pydoc_data", "turtle.py", "site-packages"),
+    }
+)
+_DYNLOAD_SKIP = ("_test", "_xxtestfuzz", "_tkinter", "xxlimited", "_ctypes_test")
+# never imported by a running app: test suites, type stubs, C/Cython sources
+_SITE_SKIP_DIRS = frozenset({"tests", "test", "__pycache__", "bin", "include"})
+_SITE_SKIP_FILES = (
+    *(".pyi", ".pyx", ".pxd", ".pxi", ".c", ".cpp", ".cc", ".h", ".hpp"),
+    *(".a", ".la", ".pc", ".cmake", "py.typed"),
+)
+
+
+def _copy_stdlib(prefix: Path, dest: Path) -> None:
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        skip = {n for n in names if n in _STDLIB_SKIP or n.startswith("config-")}
+        if Path(directory).name == "lib-dynload":
+            skip |= {n for n in names if n.startswith(_DYNLOAD_SKIP)}
+        return skip
+
+    lib = prefix / "lib"
+    shutil.copytree(
+        lib / f"python{PYTHON}", dest / "lib" / f"python{PYTHON}", ignore=ignore
+    )
+    for so in [lib / f"libpython{PYTHON}.so", *lib.glob("lib*_python.so")]:
+        shutil.copy2(so, dest / "lib" / so.name)
+
+
+def prune(site: Path, exclude: list[str]) -> None:
+    """Remove what packages ship but an app never loads, and the `exclude` patterns."""
+    for path in sorted(site.rglob("*"), reverse=True):  # children first
+        rel = path.relative_to(site)
+        depth = len(rel.parts)
+        excluded = any(fnmatch.fnmatch(rel.as_posix(), p) for p in exclude)
+        if path.is_dir():
+            # `include/`, `bin/`: only the top ones, an app may have a package `x.bin`
+            unused = path.name in _SITE_SKIP_DIRS and (
+                path.name not in ("bin", "include") or depth == 1
+            )
+            if unused or excluded:
+                shutil.rmtree(path)
+        elif excluded or (path.name.endswith(_SITE_SKIP_FILES) and depth > 1):
+            if ".dist-info" not in rel.parts[0] or excluded:
+                path.unlink()
+
+
+def _move_shared_libs(site: Path, lib: Path) -> None:
+    """`opt/lib/*.so` (wheels of pypi.flet.dev): libraries for the Android linker."""
+    opt = site / "opt"
+    for so in sorted(opt.rglob("*.so")):
+        shutil.move(so, lib / so.name)
+    shutil.rmtree(opt, ignore_errors=True)
+
+
+def strip(files: list[Path], ndk: Path) -> None:
+    """Remove the symbols and debug information of native libraries."""
+    exe = ".exe" if sys.platform == "win32" else ""
+    tool = str(ndk_bin(ndk) / f"llvm-strip{exe}")
+    for start in range(0, len(files), 100):  # the command line has a maximum length
+        chunk = files[start : start + 100]
+        _run([tool, "--strip-unneeded", *map(str, chunk)])
+
+
+def compile_bytecode(root: Path, *, sources: bool) -> None:
+    """Compile every module, so that no start of the app has to.
+
+    Without `sources`, each module is shipped once, as a `.pyc` in place of its `.py`:
+    about half the size. Tracebacks then show line numbers, but not the lines.
+    """
+    cmd = [host_python(), "-I", "-m", "compileall", "-q", "-j0"]
+    # not checked against the source at import: extraction changes its date
+    cmd += ["--invalidation-mode", "unchecked-hash", "-s", str(root)]
+    # exit code 1: some package ships a file that is not for this Python
+    subprocess.run([*cmd, *([] if sources else ["-b"]), str(root)], check=False)
+    if not sources:
+        for path in root.rglob("*.py"):
+            if path.with_suffix(".pyc").is_file():
+                path.unlink()
+
+
+def build_root(
+    requirements: list[str],
+    out: Path,
+    abi: Abi,
+    *,
+    env: dict[str, str],
+    config: Settings,
+    release: bool,
+    wheels: list[Path],
+    pytauri_src: Path | None = None,
+) -> Path:
+    """The Python root of the APK for `abi`: stdlib, packages, app, all compiled.
+
+    `lib/*.so` are libraries for the Android linker; the rest is one archive.
+    """
+    if out.exists():
+        shutil.rmtree(out)
+    _copy_stdlib(python_prefix(abi), out)
+    lib = out / "lib"
+    site = lib / f"python{PYTHON}" / "site-packages"
+    local = out.parent / f"wheels-{abi.name}"
+    # by its path: another one of the same version may be in a cache
+    ours = pytauri_wheel(local, abi, pytauri_src)
+    install(
+        [*requirements, str(ours)],
+        site,
+        abi,
+        env=env,
+        wheels=wheels,
+        index_urls=config.index_urls,
+    )
+    if pytauri_src is not None:  # the sources the host is built from
+        for package in ("pytauri", "pytauri_plugins", "pytauri_utils"):
+            shutil.rmtree(site / package, ignore_errors=True)
+            shutil.copytree(
+                pytauri_src / "python" / "pytauri" / "src" / package, site / package
+            )
+    _move_shared_libs(site, lib)
+    prune(site, config.exclude)
+    if release:
+        strip(sorted(out.rglob("*.so")), Path(env["NDK_HOME"]))
+    compile_bytecode(lib / f"python{PYTHON}", sources=config.sources or not release)
+    return out
+
+
+def stage(root: Path, abi: Abi, jni_libs: Path) -> None:
+    """Put a Python root in the Gradle project, all of it as "libraries" of `abi`.
+
+    Google Play then only sends a device the root of its architecture.
+    """
+    dest = jni_libs / abi.name
+    dest.mkdir(parents=True, exist_ok=True)
+    lib = root / "lib"
+    keep = {"libpyroot.so"}
+    for so in sorted(lib.glob("*.so")):
+        shutil.copy2(so, dest / so.name)
+        keep.add(so.name)
+    archive = dest / "libpyroot.so"
+    # the dates are left out: the same files make the same archive
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and not (path.parent == lib and path.suffix == ".so"):
+                info = zipfile.ZipInfo(path.relative_to(root).as_posix())
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, path.read_bytes(), compresslevel=9)
+    for old in dest.glob("*.so"):  # of a package that is gone; the host is a link
+        if old.name not in keep and not old.is_symlink():
+            old.unlink()

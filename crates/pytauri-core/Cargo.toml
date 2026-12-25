@@ -26,6 +26,8 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 tauri = { workspace = true, features = ["wry", "tray-icon"] }
+# `InvokeBody::Json` holds a `serde_json::Value` (byte arrays of the Android IPC)
+serde_json = { workspace = true }
 # tauri plugins
 tauri-plugin-notification = { workspace = true, optional = true }
 tauri-plugin-dialog = { workspace = true, optional = true }

@@ -1,0 +1,4 @@
+# Compiled into the Android app by `pytauri-next android`; called from Python with
+# `AndroidPlugin("media")`
+name = "media"
+class = "com.example.videodownloader.MediaPlugin"

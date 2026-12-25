@@ -47,7 +47,9 @@ export async function pyInvoke<T>(
 
     return await invoke(PY_INVOKE_TAURI_CMD, bodyEncoded, {
         ...options,
-        headers,
+        // a plain object: on Android the IPC goes through `postMessage` as JSON,
+        // where a `Headers` object would be sent as `{}`
+        headers: Object.fromEntries(headers.entries()),
     });
 }
 
