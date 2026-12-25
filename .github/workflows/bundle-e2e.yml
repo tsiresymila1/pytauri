@@ -62,6 +62,8 @@ jobs:
       - name: Update signing key, updater artifacts on
         working-directory: ${{ runner.temp }}/e2e-app
         run: |
+          # the CLI is this checkout's: before its release, that version is not on PyPI yet
+          uv run --no-project python -c "import pathlib, re; p = pathlib.Path('pyproject.toml'); p.write_text(re.sub(r'\"pytauri-next-cli >= [0-9.]+\"', '\"pytauri-next-cli\"', p.read_text('utf-8')), 'utf-8')"
           # a release published minutes ago may not be on PyPI's index yet
           for i in 1 2 3 4 5 6; do uv sync --refresh && break; sleep 30; done
           uv run --with "$CLI" pytauri-next signer generate -w "$RUNNER_TEMP/upd.key" --ci
