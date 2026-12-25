@@ -101,7 +101,10 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           uvx --from "$CLI" pytauri-next new app -m npm -t vanilla-ts --identifier com.example.app -y
-          cd app && npm install && uv sync
+          cd app && npm install
+          # before a release, the version the template asks for is not on PyPI yet
+          sed -i.bak 's/"pytauri-next-wheel >= [0-9.]*"/"pytauri-next-wheel"/' pyproject.toml
+          uv sync
           # this checkout, for the computer too: only the Python side, `gen-ts` imports the app
           site=$(uv run python -c "import pytauri_wheel, pathlib; print(pathlib.Path(pytauri_wheel.__file__).parent.as_posix())")
           cp -R "$PYTAURI_NEXT_SRC"/python/pytauri-wheel/python/pytauri_wheel/. "$site"/
