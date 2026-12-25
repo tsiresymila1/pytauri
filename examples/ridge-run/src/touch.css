@@ -30,7 +30,7 @@
 #pads button svg {
   width: 24px;
 }
-#pads button.on {
+#pads button.on:not(.pedal) {
   background: var(--signal);
   color: #17191c;
 }
