@@ -56,6 +56,10 @@ jobs:
         with:
           tool: tauri-cli
 
+      # `gen-ts` imports the app, with the wheel of this computer
+      - uses: ./.github/actions/setup-sys-deps
+        if: runner.os == 'Linux'
+
       - name: Create a project
         working-directory: ${{ runner.temp }}
         run: |

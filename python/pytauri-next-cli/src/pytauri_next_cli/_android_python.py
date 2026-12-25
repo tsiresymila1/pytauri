@@ -344,12 +344,19 @@ def install(
 ) -> None:
     """Install `requirements` for Android into `site`, building the missing wheels."""
     python = host_python()
+    built = CACHE / "wheels"
+    built.mkdir(parents=True, exist_ok=True)  # uv refuses a missing directory
     platform = [
         *("--python-platform", abi.triple, "--python-version", PYTHON),
         *(arg for url in index_urls for arg in ("--extra-index-url", url)),
         # an index of Android wheels may be late on PyPI: take the best of both
         *("--index-strategy", "unsafe-best-match"),
-        *(arg for d in wheels if d.is_dir() for arg in ("--find-links", str(d))),
+        *(
+            arg
+            for d in dict.fromkeys([*wheels, built])
+            if d.is_dir()
+            for arg in ("--find-links", str(d))
+        ),
     ]
     cmd = [_uv(), "pip", "install", "--python", python, "--target", str(site)]
     uv_env = {**env, "ANDROID_API_LEVEL": str(API)}

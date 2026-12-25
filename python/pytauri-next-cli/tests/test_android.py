@@ -3,6 +3,7 @@
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tarfile
 import threading
@@ -377,3 +378,25 @@ def test_settings_reject_a_typo(tmp_path: Path) -> None:
     pyproject.write_text('[tool.pytauri-next.android]\nindex-url = "x"\n', "utf-8")
     with pytest.raises(android.AndroidError, match="index-url"):
         _android_python.settings(tmp_path)
+
+
+def test_a_built_wheel_is_found_with_an_empty_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first build on a computer: the cache does not exist before the first wheel."""
+    cache = tmp_path / "cache"
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(_android_python, "CACHE", cache)
+    monkeypatch.setattr(_android_python, "host_python", lambda: "python")
+    monkeypatch.setattr(_android_python, "_uv", lambda: "uv")
+    monkeypatch.setattr(_android_python.subprocess, "run", run)
+    abi = next(iter(_android_python.ABIS.values()))
+    _android_python.install(
+        ["x"], tmp_path / "site", abi, env={}, wheels=[], index_urls=[]
+    )
+    assert str(cache / "wheels") in calls[0]
