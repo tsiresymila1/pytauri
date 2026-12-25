@@ -31,6 +31,8 @@ env:
   # the wheels of this checkout, not those of PyPI
   PYTAURI_NEXT_SRC: ${{ github.workspace }}
   CLI: ${{ github.workspace }}/python/pytauri-next-cli
+  # `uv run` would put the published wheel back
+  UV_NO_SYNC: "1"
 
 jobs:
   wheels:
@@ -98,6 +100,23 @@ jobs:
         run: |
           uvx --from "$CLI" pytauri-next new app -m npm -t vanilla-ts --identifier com.example.app -y
           cd app && npm install && uv sync
+          # this checkout, for the computer too: only the Python side, `gen-ts` imports the app
+          site=$(uv run python -c "import pytauri_wheel, pathlib; print(pathlib.Path(pytauri_wheel.__file__).parent.as_posix())")
+          cp -R "$PYTAURI_NEXT_SRC"/python/pytauri-wheel/python/pytauri_wheel/. "$site"/
+          uv run python - <<'EOF'
+          import os, pathlib, sys, tomllib
+          from importlib.metadata import distribution
+          group = "pytauri_next.plugins"
+          project = pathlib.Path(os.environ["PYTAURI_NEXT_SRC"], "python/pytauri-wheel/pyproject.toml")
+          plugins = tomllib.loads(project.read_text("utf-8"))["project"]["entry-points"][group]
+          path = next(f for f in distribution("pytauri-next-wheel").files if f.name == "entry_points.txt").locate()
+          text = pathlib.Path(path).read_text("utf-8").split(f"[{group}]")[0]
+          pathlib.Path(path).write_text(text + f"\n[{group}]\n" + "".join(f"{k} = {v}\n" for k, v in plugins.items()), "utf-8")
+          EOF
+          cp "$PYTAURI_NEXT_SRC/.github/e2e/android_app.py" src-python/app/__init__.py
+          printf '\n[plugins.%s]\n' background device notification sensors >> src-python/app/app.toml
+          echo 'document.body.textContent = "ready"; import("./client/apiClient").then((api) => api.greet({ name: "CI" }));' > src/main.ts
+          sed -i.bak 's/^dev = .*/dev = ["pytauri-next-cli"]/' pyproject.toml
 
       - name: Build a signed release, for both architectures
         working-directory: ${{ runner.temp }}/app
@@ -126,21 +145,7 @@ jobs:
           working-directory: ${{ runner.temp }}/app
           script: |
             uv run --with "$CLI" pytauri-next android run --release --no-logs
-            sleep 20
-            # Android creates the activity again: opened again, then the style of the bars
-            adb shell input keyevent BACK
-            sleep 5
-            adb shell am start -n com.example.app/pytauri.host.MainActivity
-            sleep 15
-            adb shell cmd overlay enable --user 0 com.android.internal.systemui.navbar.threebutton
-            sleep 20
-            adb logcat -d -v time > full.txt
-            adb logcat -d -b crash | tail -80
-            adb logcat -d -v brief python:V pytauri:V AndroidRuntime:E '*:S' | tee log.txt
-            adb exec-out screencap -p > screen.png
-            grep -q "Python started" log.txt
-            ! grep -q "failed\|Traceback\|FATAL" log.txt
-            adb shell pidof com.example.app
+            bash "$PYTAURI_NEXT_SRC/.github/e2e/android.sh"
 
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Linux'

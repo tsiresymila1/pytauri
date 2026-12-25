@@ -1,0 +1,4 @@
+name = "pytauri-camera"
+class = "pytauri.camera.CameraPlugin"
+enabled-by = "camera"
+features = ["android.hardware.camera.any"]

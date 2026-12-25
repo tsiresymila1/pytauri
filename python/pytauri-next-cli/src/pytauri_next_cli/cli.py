@@ -1603,7 +1603,9 @@ def _android_build(
             wheels=[*args.wheels, android.CACHE / "wheels"],
             pytauri_src=src,
         )
-    native = android.find_native(next(iter(roots.values())))
+    native = android.find_native(
+        next(iter(roots.values())), android.app_config(project.tauri_dir)
+    )
     if native:
         _log("Kotlin plugins: " + ", ".join(p.name for p in native))
     host = android.sync_host(

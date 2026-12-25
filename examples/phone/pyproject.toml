@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The sensors and the camera of Android, from Python (pytauri-next example)"
 requires-python = ">=3.10"
 dependencies = [
-    "pytauri-next-wheel >= 0.9.17",  # brings pytauri-next
+    "pytauri-next-wheel >= 0.9.18",  # brings pytauri-next
     "pydantic >= 2",
     "anyio >= 4",
     "pillow >= 11",
@@ -14,7 +14,7 @@ dependencies = [
 phone = "phone:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.10", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
+dev = ["pytauri-next-cli >= 0.9.11", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
 
 [tool.pytauri-next]
 app = "phone:main"

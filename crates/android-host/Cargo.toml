@@ -26,6 +26,7 @@ tauri-runtime-wry = "=2.8.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 pyo3 = "=0.29.3"
+jni = "0.21"  # the version of tauri
 pytauri = { package = "pytauri-next", version = "0.9", features = ["standalone"] }
 pytauri-core = { package = "pytauri-next-core", version = "0.9" }
 # `pytauri_wheel.ext_mod`, with every plugin: `app.toml` enables them at run time

@@ -1,0 +1,4 @@
+name = "pytauri-sensors"
+class = "pytauri.sensors.SensorsPlugin"
+enabled-by = "sensors"
+features = ["android.hardware.sensor.accelerometer", "android.hardware.sensor.gyroscope"]

@@ -21,7 +21,7 @@ class {{class}}:
             """The battery level in percent; `None` on a computer."""
             if not IS_ANDROID:
                 return None
-            return (await _android.call("battery"))["level"]
+            return await _android.call("battery")
 
     def install(self, commands: Commands) -> None:
         """Add the commands to the app's `commands` (called by pytauri-next)."""

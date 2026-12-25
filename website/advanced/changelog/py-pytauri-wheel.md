@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [0.9.18]
+
+### Added
+
+- `pytauri_wheel.background`: services and periodic tasks that go on when the Android app is closed, in
+  a Python process of their own.
+- `pytauri_wheel.notifications`, `device`, `sensors`, `location`, `camera`, `biometric`: see
+  [Phone Features](https://pytauri-next.vercel.app/guide/phone).
+- Android: an error of Python at the start is shown, instead of an empty window.
+
+### Changed
+
+- BREAKING (Android, experimental): Kotlin plugins extend `pytauri.Plugin`, and no longer use Tauri's
+  classes. Commands return their answer, and do not run on the main thread.
+- BREAKING (Android, experimental): `AndroidPlugin.call(on_event=)` is replaced by `stream()` and
+  `listen()`; `request_permission()` takes the names of Android.
+- Android: Back leaves the app running; the page is ready about 15% sooner.
+
+### Fixed
+
+- Android: the link or the button that opens the app was lost if the app had to start again.
+
 ## [0.9.17]
 
 ### Added

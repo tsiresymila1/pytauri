@@ -27,6 +27,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import tomllib
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "pytauri-next-cli" / "src"))
 
@@ -34,6 +36,7 @@ from pytauri_next_cli import _android_python, android  # noqa: E402
 
 HOST = ROOT / "crates" / "android-host"
 OUT = ROOT / _android_python.SRC_WHEELS
+# of the activity; the API for the plugins is the package `pytauri`
 PACKAGE = android.ACTIVITY.rpartition(".")[0]
 PREFIX = "pytauri_wheel/_android"
 
@@ -108,8 +111,7 @@ def python_files() -> tuple[dict[str, bytes], str]:
                 if data is None:
                     continue
                 if name.startswith("python/pytauri_wheel/"):
-                    if name.endswith((".py", ".pyi", ".typed")):
-                        files[name.removeprefix("python/")] = data.read()
+                    files[name.removeprefix("python/")] = data.read()
                 elif name == "PKG-INFO":
                     files["METADATA"] = data.read()
     version = next(
@@ -119,6 +121,12 @@ def python_files() -> tuple[dict[str, bytes], str]:
     )
     info = f"pytauri_next_wheel-{version}.dist-info"
     files[f"{info}/METADATA"] = files.pop("METADATA")
+    # not the group `pytauri`: the native module is in the app itself
+    group = "pytauri_next.plugins"
+    text = (ROOT / "python/pytauri-wheel/pyproject.toml").read_text("utf-8")
+    plugins = tomllib.loads(text)["project"]["entry-points"][group]
+    entries = [f"[{group}]", *(f"{k} = {v}" for k, v in plugins.items()), ""]
+    files[f"{info}/entry_points.txt"] = "\n".join(entries).encode()
     return files, version
 
 
@@ -169,13 +177,19 @@ def main() -> None:
             + (
                 f"\n-keep class {PACKAGE}.TauriActivity {{\n"
                 "  public app.tauri.plugin.PluginManager getPluginManager();\n}\n"
+                # found by their names: by the native library, and from Python
+                "-keep class pytauri.** { *; }\n"
+                "-keep class * extends pytauri.Plugin { *; }\n"
             ).encode()
         )
         host = {
             "libpytauri_host.so": library,
             "proguard.pro": proguard,
             **{f"java/{name}": data for name, data in generated.items()},
-            **{f"java/{p.name}": p.read_bytes() for p in (HOST / "java").glob("*.kt")},
+            **{
+                p.relative_to(HOST).as_posix(): p.read_bytes()
+                for p in (HOST / "java").rglob("*.kt")
+            },
             **kotlin_modules(),
         }
         files = python | {f"{PREFIX}/{name}": data for name, data in host.items()}

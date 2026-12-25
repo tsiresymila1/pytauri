@@ -33,6 +33,7 @@ Key facts:
 - [Multiple Windows](https://pytauri-next.vercel.app/guide/multi-window): `[[app.windows]]`, `WebviewWindowBuilder.build`, capabilities per window, `emit_to`
 - [Files & Assets](https://pytauri-next.vercel.app/guide/files-assets): frontend assets, data files of the Python package, `convertFileSrc()` with `[app.security.assetProtocol]`
 - [Android](https://pytauri-next.vercel.app/guide/android): experimental; `pytauri-next android dev|run|build`, Android wheels, Kotlin plugins with `AndroidPlugin`
+- [Phone Features](https://pytauri-next.vercel.app/guide/phone): `notifications`, `background` (services, periodic tasks), `device`, `sensors`, `location`, `camera`, `biometric` of `pytauri_wheel`
 - [Security](https://pytauri-next.vercel.app/guide/security): CSP, which window calls which command (`[commands.windows]`), commands as an API, checklist before publishing
 - [Configuration](https://pytauri-next.vercel.app/guide/configuration): `app.toml`, capabilities, `[tool.pytauri-next]`
 - [TypeScript Client](https://pytauri-next.vercel.app/guide/typescript): `pytauri-next gen-ts`, `apiClient.ts`, `events.ts`

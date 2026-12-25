@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_{{SERVICE_TYPE}}" />
+    <application>
+        <service
+            android:name="pytauri.background.PythonService"
+            android:process=":python"
+            android:exported="false"
+            android:foregroundServiceType="{{service_type}}" />
+        <service
+            android:name="pytauri.background.PythonJob"
+            android:process=":python"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

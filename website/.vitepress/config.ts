@@ -27,6 +27,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: "Files & Assets", link: "/guide/files-assets" },
       { text: "3D & WebGPU", link: "/guide/3d-webgpu" },
       { text: "Android", link: "/guide/android" },
+      { text: "Phone Features", link: "/guide/phone" },
       { text: "Security", link: "/guide/security" },
       { text: "Configuration", link: "/guide/configuration" },
       { text: "TypeScript Client", link: "/guide/typescript" },

@@ -1,6 +1,6 @@
 [project]
 name = "pytauri-next-wheel"
-version = "0.9.17" # ❗ when bumping, remember to update workspace dependencies
+version = "0.9.18" # ❗ when bumping, remember to update workspace dependencies
 readme = "README.md"
 license = "Apache-2.0"
 authors = [
@@ -28,6 +28,15 @@ upstream = "https://github.com/pytauri/pytauri"
 # - "pytauri_wheel" -> `python/pytauri_wheel/`
 # - "ext_mod" -> `#[pyo3(name = "ext_mod")]` in rust
 ext_mod = "pytauri_wheel.ext_mod"
+
+# `[plugins.<name>]` of app.toml: the Kotlin side is in `python/pytauri_wheel/_plugins`
+[project.entry-points."pytauri_next.plugins"]
+background = "pytauri_wheel._mobile:Enabled"
+device = "pytauri_wheel._mobile:Enabled"
+sensors = "pytauri_wheel._mobile:Enabled"
+location = "pytauri_wheel._mobile:Enabled"
+camera = "pytauri_wheel._mobile:Enabled"
+biometric = "pytauri_wheel._mobile:Enabled"
 
 [build-system]
 requires = [

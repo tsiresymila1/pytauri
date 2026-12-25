@@ -286,6 +286,16 @@ def _single_instance() -> Plugin:
     return single_instance.init(on_second_instance)
 
 
+_app: Optional[AppHandle] = None
+
+
+def current_app() -> AppHandle:
+    """The app started by [run][pytauri_wheel.lib.run]; an error before."""
+    if _app is None:
+        raise RuntimeError("the app is not started")
+    return _app
+
+
 PLUGIN_ENTRY_POINTS = "pytauri_next.plugins"
 """Entry point group of Python plugins: `name = "module:factory"`, where `factory(**config)`
 returns a [pytauri_utils.plugin.Plugin][] (e.g. `store = "pytauri_utils.store:Store"`)."""
@@ -444,6 +454,8 @@ def _merge(target: Any, patch: Any) -> Any:
 
 # --- the app: `Commands` and `run` ---------------------------------------------
 
+from pytauri_wheel.android import IS_ANDROID  # noqa: E402
+
 _logger = logging.getLogger(__name__)
 
 Background = Callable[[AppHandle], Awaitable[Any]]
@@ -573,7 +585,13 @@ def run(  # noqa: C901, PLR0915
 
         allowed = _command_rules(load_app_config(commands.app_dir) or {})
 
+        first_call = IS_ANDROID  # logged there: what the user waits for
+
         def invoke_handler(invoke: Invoke) -> None:
+            nonlocal first_call
+            if first_call:
+                first_call = False
+                _logger.info("the page is ready, %d ms after the start", _uptime_ms())
             denied = _denied(allowed, invoke)
             if denied:
                 invoke.reject(denied)
@@ -589,6 +607,8 @@ def run(  # noqa: C901, PLR0915
             setup=on_setup,
         )
         handle = app.handle()
+        global _app
+        _app = handle
         future, scope = portal.start_task(_supervise, background, handle, lifespan)
         exit_code = 0  # `run_return` returns 0 whatever the code given to `exit`
 
@@ -660,6 +680,14 @@ def run(  # noqa: C901, PLR0915
                 "the event loop did not stop in time: tasks or commands that ignore "
                 "cancellation were abandoned"
             )
+
+
+def _uptime_ms() -> int:
+    """Since the start of this process, on Linux and Android."""
+    # after the name, which may have spaces: field 22, in clock ticks since the boot
+    fields = Path("/proc/self/stat").read_text().rpartition(")")[2].split()
+    started = int(fields[19]) / os.sysconf("SC_CLK_TCK")
+    return int((time.clock_gettime(time.CLOCK_BOOTTIME) - started) * 1000)  # type: ignore[attr-defined, unused-ignore]
 
 
 def _watch_event_loop(

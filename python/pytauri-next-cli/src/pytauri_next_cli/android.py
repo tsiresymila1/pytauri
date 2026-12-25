@@ -26,6 +26,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 from pytauri_next_cli._android_python import (
     ABIS,
@@ -310,6 +311,24 @@ def version_code(config: dict[str, Any]) -> int:
     return max(1, major * 1_000_000 + minor * 1000 + patch)
 
 
+def _upgrade(host: Path) -> None:
+    """Bring a project made by the version 0.9.10 of this CLI up to date."""
+    gradle = host / "app" / "build.gradle.kts"
+    text = gradle.read_text("utf-8")
+    if "pytauri.compress" not in text:
+        template = Path(__file__).parent / "templates" / "android-project"
+        new = (template / "app" / "build.gradle.kts").read_text("utf-8")
+        block = new[new.index("// the permissions and services of the plugins") :]
+        _write(gradle, text.replace(_APPLY, "").rstrip() + "\n" + block)
+    manifest = host / "app" / "src" / "main" / "AndroidManifest.xml"
+    old = r"\n    <!-- pytauri-next: Kotlin plugins -->.*?<!-- /pytauri-next -->\n"
+    text = manifest.read_text("utf-8")
+    _write(manifest, re.sub(old, "", text, flags=re.DOTALL))
+
+
+_APPLY = 'apply(from = rootProject.file(".pytauri/app.gradle.kts"))'
+
+
 def sync_host(
     root: Path,
     app_dir: Path,
@@ -333,6 +352,7 @@ def sync_host(
         )
     if not (host / "settings.gradle").is_file():
         shutil.copytree(template, host, dirs_exist_ok=True)
+    _upgrade(host)
     ignore_build_outputs(root)
     generated = host / GENERATED
     name = str(config.get("productName", root.name))
@@ -407,16 +427,8 @@ class NativePlugin:
     permissions: list[str]
     features: list[str]
     dependencies: list[str]
-
-    @property
-    def package(self) -> str:
-        """The Kotlin package of the class."""
-        return self.class_path.rpartition(".")[0]
-
-    @property
-    def class_name(self) -> str:
-        """The class without its package."""
-        return self.class_path.rpartition(".")[2]
+    manifest: str | None = None
+    """An `AndroidManifest.xml` to merge in the app's: services, receivers..."""
 
 
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -424,6 +436,7 @@ _NATIVE_KEYS = {
     "name": r"[a-z][a-z0-9-]*",
     "class": rf"{_IDENTIFIER}(\.{_IDENTIFIER})+",
 }
+_OPTIONAL_KEYS = {"enabled-by": r"[a-z][a-z0-9-]*"}
 _NATIVE_LISTS = {
     "permissions": r"[A-Za-z0-9_.]+",
     "features": r"[A-Za-z0-9_.]+",
@@ -431,18 +444,29 @@ _NATIVE_LISTS = {
 }
 
 
-def find_native(site: Path) -> list[NativePlugin]:
-    """The Kotlin plugins of the packages in `site`."""
+def find_native(site: Path, config: dict[str, Any]) -> list[NativePlugin]:  # noqa: C901, PLR0912
+    """The Kotlin plugins of the packages in `site`.
+
+    Those with `enabled-by = "x"` only if `app.toml` (`config`) has `[plugins.x]`: an app
+    does not get permissions that it does not use.
+    """
+    tables: dict[str, Any] = config.get("plugins", {})
     found: dict[str, NativePlugin] = {}
     for path in sorted(site.glob("**/android/plugin.toml")):
         data = tomllib.loads(path.read_text("utf-8"))
-        unknown = sorted(set(data) - set(_NATIVE_KEYS) - set(_NATIVE_LISTS))
+        unknown = sorted(set(data) - {*_NATIVE_KEYS, *_OPTIONAL_KEYS, *_NATIVE_LISTS})
         if unknown:
             raise AndroidError(f"{path}: unknown settings {unknown}")
         # they are written in Rust, Gradle and XML files
         for key, pattern in _NATIVE_KEYS.items():
             if not re.fullmatch(pattern, str(data.get(key, ""))):
                 raise AndroidError(f"{path}: `{key}` is missing or invalid")
+        for key, pattern in _OPTIONAL_KEYS.items():
+            if key in data and not re.fullmatch(pattern, str(data[key])):
+                raise AndroidError(f"{path}: `{key}` is invalid")
+        table = data.get("enabled-by")
+        if table is not None and table not in tables:
+            continue
         for key, pattern in _NATIVE_LISTS.items():
             for value in data.get(key, []):
                 if not re.fullmatch(pattern, str(value)):
@@ -450,6 +474,13 @@ def find_native(site: Path) -> list[NativePlugin]:
         sources = sorted(path.parent.rglob("*.kt"))
         if not sources:
             raise AndroidError(f"{path}: no Kotlin file next to it")
+        for source in sources:
+            if "app.tauri." in source.read_text("utf-8"):
+                raise AndroidError(
+                    f"{source}: plugins now extend `pytauri.Plugin`, not Tauri's classes. "
+                    "See https://pytauri-next.vercel.app/guide/android"
+                )
+        manifest = path.with_name("AndroidManifest.xml")
         name = str(data["name"])
         if name in found:
             raise AndroidError(f"two Android plugins are named `{name}`: {path}")
@@ -460,14 +491,39 @@ def find_native(site: Path) -> list[NativePlugin]:
             permissions=list(data.get("permissions", [])),
             features=list(data.get("features", [])),
             dependencies=list(data.get("dependencies", [])),
+            manifest=(
+                _fill_manifest(manifest, tables.get(str(table)) or {})
+                if manifest.is_file()
+                else None
+            ),
         )
     return list(found.values())
 
 
-_MANIFEST = re.compile(
-    r"\n    <!-- pytauri-next: Kotlin plugins -->.*?<!-- /pytauri-next -->\n",
-    re.DOTALL,
-)
+_SERVICE_TYPES = {
+    "camera": "CAMERA",
+    "connectedDevice": "CONNECTED_DEVICE",
+    "dataSync": "DATA_SYNC",
+    "health": "HEALTH",
+    "location": "LOCATION",
+    "mediaPlayback": "MEDIA_PLAYBACK",
+    "mediaProcessing": "MEDIA_PROCESSING",
+    "microphone": "MICROPHONE",
+    "phoneCall": "PHONE_CALL",
+    "remoteMessaging": "REMOTE_MESSAGING",
+    "specialUse": "SPECIAL_USE",
+}
+
+
+def _fill_manifest(path: Path, table: dict[str, Any]) -> str:
+    """The manifest of a plugin, with `service_type` of its table in `app.toml`."""
+    kind = table.get("service_type", "dataSync")
+    if kind not in _SERVICE_TYPES:
+        raise AndroidError(
+            f"app.toml: `service_type` is one of {sorted(_SERVICE_TYPES)}, not {kind!r}"
+        )
+    text = path.read_text("utf-8").replace("{{service_type}}", kind)
+    return text.replace("{{SERVICE_TYPE}}", _SERVICE_TYPES[kind])
 
 
 def write_native(
@@ -504,25 +560,38 @@ def write_native(
     ]
     _write(generated / "app.gradle.kts", "\n".join(lines) + "\n")
 
-    app = host / "app"
-    manifest = app / "src" / "main" / "AndroidManifest.xml"
-    text = _MANIFEST.sub("", manifest.read_text("utf-8"))
-    permissions = sorted({v for p in plugins for v in p.permissions})
-    features = sorted({v for p in plugins for v in p.features})
-    entries = [f'    <uses-permission android:name="{v}" />' for v in permissions]
+    _write(generated / "AndroidManifest.xml", merged_manifest(plugins))
+
+
+_ANDROID_NS = "http://schemas.android.com/apk/res/android"
+
+
+def merged_manifest(plugins: list[NativePlugin]) -> str:
+    """What the `plugins` need, that Gradle merges in the manifest of the app."""
+    ET.register_namespace("android", _ANDROID_NS)
+    name = f"{{{_ANDROID_NS}}}name"
+    root = ET.Element("manifest")
+    application = ET.Element("application")
+    permissions = {v for p in plugins for v in p.permissions}
+    for plugin in plugins:
+        if plugin.manifest is None:
+            continue
+        for child in ET.fromstring(plugin.manifest):
+            if child.tag == "application":
+                application.extend(child)
+            elif child.tag == "uses-permission":
+                permissions.add(child.attrib[name])
+            else:
+                root.append(child)
+    for value in sorted(permissions):
+        ET.SubElement(root, "uses-permission", {name: value})
     # not required: the app stays available on devices without a camera, a gyroscope...
-    entries += [
-        f'    <uses-feature android:name="{v}" android:required="false" />'
-        for v in features
-    ]
-    if entries:
-        lines = "\n".join(entries)
-        block = (
-            "\n    <!-- pytauri-next: Kotlin plugins -->\n"
-            f"{lines}\n    <!-- /pytauri-next -->\n"
-        )
-        text = text.replace("\n    <application", f"{block}\n    <application", 1)
-    _write(manifest, text)
+    for value in sorted({v for p in plugins for v in p.features}):
+        required = {name: value, f"{{{_ANDROID_NS}}}required": "false"}
+        ET.SubElement(root, "uses-feature", required)
+    root.append(application)
+    ET.indent(root, "    ")
+    return ET.tostring(root, "unicode") + "\n"
 
 
 _IGNORE_MARK = "# pytauri-next android: build outputs"
@@ -601,7 +670,7 @@ def set_icon(host: Path, app_dir: Path) -> bool:
     return True
 
 
-def _gradle(host: Path, task: str, env: dict[str, str]) -> None:
+def _gradle(host: Path, task: str, env: dict[str, str], *options: str) -> None:
     """Run a task of the Gradle project, which downloads Gradle the first time."""
     if not env.get("JAVA_HOME") and shutil.which("java") is None:
         raise AndroidError(
@@ -610,7 +679,7 @@ def _gradle(host: Path, task: str, env: dict[str, str]) -> None:
     windows = sys.platform == "win32"
     # not executable once installed from a wheel
     wrapper = [str(host / "gradlew.bat")] if windows else ["sh", "gradlew"]
-    result = subprocess.run([*wrapper, task], cwd=host, env=env, check=False)
+    result = subprocess.run([*wrapper, task, *options], cwd=host, env=env, check=False)
     if result.returncode != 0:
         raise AndroidError(
             f"`gradlew {task}` failed with exit code {result.returncode}"
@@ -638,7 +707,7 @@ def build_host(
     config = {
         "main": app if ":" in app else f"{app}:main",
         "debug": not release,
-        "plugins": [[p.name, p.package, p.class_name] for p in native],
+        "plugins": {p.name: p.class_path for p in native},
     }
     for target, root in roots.items():
         (root / "pytauri.json").write_text(json.dumps(config), "utf-8")
@@ -657,7 +726,10 @@ def build_host(
     # Gradle updates a package in place and leaves holes in it: 346 MB for 120 of content
     for previous in outputs.rglob(f"*-{kind}*.{suffix}"):
         previous.unlink()
-    _gradle(host, f"{'bundle' if aab else 'assemble'}{kind.capitalize()}", env)
+    options = ["-Ppytauri.compress"] if release and not aab else []
+    _gradle(
+        host, f"{'bundle' if aab else 'assemble'}{kind.capitalize()}", env, *options
+    )
     found = sorted(outputs.rglob(f"*-{kind}*.{suffix}"))
     if not found:
         raise AndroidError(f"no {kind} .{suffix} produced under {outputs}")

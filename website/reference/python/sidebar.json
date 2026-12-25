@@ -170,12 +170,40 @@
         "link": "/reference/python/pytauri_wheel.android"
       },
       {
+        "text": "pytauri_wheel.background",
+        "link": "/reference/python/pytauri_wheel.background"
+      },
+      {
+        "text": "pytauri_wheel.biometric",
+        "link": "/reference/python/pytauri_wheel.biometric"
+      },
+      {
+        "text": "pytauri_wheel.camera",
+        "link": "/reference/python/pytauri_wheel.camera"
+      },
+      {
+        "text": "pytauri_wheel.device",
+        "link": "/reference/python/pytauri_wheel.device"
+      },
+      {
         "text": "pytauri_wheel.ext_mod",
         "link": "/reference/python/pytauri_wheel.ext_mod"
       },
       {
         "text": "pytauri_wheel.lib",
         "link": "/reference/python/pytauri_wheel.lib"
+      },
+      {
+        "text": "pytauri_wheel.location",
+        "link": "/reference/python/pytauri_wheel.location"
+      },
+      {
+        "text": "pytauri_wheel.notifications",
+        "link": "/reference/python/pytauri_wheel.notifications"
+      },
+      {
+        "text": "pytauri_wheel.sensors",
+        "link": "/reference/python/pytauri_wheel.sensors"
       },
       {
         "text": "pytauri_wheel.testing",

@@ -34,14 +34,11 @@ def test_refuses_bad_name_and_non_empty_directory(tmp_path: Path) -> None:
 
 def test_android_plugin_has_a_kotlin_side_the_build_finds(tmp_path: Path) -> None:
     dest = new_plugin("my-tools", tmp_path / "out", android=True)
-    (found,) = android.find_native(dest)
+    (found,) = android.find_native(dest, {})
     assert found.name == "my-tools"
-    assert (found.package, found.class_name) == (
-        "com.example.my_tools",
-        "MyToolsPlugin",
-    )
+    assert found.class_path == "com.example.my_tools.MyToolsPlugin"
     assert [s.name for s in found.sources] == ["MyToolsPlugin.kt"]
-    assert "class MyToolsPlugin(" in found.sources[0].read_text("utf-8")
+    assert "class MyToolsPlugin : Plugin()" in found.sources[0].read_text("utf-8")
     assert not [
         p for p in dest.rglob("*") if p.is_file() and "{{" in p.read_text("utf-8")
     ]

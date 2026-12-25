@@ -1,3 +1,0 @@
-name = "sensors"
-class = "com.example.phone.sensors.SensorsPlugin"
-features = ["android.hardware.sensor.gyroscope"]

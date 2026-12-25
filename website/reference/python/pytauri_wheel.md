@@ -13,8 +13,15 @@ imported from it on first use: `from pytauri_wheel import Commands, run`.
 **Submodules**
 
 - [pytauri_wheel.android](/reference/python/pytauri_wheel.android)
+- [pytauri_wheel.background](/reference/python/pytauri_wheel.background)
+- [pytauri_wheel.biometric](/reference/python/pytauri_wheel.biometric)
+- [pytauri_wheel.camera](/reference/python/pytauri_wheel.camera)
+- [pytauri_wheel.device](/reference/python/pytauri_wheel.device)
 - [pytauri_wheel.ext_mod](/reference/python/pytauri_wheel.ext_mod)
 - [pytauri_wheel.lib](/reference/python/pytauri_wheel.lib)
+- [pytauri_wheel.location](/reference/python/pytauri_wheel.location)
+- [pytauri_wheel.notifications](/reference/python/pytauri_wheel.notifications)
+- [pytauri_wheel.sensors](/reference/python/pytauri_wheel.sensors)
 - [pytauri_wheel.testing](/reference/python/pytauri_wheel.testing)
 
 ## AppHandle <Badge type="info" text="class" /> {#pytauri_wheel-apphandle}

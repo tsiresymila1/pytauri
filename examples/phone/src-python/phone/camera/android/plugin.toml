@@ -1,4 +1,0 @@
-name = "camera"
-class = "com.example.phone.camera.CameraPlugin"
-permissions = ["android.permission.CAMERA"]
-features = ["android.hardware.camera.any"]

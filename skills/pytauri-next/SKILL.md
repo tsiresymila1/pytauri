@@ -186,8 +186,9 @@ auto-updates (`signer generate`, `[plugins.updater]`), CI workflow:
 `references/distribute.md`.
 
 Android (experimental): `uv run pytauri-next android dev` runs the same app on a phone or
-emulator, `android build` makes the signed AAB. Native APIs (camera, sensors) go through
-Kotlin plugins and `pytauri_wheel.android.AndroidPlugin`. Read
+emulator, `android build` makes the signed AAB. `pytauri_wheel` has `notifications`,
+`background` (services and periodic tasks, in another process), `device`, `sensors`, `location`,
+`camera`, `biometric`; the rest of Android goes through Kotlin plugins (`pytauri.Plugin`). Read
 <https://pytauri-next.vercel.app/guide/android> before working on it.
 
 ### 8. Test

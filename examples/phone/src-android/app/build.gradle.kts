@@ -82,4 +82,15 @@ android.sourceSets.getByName("main").java.srcDirs(
     rootProject.file(".pytauri/java"),
     rootProject.file(".pytauri/plugins"),
 )
+// the permissions and services of the plugins, merged with src/main/AndroidManifest.xml
+for (type in listOf("debug", "release")) {
+    android.sourceSets.getByName(type).manifest.srcFile(rootProject.file(".pytauri/AndroidManifest.xml"))
+}
+// the permissions and services of the plugins, merged with src/main/AndroidManifest.xml
+for (type in listOf("debug", "release")) {
+    android.sourceSets.getByName(type).manifest.srcFile(rootProject.file(".pytauri/AndroidManifest.xml"))
+}
+// an APK to share: 40% smaller, its libraries are unpacked by the installation. Google Play
+// compresses what it sends by itself
+android.packaging.jniLibs.useLegacyPackaging = project.hasProperty("pytauri.compress")
 apply(from = rootProject.file(".pytauri/app.gradle.kts"))

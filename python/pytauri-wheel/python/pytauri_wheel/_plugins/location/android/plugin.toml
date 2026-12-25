@@ -1,0 +1,5 @@
+name = "pytauri-location"
+class = "pytauri.location.LocationPlugin"
+enabled-by = "location"
+permissions = ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
+features = ["android.hardware.location.gps"]

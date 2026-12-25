@@ -5,18 +5,20 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
-export type Android = boolean;
 export type Model = string;
 export type Battery = number | null;
+export type Sensors = string[];
+export type Walking = boolean;
 export type RootModelNoneType = null;
+export type RootModelBool = boolean;
 
 /**
  * Commands Input and Output Schemas
  */
 export interface Commands {
-  device: {
+  about: {
     input: void | undefined;
-    output: Device;
+    output: About;
   };
   start_gyroscope: {
     input: void | undefined;
@@ -30,13 +32,26 @@ export interface Commands {
     input: void | undefined;
     output: ArrayBuffer;
   };
+  start_walk: {
+    input: void | undefined;
+    output: RootModelNoneType;
+  };
+  stop_walk: {
+    input: void | undefined;
+    output: RootModelNoneType;
+  };
+  remind: {
+    input: RootModelBool;
+    output: RootModelNoneType;
+  };
 }
 /**
  * What the app runs on.
  */
-export interface Device {
-  android: Android;
+export interface About {
   model: Model;
   battery: Battery;
+  sensors: Sensors;
+  walking: Walking;
   [k: string]: unknown;
 }

@@ -10,13 +10,13 @@ import { pyInvoke, type InvokeOptions } from "pytauri-next";
 import type { Commands } from "./_apiTypes.d.ts";
 
 /**
- * The model and battery of the phone.
+ * The phone, and whether the service runs.
  */
-export async function device(
-    body: Commands["device"]["input"],
+export async function about(
+    body: Commands["about"]["input"],
     options?: InvokeOptions
-): Promise<Commands["device"]["output"]> {
-    return await pyInvoke("device", body, options);
+): Promise<Commands["about"]["output"]> {
+    return await pyInvoke("about", body, options);
 }
 
 /**
@@ -47,4 +47,34 @@ export async function photo(
     options?: InvokeOptions
 ): Promise<Commands["photo"]["output"]> {
     return await pyInvoke("photo", body, options);
+}
+
+/**
+ * Start the service, with its notification.
+ */
+export async function startWalk(
+    body: Commands["start_walk"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["start_walk"]["output"]> {
+    return await pyInvoke("start_walk", body, options);
+}
+
+/**
+ * Stop the service.
+ */
+export async function stopWalk(
+    body: Commands["stop_walk"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["stop_walk"]["output"]> {
+    return await pyInvoke("stop_walk", body, options);
+}
+
+/**
+ * Turn the hourly reminder on or off.
+ */
+export async function remind(
+    body: Commands["remind"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["remind"]["output"]> {
+    return await pyInvoke("remind", body, options);
 }

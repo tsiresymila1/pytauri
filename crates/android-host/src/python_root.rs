@@ -90,7 +90,7 @@ fn locate() -> Result<Location> {
                 continue;
             };
             if root.compression() != CompressionMethod::Stored {
-                return Err(format!("{entry} is compressed in {}", apk.display()).into());
+                continue; // Android unpacked it, next to the other libraries
             }
             return Ok(Location {
                 start: root.data_start(),
@@ -136,6 +136,12 @@ fn extract(location: &Location, root: &Path, first: usize) -> Result<()> {
 /// Extract the Python root to `root`, unless this very zip already was; tells whether it
 /// did. The stamp is the zip's directory (names, sizes and checksums of all its files).
 pub fn ensure(root: &Path) -> Result<bool> {
+    // the app and its background process may both start after an update
+    if let Some(files) = root.parent() {
+        fs::create_dir_all(files)?; // the first start: Android has not made it
+    }
+    let lock = File::create(root.with_extension("lock"))?;
+    lock.lock()?;
     let location = locate()?;
     let archive = ZipArchive::new(Slice::open(&location)?)?;
     let mut directory = Slice::open(&location)?;

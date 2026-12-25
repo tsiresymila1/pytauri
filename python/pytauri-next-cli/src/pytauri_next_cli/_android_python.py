@@ -385,7 +385,14 @@ def _resolve(
 _STDLIB_SKIP = frozenset(
     {
         *("test", "idlelib", "tkinter", "turtledemo", "ensurepip", "lib2to3"),
-        *("__pycache__", "pydoc_data", "turtle.py", "site-packages"),
+        *(
+            "_pyrepl",
+            "curses",
+            "__pycache__",
+            "pydoc_data",
+            "turtle.py",
+            "site-packages",
+        ),
     }
 )
 _DYNLOAD_SKIP = ("_test", "_xxtestfuzz", "_tkinter", "xxlimited", "_ctypes_test")

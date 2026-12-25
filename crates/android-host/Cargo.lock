@@ -3530,6 +3530,7 @@ dependencies = [
 name = "pytauri-android-host"
 version = "0.1.0"
 dependencies = [
+ "jni",
  "pyo3",
  "pytauri-next",
  "pytauri-next-core",

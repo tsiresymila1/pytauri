@@ -8,12 +8,14 @@
 export type X = number;
 export type Y = number;
 export type Z = number;
+export type Seconds = number;
 
 /**
  * Payloads of the events emitted by Python
  */
 export interface Events {
   rotation: Rotation;
+  walked: Walked;
 }
 /**
  * Radians per second around the axes of the phone.
@@ -22,5 +24,12 @@ export interface Rotation {
   x: X;
   y: Y;
   z: Z;
+  [k: string]: unknown;
+}
+/**
+ * Sent by the service each second, while the app is open.
+ */
+export interface Walked {
+  seconds: Seconds;
   [k: string]: unknown;
 }

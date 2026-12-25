@@ -40,7 +40,7 @@ def finish(data: dict[str, Any]) -> str:
     finally:
         for file in {*files, output}:
             file.unlink(missing_ok=True)
-    return str(published["uri"])
+    return str(published)
 
 
 async def show(uri: str) -> None:

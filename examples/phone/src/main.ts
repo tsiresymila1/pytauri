@@ -6,9 +6,10 @@ import "./style.css";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const say = (text: unknown) => ($("status").textContent = String(text));
 
-api.device().then(({ android, model, battery }) => {
-  $("device").textContent = battery === null ? model : `${model}, battery ${battery}%`;
-  if (!android) say("Run `pytauri-next android dev` to use the sensors of a phone.");
+api.about().then(({ model, battery, walking }) => {
+  $("device").textContent =
+    battery === null ? model : `${model}, battery ${Math.round(battery * 100)}%`;
+  showWalk(walking);
 }, say);
 
 // the speeds of the gyroscope, added up: how far the phone turned since the start
@@ -53,3 +54,25 @@ $("photo").onclick = async () => {
     say(e);
   }
 };
+
+// a service of Android: it goes on when the app is closed
+let walking = false;
+
+function showWalk(on: boolean, seconds = 0) {
+  walking = on;
+  $("walk").textContent = on ? `Stop the walk (${seconds} s)` : "Start a walk";
+}
+
+on("walked", ({ payload }) => showWalk(payload.seconds < 30, payload.seconds));
+
+$("walk").onclick = async () => {
+  try {
+    await (walking ? api.stopWalk() : api.startWalk());
+    showWalk(!walking);
+  } catch (e) {
+    say(e);
+  }
+};
+
+$<HTMLInputElement>("remind").onchange = (e) =>
+  api.remind((e.target as HTMLInputElement).checked).catch(say);

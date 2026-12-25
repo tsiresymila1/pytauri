@@ -16,7 +16,7 @@ macOS and Linux. iOS is not supported.
 
 ## What you need
 
-- `pytauri-next-wheel` 0.9.17 and `pytauri-next-cli` 0.9.10, or later
+- `pytauri-next-wheel` 0.9.18 and `pytauri-next-cli` 0.9.11, or later
 - the Android SDK (Android Studio installs it), found in its usual place or with `ANDROID_HOME`
 - Java 17 or later
 - [uv](https://docs.astral.sh/uv/)
@@ -87,7 +87,7 @@ another with `[bundle.android] versionCode` in `app.toml`.
 ## Size and start
 
 Releases ship bytecode only, without tests and type stubs.
-A small app is about 37 MB, of which Python and OpenSSL 12. To go further:
+A small app is an APK of about 21 MB; Google Play sends about as much. Installed, it takes 80 MB. To go further:
 
 ```toml
 [tool.pytauri-next.android]
@@ -108,58 +108,79 @@ the window in `app.toml`. A game can use the whole screen and leave room itself,
 edge-to-edge = true
 ```
 
-## When the app starts again
+## Back, and when the app starts again
 
-Android may stop an app in the background, and starts it from the beginning after Back, or after some
-changes of the settings. Python then starts again too: save what matters when it changes, with the
-[store](store.md) or [SQL](sql.md), not when the app closes.
+Back goes to the previous page, then to the home screen: the app stays as it was. Android may stop it
+there, to free memory, and starts it from the beginning the next time. Save what matters when it changes,
+with the [store](store.md) or [SQL](sql.md), not when the app closes.
 
-## Camera, sensors: Kotlin plugins
+If Python stops because of an error, a dialog says so; in a debug build, it has the traceback.
+`android run` shows the logs, with the time that the page took to be ready.
 
-What only Android's API gives is written in Kotlin, in an `android/` directory of any Python package: your
-app's, or a dependency's. `pytauri-next plugin new my-tools --android` creates one to publish.
+## Camera, notifications, background
+
+They have a Python module: see [Phone Features](phone.md).
+
+## Kotlin plugins
+
+For the rest of Android, write a class in an `android/` directory of any Python package: your app's, or a
+dependency's. `pytauri-next plugin new my-tools --android` creates one to publish.
 
 ```toml
-# my_app/sensors/android/plugin.toml
-name = "sensors"
-class = "com.example.sensors.SensorsPlugin"
+# my_app/battery/android/plugin.toml
+name = "battery"
+class = "com.example.battery.BatteryPlugin"
 permissions = []        # e.g. ["android.permission.CAMERA"]
 dependencies = []       # Maven, e.g. ["androidx.biometric:biometric:1.1.0"]
 ```
 
 ```kotlin
-// my_app/sensors/android/SensorsPlugin.kt
-@TauriPlugin
-class SensorsPlugin(private val activity: Activity) : Plugin(activity) {
+// my_app/battery/android/BatteryPlugin.kt
+package com.example.battery
+
+import android.os.BatteryManager
+import pytauri.Call
+import pytauri.Command
+import pytauri.Plugin
+
+class BatteryPlugin : Plugin() {
+  private val battery get() = context.getSystemService(BatteryManager::class.java)
+
   @Command
-  fun battery(invoke: Invoke) {
-    val manager = activity.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-    val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    invoke.resolve(JSObject().put("level", level))
+  fun level(): Int = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+  @Command
+  fun watch(call: Call) {
+    val timer = kotlin.concurrent.fixedRateTimer(period = call.long("every", 1000)) {
+      call.send(level())
+    }
+    call.onClose { timer.cancel() }
   }
 }
 ```
 
 ```python
-from pytauri_wheel.android import IS_ANDROID, AndroidPlugin
+from pytauri_wheel.android import AndroidPlugin
 
-sensors = AndroidPlugin("sensors")
+battery = AndroidPlugin("battery")
 
+level = await battery.call("level")
 
-@commands.command()
-async def battery() -> int | None:
-    return (await sensors.call("battery"))["level"] if IS_ANDROID else None
+async with battery.stream("watch", {"every": 500}) as levels:
+    async for level in levels: ...
 ```
 
-- **Events** (a gyroscope, a progress): `await sensors.call("start", on_event=callback)` gives the Kotlin
-  arguments a `channel`, and `callback` gets what is sent to it.
-- **Permissions**: `await camera.request_permission("camera")` shows Android's dialog, for an alias
-  declared with `@TauriPlugin(permissions = [Permission(...)])`.
-- `@Command` methods run on the main thread: do slow work in another one.
+- A command **returns** its answer: `null`, a boolean, a number, a string, a `Map` or a `List`. An
+  exception becomes an `AndroidPluginError`.
+- It does **not** run on the main thread, so it can be slow. Views and dialogs go in `onMain { }`.
+- `requestPermissions(...)`, `startForResult(intent)` and `waitFor { result -> }` wait for the answer of the
+  user, or of a callback: no other method to write.
+- `activity` is the activity of the app; `onResume()`, `onPause()` and `onNewIntent()` can be overridden.
+- `enabled-by = "battery"` in `plugin.toml`: only in the apps with `[plugins.battery]` in `app.toml`. An
+  `AndroidManifest.xml` next to it, for a service or a receiver, is merged in the app's.
 - The page cannot call these plugins: only your Python commands can.
 
-[`examples/phone`](https://github.com/tsiresymila1/pytauri/tree/main/examples/phone) has the gyroscope and the
-camera; [`examples/video-downloader`](https://github.com/tsiresymila1/pytauri/tree/main/examples/video-downloader)
+[`examples/video-downloader`](https://github.com/tsiresymila1/pytauri/tree/main/examples/video-downloader)
 merges video and sound with Android's own libraries, instead of ffmpeg.
 
 ## Not on Android

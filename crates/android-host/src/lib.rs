@@ -9,6 +9,7 @@ mod native;
 mod python_root;
 
 use std::{
+    collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
     time::Instant,
@@ -24,8 +25,8 @@ pub(crate) struct AppConfig {
     main: String,
     /// A debug build: `pytauri-next android dev` may replace the app's code.
     debug: bool,
-    /// The Kotlin plugins of the app: name, Kotlin package, class.
-    plugins: Vec<(String, String, String)>,
+    /// The Kotlin plugins of the app: name -> class.
+    plugins: HashMap<String, String>,
 }
 
 fn read_config(root: &Path) -> Result<AppConfig, Box<dyn std::error::Error>> {
@@ -55,7 +56,9 @@ pub mod ext_mod {
         pytauri::pymodule_export(module, pytauri_wheel_lib::context_factory, |_, _| {
             Ok(crate::native::register(tauri::Builder::default()))
         })?;
-        module.add_function(wrap_pyfunction!(crate::native::android_call, module)?)
+        module.add_function(wrap_pyfunction!(crate::native::android_call, module)?)?;
+        module.add_function(wrap_pyfunction!(crate::native::android_listen, module)?)?;
+        module.add_function(wrap_pyfunction!(crate::native::android_close, module)?)
     }
 }
 
@@ -70,19 +73,23 @@ fn app_files_dir() -> io::Result<PathBuf> {
     Ok(PathBuf::from(format!("/data/data/{pkg}/files")))
 }
 
+/// What Python runs in this process.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Mode {
+    /// The app and its window.
+    App,
+    /// `pytauri_wheel.background`: the services and the periodic tasks, without a window.
+    Background,
+}
+
 /// The Python code run as `__main__` (see `main.py`), for this app and build.
-fn main_code(files: &Path, config: &AppConfig) -> String {
+fn main_code(files: &Path, config: &AppConfig, mode: Mode) -> String {
     let app = config.main.as_str();
     let (module, function) = app.split_once(':').unwrap_or((app, "main"));
+    let python = |value| if value { "True" } else { "False" };
     include_str!("main.py")
-        .replace(
-            "@DEBUG@",
-            if config.debug {
-                "True"
-            } else {
-                "False"
-            },
-        )
+        .replace("@DEBUG@", python(config.debug))
+        .replace("@BACKGROUND@", python(mode == Mode::Background))
         .replace("@HOME@", &files.display().to_string())
         .replace("@MODULE@", module)
         .replace("@FUNCTION@", function)
@@ -90,38 +97,54 @@ fn main_code(files: &Path, config: &AppConfig) -> String {
 
 #[tauri::mobile_entry_point]
 fn run() {
-    let start = Instant::now();
-    let files = match app_files_dir() {
-        Ok(dir) => dir,
-        Err(err) => return log(ERROR, &format!("no files dir: {err}")),
-    };
-    let root = files.join("python");
-    match python_root::ensure(&root) {
-        Ok(true) => log(
-            INFO,
-            &format!("Python root extracted in {:?}", start.elapsed()),
-        ),
-        Ok(false) => {}
-        Err(err) => return log(ERROR, &format!("extracting the Python root failed: {err}")),
-    }
+    start(Mode::App);
+}
 
-    let config = match read_config(&root) {
-        Ok(config) => config,
-        Err(err) => return log(ERROR, &format!("reading pytauri.json failed: {err}")),
+/// Run Python in this process until its end; once per process.
+pub(crate) fn start(mode: Mode) {
+    let failure = match try_start(mode) {
+        Ok(0) => return,
+        Ok(code) => {
+            let trace = app_files_dir().map(|dir| dir.join("crash.txt"));
+            let text = trace.and_then(|path| {
+                let text = fs::read_to_string(&path)?;
+                fs::remove_file(path)?;
+                Ok(text)
+            });
+            text.unwrap_or_else(|_| format!("Python exited with the code {code}"))
+        }
+        Err(err) => {
+            log(ERROR, &err);
+            err
+        }
     };
-    let code = main_code(&files, &config);
+    if mode == Mode::App {
+        if let Err(err) = native::show_failure(&failure) {
+            log(ERROR, &err);
+        }
+    }
+}
+
+/// The exit code of Python.
+fn try_start(mode: Mode) -> Result<i32, String> {
+    let start = Instant::now();
+    let files = app_files_dir().map_err(|e| format!("no files dir: {e}"))?;
+    let root = files.join("python");
+    if python_root::ensure(&root).map_err(|e| format!("extracting the Python root failed: {e}"))? {
+        log(INFO, &format!("Python root extracted in {:?}", start.elapsed()));
+    }
+    let config = read_config(&root).map_err(|e| format!("reading pytauri.json failed: {e}"))?;
+    let code = main_code(&files, &config, mode);
     native::set_plugins(config.plugins);
 
     let start = Instant::now();
     let env = PythonInterpreterEnv::Standalone(root.into());
     let script = PythonScript::Code(code.into());
-    let builder = PythonInterpreterBuilder::new(env, script, |py| wrap_pymodule!(ext_mod)(py));
-    match builder.build() {
-        Ok(interpreter) => {
-            log(INFO, &format!("Python started in {:?}", start.elapsed()));
-            let code = interpreter.run();
-            log(INFO, &format!("python exited with {code}"));
-        }
-        Err(err) => log(ERROR, &format!("python init failed: {err}")),
-    }
+    let interpreter = PythonInterpreterBuilder::new(env, script, |py| wrap_pymodule!(ext_mod)(py))
+        .build()
+        .map_err(|e| format!("python init failed: {e}"))?;
+    log(INFO, &format!("Python started in {:?}", start.elapsed()));
+    let code = interpreter.run();
+    log(INFO, &format!("python exited with {code}"));
+    Ok(code)
 }

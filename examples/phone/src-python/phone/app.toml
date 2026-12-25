@@ -23,5 +23,13 @@ backgroundColor = "#1b2a49"
 [app.security]
 csp = "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
 
+# each one adds its permissions to the Android app
+[plugins.background]
+service_type = "dataSync"
+[plugins.camera]
+[plugins.device]
+[plugins.notification]
+[plugins.sensors]
+
 [bundle]
 icon = ["icons/icon.png", "icons/icon.ico"]

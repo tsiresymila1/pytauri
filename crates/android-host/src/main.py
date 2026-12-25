@@ -7,10 +7,12 @@ import logging
 import os
 import runpy
 import sys
+import traceback
 from pathlib import Path
 
 HOME = Path("@HOME@")
 DEBUG = "@DEBUG@" == "True"
+BACKGROUND = "@BACKGROUND@" == "True"
 MODULE, FUNCTION = "@MODULE@", "@FUNCTION@"
 
 _write = ctypes.CDLL("liblog.so").__android_log_write
@@ -73,7 +75,18 @@ except OSError as e:
     logging.warning("no system certificates for ssl: %s", e)
 
 dev = HOME / "dev" / "main.py"
-if DEBUG and dev.is_file():  # `pytauri-next android dev`
+if BACKGROUND:
+    if DEBUG and dev.is_file():  # the code of `android dev`
+        sys.path.insert(0, str(dev.parent))
+    importlib.import_module(MODULE)  # declares the tasks
+    sys.exit(importlib.import_module("pytauri_wheel.background").main())
+elif DEBUG and dev.is_file():  # `pytauri-next android dev`
     runpy.run_path(str(dev), run_name="__main__")
 else:
-    sys.exit(getattr(importlib.import_module(MODULE), FUNCTION)())
+    try:
+        code = getattr(importlib.import_module(MODULE), FUNCTION)()
+    except Exception:
+        # shown by the activity: there is no terminal to read it in
+        (HOME / "crash.txt").write_text(traceback.format_exc(), "utf-8")
+        raise
+    sys.exit(code)

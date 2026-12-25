@@ -296,24 +296,69 @@ def test_kotlin_plugins_come_and_go(tmp_path: Path) -> None:
         "camera",
         'permissions = ["android.permission.CAMERA"]\ndependencies = ["a.b:c:1.0"]\n',
     )
-    native = android.find_native(site)
+    native = android.find_native(site, {})
     host = android.sync_host(tmp_path, app, runtime=_runtime(tmp_path), native=native)
     generated = host / ".pytauri"
-    manifest = host / "app" / "src" / "main" / "AndroidManifest.xml"
-    original = manifest.read_text("utf-8")
-    assert original.count("android.permission.CAMERA") == 1
+    manifest = generated / "AndroidManifest.xml"
+    assert manifest.read_text("utf-8").count("android.permission.CAMERA") == 1
     assert 'implementation("a.b:c:1.0")' in (generated / "app.gradle.kts").read_text(
         "utf-8"
     )
     assert (generated / "plugins" / "camera" / "P.kt").is_file()
 
-    android.sync_host(tmp_path, app, native=native)
-    assert manifest.read_text("utf-8") == original  # once
-
     android.sync_host(tmp_path, app, native=[])
     assert "CAMERA" not in manifest.read_text("utf-8")
-    assert "INTERNET" in manifest.read_text("utf-8")
     assert not list(host.rglob("P.kt"))
+
+
+def test_a_plugin_is_only_in_the_apps_that_enable_it(tmp_path: Path) -> None:
+    _kotlin(tmp_path, "gps", 'enabled-by = "location"\n')
+    assert android.find_native(tmp_path, {}) == []
+    assert android.find_native(tmp_path, {"plugins": {"location": {}}})
+
+
+def test_the_manifests_of_the_plugins_are_merged(tmp_path: Path) -> None:
+    _kotlin(tmp_path, "bg", 'permissions = ["a.A"]\n')
+    (tmp_path / "bg" / "android" / "AndroidManifest.xml").write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+        '<uses-permission android:name="a.{{SERVICE_TYPE}}" />'
+        '<application><service android:name="x.S" /></application></manifest>',
+        "utf-8",
+    )
+    _kotlin(tmp_path, "other")
+    text = android.merged_manifest(android.find_native(tmp_path, {}))
+    assert text.count("<application>") == 1
+    for value in ("a.A", "a.DATA_SYNC", "x.S"):
+        assert f'android:name="{value}"' in text
+
+    (tmp_path / "bg" / "android" / "plugin.toml").write_text(
+        'name = "bg"\nclass = "a.B"\nenabled-by = "bg"\n', "utf-8"
+    )
+    with pytest.raises(android.AndroidError, match="service_type"):
+        android.find_native(tmp_path, {"plugins": {"bg": {"service_type": "x"}}})
+
+
+def test_a_plugin_written_for_tauri_is_refused(tmp_path: Path) -> None:
+    _kotlin(tmp_path, "old")
+    (tmp_path / "old" / "android" / "P.kt").write_text("import app.tauri.x", "utf-8")
+    with pytest.raises(android.AndroidError, match=r"pytauri\.Plugin"):
+        android.find_native(tmp_path, {})
+
+
+def test_a_project_of_the_previous_version_is_upgraded(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    host = android.sync_host(tmp_path, app)
+    gradle = host / "app" / "build.gradle.kts"
+    new = gradle.read_text("utf-8")
+    apply = 'apply(from = rootProject.file(".pytauri/app.gradle.kts"))\n'
+    mark = new.index("// the permissions and services of the plugins")
+    gradle.write_text(f"{new[:mark]}{apply}// mine\n", "utf-8")
+    for _ in range(2):
+        android.sync_host(tmp_path, app)
+        text = gradle.read_text("utf-8")
+        assert text.count(apply.strip()) == 1
+        assert text.count("pytauri.compress") == 1
+        assert "// mine" in text
 
 
 def test_a_package_without_wheel_nor_rust_says_what_to_do(
@@ -340,7 +385,7 @@ def test_a_package_without_wheel_nor_rust_says_what_to_do(
 def test_a_plugin_cannot_inject_code_in_the_build(tmp_path: Path, extra: str) -> None:
     _kotlin(tmp_path, "bad", extra)
     with pytest.raises(android.AndroidError, match=r"plugin\.toml"):
-        android.find_native(tmp_path)
+        android.find_native(tmp_path, {})
 
 
 def test_the_root_of_an_architecture_is_a_library_of_it(tmp_path: Path) -> None:
