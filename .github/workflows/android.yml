@@ -1,7 +1,7 @@
 name: Android
 
-# `pytauri-next new` -> `android build` on each OS, for phones and emulators, then the
-# app started in an emulator: the page calls Python, Python answers.
+# The Android wheels of pytauri-next-wheel, then `pytauri-next new` -> `android build` with
+# them on each OS, without Rust, and the app started in an emulator.
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
       - "python/pytauri-wheel/**"
       - "python/pytauri/src/**"
       - "crates/**"
+      - "scripts/android/build_host.py"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "python/pytauri-wheel/**"
       - "python/pytauri/src/**"
       - "crates/**"
+      - "scripts/android/build_host.py"
       - ".github/workflows/android.yml"
 
 defaults:
@@ -26,12 +28,29 @@ defaults:
     shell: bash
 
 env:
-  # the host is built from this checkout, not from the main branch
+  # the wheels of this checkout, not those of PyPI
   PYTAURI_NEXT_SRC: ${{ github.workspace }}
   CLI: ${{ github.workspace }}/python/pytauri-next-cli
 
 jobs:
+  wheels:
+    name: Android wheels
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - run: python scripts/android/build_host.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-wheels
+          path: target/android-wheels/
+
   build:
+    needs: wheels
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -49,12 +68,26 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
-      - uses: taiki-e/install-action@v2
+          name: android-wheels
+          path: target/android-wheels/
+      # Maven Central refuses the requests of busy runners (429): ask it less
+      - uses: actions/cache@v4
         with:
-          tool: tauri-cli
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('python/pytauri-next-cli/src/pytauri_next_cli/templates/android-project/**') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Remove Rust and the NDK
+        run: |
+          rm -rf ~/.cargo ~/.rustup "$ANDROID_HOME/ndk"
+          ! command -v cargo
+          for name in ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK_LATEST_HOME; do
+            echo "$name=" >> "$GITHUB_ENV"
+          done
 
       # `gen-ts` imports the app, with the wheel of this computer
       - uses: ./.github/actions/setup-sys-deps
@@ -71,8 +104,9 @@ jobs:
         run: |
           uv run --with "$CLI" pytauri-next android keystore "$PWD/app.keystore"
           set -a; . "$PWD/app.env"; set +a
-          uv run --with "$CLI" pytauri-next android build --target aarch64 --target x86_64
-          jarsigner -verify src-android/gen/android/app/build/outputs/bundle/*/*.aab | grep "jar verified"
+          build() { uv run --with "$CLI" pytauri-next android build --target aarch64 --target x86_64; }
+          build || { sleep 90; build; } || { sleep 180; build; }
+          jarsigner -verify src-android/app/build/outputs/bundle/*/*.aab | grep "jar verified"
 
       - name: Allow the emulator to use KVM
         if: runner.os == 'Linux'

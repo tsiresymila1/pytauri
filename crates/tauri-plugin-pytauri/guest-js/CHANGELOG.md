@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.2]
+
 ### Fixed
 
 - `pyInvoke` on Android: the `pyfunc` header was lost (a `Headers` object becomes `{}` in the

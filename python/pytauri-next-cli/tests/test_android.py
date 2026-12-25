@@ -15,9 +15,9 @@ import pytest
 from pytauri_next_cli import _android_dev, _android_python, android
 
 if sys.version_info >= (3, 11):
-    import tomllib
+    pass
 else:
-    import tomli as tomllib
+    pass
 
 GRADLE = """import java.util.Properties
 
@@ -125,20 +125,9 @@ def test_ignore_build_outputs_once(tmp_path: Path) -> None:
     assert android.ignore_build_outputs(tmp_path) is True
     text = (tmp_path / ".gitignore").read_text("utf-8")
     assert text.startswith("node_modules\n")
-    assert "src-android/gen/android/app/src/main/jniLibs/" in text
+    assert "src-android/.pytauri/" in text
     assert android.ignore_build_outputs(tmp_path) is False
     assert (tmp_path / ".gitignore").read_text("utf-8") == text
-
-
-def test_find_pytauri_src_from_a_checkout(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("PYTAURI_NEXT_SRC", raising=False)
-    (tmp_path / "python" / "pytauri-wheel").mkdir(parents=True)
-    (tmp_path / "python" / "pytauri-wheel" / "Cargo.toml").write_text("", "utf-8")
-    app = tmp_path / "examples" / "app"
-    app.mkdir(parents=True)
-    assert android.find_pytauri_src(app) == tmp_path.resolve()
 
 
 def test_dev_files_and_changes_name_the_same_paths(tmp_path: Path) -> None:
@@ -224,51 +213,69 @@ def _app(root: Path, plugins: str = "") -> Path:
         f'[[app.windows]]\nbackgroundColor = "#102030"\n{plugins}',
         "utf-8",
     )
-    gen = root / "src-android" / "gen" / "android"
-    (gen / "app" / "src" / "main").mkdir(parents=True)
-    (gen / "build.gradle.kts").write_text("buildscript {}\n", "utf-8")
-    (gen / "app" / "build.gradle.kts").write_text(
-        GRADLE.replace(
-            "android {\n",
-            'android {\n    compileSdk = 37\n    applicationId = "com.example.my_app"\n',
-        ),
-        "utf-8",
-    )
-    (gen / "app" / "src" / "main" / "AndroidManifest.xml").write_text(
-        '<manifest>\n    <uses-permission android:name="android.permission.INTERNET" />\n'
-        "\n    <application />\n</manifest>\n",
-        "utf-8",
-    )
     return app
 
 
-def test_the_host_follows_the_app(tmp_path: Path) -> None:
-    app = _app(tmp_path, "[plugins.dialog]\n[plugins.updater]\n")
-    host = android.sync_host(tmp_path, app, "my_app:main")
-    cargo = tomllib.loads((host / "Cargo.toml").read_text("utf-8"))
-    assert cargo["package"]["version"] == "1.2.3"
-    # only what `app.toml` enables, and exists on Android
-    assert cargo["dependencies"]["pytauri-wheel"]["features"] == ["plugin-dialog"]
-    assert "tauri-plugin-dialog" in cargo["dependencies"]
-    assert "tauri-plugin-updater" not in cargo["dependencies"]
-    assert not [
-        p for p in host.rglob("*") if p.is_file() and "{{" in p.read_text("utf-8")
-    ]
+def _runtime(root: Path) -> Path:
+    """What the Android wheel of pytauri-next-wheel brings."""
+    runtime = root / "runtime"
+    for name in ("tauri-android", "tauri-plugin-dialog", "tauri-plugin-fs"):
+        (runtime / "modules" / name).mkdir(parents=True)
+        (runtime / "modules" / name / "build.gradle.kts").write_text("", "utf-8")
+    (runtime / "java").mkdir()
+    (runtime / "java" / "TauriActivity.kt").write_text("", "utf-8")
+    (runtime / "proguard.pro").write_text("", "utf-8")
+    return runtime
 
-    # nothing changed: nothing is written, or cargo and Gradle would build again
+
+def test_the_project_follows_the_app(tmp_path: Path) -> None:
+    app = _app(tmp_path, "[plugins.dialog]\n[plugins.updater]\n")
+    runtime = _runtime(tmp_path)
+
+    def sync() -> Path:
+        return android.sync_host(tmp_path, app, runtime=runtime, native=[])
+
+    host = sync()
+    properties = (host / ".pytauri" / "app.properties").read_text("utf-8")
+    assert "applicationId=com.example.my_app\n" in properties
+    assert "versionName=1.2.3\nversionCode=1002003\n" in properties
+    assert "name=My app\n" in properties
+    # only the libraries of what `app.toml` enables, and that exist on Android
+    gradle = (host / ".pytauri" / "app.gradle.kts").read_text("utf-8")
+    assert '":tauri-android"' in gradle
+    assert '":tauri-plugin-dialog"' in gradle
+    assert "tauri-plugin-fs" not in gradle
+    assert "updater" not in gradle
+
+    # nothing changed: nothing is written, or Gradle would build again
     before = {p: p.stat().st_mtime_ns for p in host.rglob("*") if p.is_file()}
-    android.sync_host(tmp_path, app, "my_app:main")
+    sync()
     assert {p: p.stat().st_mtime_ns for p in host.rglob("*") if p.is_file()} == before
+
+    # an update of pytauri-next-wheel; Gradle's outputs stay
+    output = host / ".pytauri" / "modules" / "tauri-android" / "build" / "x"
+    output.parent.mkdir()
+    output.write_text("", "utf-8")
+    (runtime / "java" / "TauriActivity.kt").rename(runtime / "java" / "New.kt")
+    sync()
+    assert [p.name for p in (host / ".pytauri" / "java").iterdir()] == ["New.kt"]
+    assert output.is_file()
+
+
+@pytest.mark.parametrize("name", ["app", "com.1x.app", 'com.a"b.app', ""])
+def test_the_identifier_must_be_a_name_for_android(name: str) -> None:
+    with pytest.raises(android.AndroidError, match="identifier"):
+        android.application_id({"identifier": name})
 
 
 def test_the_activity_of_the_user_is_kept(tmp_path: Path) -> None:
     app = _app(tmp_path)
-    host = android.sync_host(tmp_path, app, "my_app:main")
+    host = android.sync_host(tmp_path, app)
     (path,) = host.rglob("MainActivity.kt")
     assert '"#102030"' in path.read_text("utf-8")
     mine = path.read_text("utf-8").split("\n", 1)[1] + "// mine\n"
     path.write_text(mine, "utf-8")
-    android.sync_host(tmp_path, app, "my_app:main")
+    android.sync_host(tmp_path, app)
     assert path.read_text("utf-8") == mine
 
 
@@ -290,26 +297,36 @@ def test_kotlin_plugins_come_and_go(tmp_path: Path) -> None:
         'permissions = ["android.permission.CAMERA"]\ndependencies = ["a.b:c:1.0"]\n',
     )
     native = android.find_native(site)
-    host = android.sync_host(tmp_path, app, "my_app:main", native=native)
-    module = host / "gen" / "android" / "app"
-    manifest = module / "src" / "main" / "AndroidManifest.xml"
+    host = android.sync_host(tmp_path, app, runtime=_runtime(tmp_path), native=native)
+    generated = host / ".pytauri"
+    manifest = host / "app" / "src" / "main" / "AndroidManifest.xml"
     original = manifest.read_text("utf-8")
     assert original.count("android.permission.CAMERA") == 1
-    assert '("camera", "com.example.camera", "P")' in (
-        host / "native-plugins.rs"
-    ).read_text("utf-8")
-    assert 'implementation("a.b:c:1.0")' in (
-        module / "pytauri.build.gradle.kts"
-    ).read_text("utf-8")
-    assert list(module.rglob("camera/P.kt"))
+    assert 'implementation("a.b:c:1.0")' in (generated / "app.gradle.kts").read_text(
+        "utf-8"
+    )
+    assert (generated / "plugins" / "camera" / "P.kt").is_file()
 
-    android.sync_host(tmp_path, app, "my_app:main", native=native)
+    android.sync_host(tmp_path, app, native=native)
     assert manifest.read_text("utf-8") == original  # once
 
-    android.sync_host(tmp_path, app, "my_app:main", native=[])
+    android.sync_host(tmp_path, app, native=[])
     assert "CAMERA" not in manifest.read_text("utf-8")
     assert "INTERNET" in manifest.read_text("utf-8")
-    assert not list(module.rglob("P.kt"))
+    assert not list(host.rglob("P.kt"))
+
+
+def test_a_package_without_wheel_nor_rust_says_what_to_do(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[build-system]\nbuild-backend = "maturin"\n', "utf-8"
+    )
+    monkeypatch.setattr(_android_python, "_sdist", lambda *_: tmp_path)
+    monkeypatch.setattr(_android_python.shutil, "which", lambda _: None)
+    abi = android.ABIS["aarch64"]
+    with pytest.raises(android.AndroidError, match="index-urls"):
+        _android_python.build_wheel("x", "1.0", abi, {}, tmp_path / "out")
 
 
 @pytest.mark.parametrize(

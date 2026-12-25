@@ -32,7 +32,7 @@ web code only: the native runtime ships precompiled. The same app also runs on
 | Dev loop | `pytauri-next dev` (hot reload) | Rust tooling |
 | Custom Rust code / Rust plugins | no | yes |
 | Distribution | `pytauri-next build`: `.app`/`.dmg`, `.deb`/AppImage, `setup.exe` | Rust tooling |
-| Android (experimental) | `pytauri-next android` (building needs Rust installed) | `new --mobile` |
+| Android (experimental) | `pytauri-next android`  | `new --mobile` |
 
 This documentation follows the first path: **Python only**. The
 [Advanced (Rust)](../advanced/rust/index.md) section covers the second one.

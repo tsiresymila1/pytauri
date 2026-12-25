@@ -1510,10 +1510,8 @@ def _android_command(  # noqa: C901, PLR0912
         _log(f"built {out}")
         return 0
 
-    src = android.find_pytauri_src(project.root)
-    host = android.sync_host(
-        project.root, project.tauri_dir, project.app, pytauri_src=src
-    )
+    src = android.find_pytauri_src()
+    host = android.sync_host(project.root, project.tauri_dir)
     if android.set_icon(host, project.tauri_dir):
         _log("android: launcher icon updated")
     if command == "init":
@@ -1525,16 +1523,15 @@ def _android_command(  # noqa: C901, PLR0912
         out = _android_build(
             project, args, src, targets, release=release, aab=release and not args.apk
         )
-        if release and not (host / "gen/android/keystore.properties").is_file():
+        if release and not (host / android.GENERATED / "keystore.properties").is_file():
             _log(
                 "warning: not signed, it cannot be installed. Create a key with "
                 "`pytauri-next android keystore`"
             )
         return 0
 
-    device = android.Device(
-        android.application_id(host / "gen" / "android"), args.device
-    )
+    package = android.application_id(android.app_config(project.tauri_dir))
+    device = android.Device(package, args.device)
     if command == "dev":
         return _android_dev(project, args, src, device)
     out = _android_build(
@@ -1586,38 +1583,40 @@ def _android_build(
 ) -> Path:
     """Build the app, its Python root for each target, and the APK or AAB."""
     env = android.sdk_env()
-    if args.python_root is not None:
-        roots = dict.fromkeys(targets, args.python_root)
-    else:
-        if build(project) != 0:  # the frontend, then the app's wheel
-            raise CliError("the app could not be built")
-        app_wheels = sorted(
-            (project.target / "wheels").glob("*.whl"), key=lambda p: p.stat().st_mtime
+    if build(project) != 0:  # the frontend, then the app's wheel
+        raise CliError("the app could not be built")
+    app_wheels = sorted(
+        (project.target / "wheels").glob("*.whl"), key=lambda p: p.stat().st_mtime
+    )
+    if not app_wheels:
+        raise CliError(f"no wheel built in {project.target / 'wheels'}")
+    roots = {}
+    for target in targets:
+        _log(f"installing {app_wheels[-1].name} and its dependencies for {target}")
+        roots[target] = _android_python.build_root(
+            [str(app_wheels[-1])],
+            project.target / "android" / target,
+            android.ABIS[target],
+            env=env,
+            config=_android_python.settings(project.root),
+            release=release,
+            wheels=[*args.wheels, android.CACHE / "wheels"],
+            pytauri_src=src,
         )
-        if not app_wheels:
-            raise CliError(f"no wheel built in {project.target / 'wheels'}")
-        roots = {}
-        for target in targets:
-            _log(f"installing {app_wheels[-1].name} and its dependencies for {target}")
-            roots[target] = _android_python.build_root(
-                [str(app_wheels[-1])],
-                project.target / "android" / target,
-                android.ABIS[target],
-                env=env,
-                config=_android_python.settings(project.root),
-                release=release,
-                wheels=[*args.wheels, android.CACHE / "wheels"],
-                pytauri_src=src,
-            )
     native = android.find_native(next(iter(roots.values())))
     if native:
         _log("Kotlin plugins: " + ", ".join(p.name for p in native))
     host = android.sync_host(
-        project.root, project.tauri_dir, project.app, pytauri_src=src, native=native
+        project.root,
+        project.tauri_dir,
+        runtime=project.target / "android" / _android_python.RUNTIME,
+        native=native,
     )
     out = android.build_host(
         host,
+        project.app,
         roots,
+        native,
         env=env,
         release=release,
         aab=aab,

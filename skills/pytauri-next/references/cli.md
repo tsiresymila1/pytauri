@@ -19,7 +19,7 @@ project (it finds the `pyproject.toml` with `[tool.pytauri-next]`).
 | `permission` | `permission grant CAP PERM` / `permission revoke CAP PERM` | e.g. `permission grant default dialog:default` |
 | `plugin new` | `plugin new NAME [--directory DIR] [--android] [--force]` | Python plugin project `pytauri-NAME/` (entry point, test, README) |
 | `test` | `test [PYTEST_ARGS]...` | pytest in the project env (`uv run --with pytest`); see python-api.md "Testing" |
-| `android` | `android dev [--device SERIAL]` / `android run [--release] [--no-logs]` / `android build [--apk] [--target aarch64\|x86_64]` / `android keystore [PATH]` / `android wheel NAME==VERSION` | experimental; needs the Android SDK + NDK, Java 17, Rust and `tauri-cli`. Generates `src-android/`. Signing from `PYTAURI_ANDROID_*` env vars. Read <https://pytauri-next.vercel.app/guide/android> first |
+| `android` | `android dev [--device SERIAL]` / `android run [--release] [--no-logs]` / `android build [--apk] [--target aarch64\|x86_64]` / `android keystore [PATH]` / `android wheel NAME==VERSION` | experimental; needs the Android SDK and Java 17 (no Rust, no NDK). Creates `src-android/`. Signing from `PYTAURI_ANDROID_*` env vars. Read <https://pytauri-next.vercel.app/guide/android> first |
 | `completions` | `completions bash\|zsh\|fish` | shell completion script |
 | `icon` | `icon [IMAGE] [-o DIR]` | default input `app-icon.png`, output the app's `icons/` |
 | `signer` | `signer generate [-w FILE] [-p PASS] [-f] [--ci]` / `signer sign FILE [-k KEY] [-p PASS]` | update signing keys (distribute.md) |

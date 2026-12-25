@@ -1,0 +1,48 @@
+# The native side of every Android app made without Rust: CPython embedded in a Tauri app,
+# with `pytauri_wheel.ext_mod`. One library for all the apps, which they configure with
+# `pytauri.json`. `scripts/android/build_host.py` builds it into the Android wheels of
+# `pytauri-next-wheel`.
+[package]
+name = "pytauri-android-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# its own pinned versions, not those of the desktop workspace
+[workspace]
+
+[lib]
+name = "pytauri_host"
+crate-type = ["cdylib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.4.0", features = [] }
+
+[dependencies]
+tauri = { version = "=2.8.3", features = ["custom-protocol"] }
+# the runtime crates must match tauri (cargo would pick the newest otherwise)
+tauri-runtime = "=2.8.0"
+tauri-runtime-wry = "=2.8.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pyo3 = "=0.29.3"
+pytauri = { package = "pytauri-next", version = "0.9", features = ["standalone"] }
+pytauri-core = { package = "pytauri-next-core", version = "0.9" }
+# `pytauri_wheel.ext_mod`, with every plugin: `app.toml` enables them at run time
+pytauri-wheel = { path = "../../python/pytauri-wheel" }
+# direct deps: tauri-build reads their permissions and Android libraries via `links`
+tauri-plugin-pytauri = { package = "tauri-plugin-pytauri-next", version = "0.9" }
+# extract the Python root from the APK; pure-Rust inflate only
+zip = { version = "4.3", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[patch.crates-io]
+pytauri-next = { path = "../pytauri" }
+pytauri-next-core = { path = "../pytauri-core" }
+tauri-plugin-pytauri-next = { path = "../tauri-plugin-pytauri" }
+pytauri-next-pyo3-utils = { path = "../pyo3-utils" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true

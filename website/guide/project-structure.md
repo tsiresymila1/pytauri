@@ -9,7 +9,7 @@ my-app/
 ├── vite.config.ts
 ├── src/                     # the frontend (create-vite template)
 │   └── main.ts / App.tsx / App.vue / ...
-├── src-android/             # only with `pytauri-next android`: the generated Android project (commit it)
+├── src-android/             # only with `pytauri-next android`: the Android project (commit it)
 ├── target/                  # `pytauri-next build` output: wheels/ and bundle/ (git-ignored)
 ├── pyproject.toml           # Python project + [tool.pytauri-next]
 └── src-python/

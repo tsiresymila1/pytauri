@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.6]
+
 ### Fixed
 
 - Android: a `pyInvoke` body arrives as an array of bytes (Tauri sends the IPC by

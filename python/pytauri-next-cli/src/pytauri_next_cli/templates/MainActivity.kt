@@ -1,4 +1,4 @@
-package {{package}}
+package pytauri.host
 
 import android.content.res.Configuration
 import android.graphics.Color

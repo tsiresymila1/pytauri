@@ -27,6 +27,7 @@ uv run pytauri-next build         # frontend, wheel, then the bundles (.app, .dm
 | `gen-ts` | Generate the typed TypeScript client of the commands into `ts-client` (also done by `dev`, after each hot reload, and `build`). |
 | `signer generate` / `signer sign` | Create the key pair that signs updates; sign a file. |
 | `info` | Show the environment (OS, Python, uv, Node, package managers), the installed packages and the app config. |
+| `android dev` / `run` / `build` | Experimental: the same app on Android, with hot reload; a signed AAB or APK ([guide](https://pytauri-next.vercel.app/guide/android)). |
 | `icon [IMAGE]` | Generate `icons/` (PNG sizes, `.ico`, `.icns`) from a square image (default `app-icon.png`). |
 
 ## Configuration

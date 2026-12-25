@@ -77,6 +77,7 @@ jobs:
                       ("windows-arm64", "windows-11-arm"),
                   ]
               ]
+              include += [{"name": "android", "os": "ubuntu-24.04"}]
           else:  # pure Python: one build is enough
               include = [{"name": "any", "os": "ubuntu-24.04"}]
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
@@ -124,7 +125,16 @@ jobs:
         if: ${{ startsWith(matrix.os, 'ubuntu') && matrix.name != 'any' }}
         uses: ./.github/actions/setup-sys-deps
 
+      # arm64 and x86_64, with the native side of the apps: they are built without Rust
+      - name: Build the Android wheels
+        if: ${{ matrix.name == 'android' }}
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          python scripts/android/build_host.py
+          mkdir -p dist && cp target/android-wheels/*.whl dist/
+
       - name: Build a binary wheel and a source tarball (e.g., dry-run)
+        if: ${{ matrix.name != 'android' }}
         id: dry-run
         run: |
           # cross-compiling (macOS arm64 on Intel): cargo and setup.py follow it

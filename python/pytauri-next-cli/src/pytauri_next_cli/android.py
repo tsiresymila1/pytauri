@@ -21,7 +21,6 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 import zipfile
 from dataclasses import dataclass
@@ -31,8 +30,8 @@ from typing import Any
 from pytauri_next_cli._android_python import (
     ABIS,
     CACHE,
+    SRC_WHEELS,
     AndroidError,
-    pyo3_env,
     settings,
     stage,
 )
@@ -207,28 +206,24 @@ def build(
     return found[-1]
 
 
-# --- apps without Rust (`pytauri_wheel`): the generated Android host ------------
+# --- apps without Rust (`pytauri_wheel`): the Gradle project --------------------
 
 HOST_DIR = "src-android"
-"""The generated Android host of an app, next to its `pyproject.toml`."""
-REPO_URL = "https://github.com/tsiresymila1/pytauri"
-_PYTAURI_CRATES = {
-    "pytauri-next": "crates/pytauri",
-    "pytauri-next-core": "crates/pytauri-core",
-    "tauri-plugin-pytauri-next": "crates/tauri-plugin-pytauri",
-    "pytauri-next-pyo3-utils": "crates/pyo3-utils",
-}
+"""The Android project of an app, next to its `pyproject.toml`."""
+GENERATED = ".pytauri"
+"""In the project: what each build writes again."""
+ACTIVITY = "pytauri.host.MainActivity"
+"""The same Java package in every app: the native library is built for it. What Android
+and Google Play know an app by is its `applicationId`."""
 
 
-def find_pytauri_src(start: Path) -> Path | None:
-    """The pytauri-next repository: `PYTAURI_NEXT_SRC`, or a parent of `start`."""
+def find_pytauri_src() -> Path | None:
+    """`PYTAURI_NEXT_SRC`: a checkout of pytauri-next to use, instead of the releases.
+
+    Its Android wheels are made by `scripts/android/build_host.py`.
+    """
     env = os.environ.get("PYTAURI_NEXT_SRC")
-    if env:
-        return Path(env).resolve()
-    for d in (start.resolve(), *start.resolve().parents):
-        if (d / "python" / "pytauri-wheel" / "Cargo.toml").is_file():
-            return d
-    return None
+    return Path(env).resolve() if env else None
 
 
 def _default_sdk() -> Path:
@@ -240,7 +235,7 @@ def _default_sdk() -> Path:
 
 
 def sdk_env() -> dict[str, str]:
-    """The environment with `ANDROID_HOME`, `NDK_HOME` and the shared build cache."""
+    """The environment with `ANDROID_HOME`, `NDK_HOME` (if any) and the build cache."""
     env = dict(os.environ)
     sdk = env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT")
     if not sdk:
@@ -251,19 +246,17 @@ def sdk_env() -> dict[str, str]:
             )
         sdk = str(default)
     env["ANDROID_HOME"] = sdk
+    # only needed to build packages, and to make their libraries smaller
     ndk = env.get("NDK_HOME") or env.get("ANDROID_NDK_HOME")
     if not ndk:
         versions = sorted(
             (p for p in (Path(sdk) / "ndk").glob("*") if p.is_dir()),
             key=lambda p: [int(x) if x.isdigit() else 0 for x in p.name.split(".")],
         )
-        if not versions:
-            raise AndroidError(
-                f"no NDK in {Path(sdk) / 'ndk'}: install one with sdkmanager, or set NDK_HOME"
-            )
-        ndk = str(versions[-1])
-    env["NDK_HOME"] = env["ANDROID_NDK_HOME"] = ndk
-    # one Rust build for all the apps: only the host itself differs
+        ndk = str(versions[-1]) if versions else None
+    if ndk:
+        env["NDK_HOME"] = env["ANDROID_NDK_HOME"] = ndk
+    # the packages in Rust, built from source
     env.setdefault("CARGO_TARGET_DIR", str(CACHE / "target"))
     return env
 
@@ -273,143 +266,123 @@ def app_config(app_dir: Path) -> dict[str, Any]:
     return tomllib.loads((app_dir / "app.toml").read_text("utf-8"))
 
 
-def _rel(path: Path, start: Path) -> str:
-    return Path(os.path.relpath(path, start)).as_posix()
-
-
-# plugin -> version, those that exist on Android. The others are left out of the app
-PLUGINS = {
-    "clipboard-manager": "2.3",
-    "deep-link": "2.4",
-    "dialog": "2.3",
-    "fs": "2.4.4",  # the first one that builds with the current Gradle plugin
-    "http": "2.5",
-    "notification": "2.3",
-    "opener": "2.5",
-    "os": "2.3",
-    "persisted-scope": "2.3",
-    "process": "2.3",
-    "shell": "2.3",
-    "upload": "2.3",
-    "websocket": "2.4",
-}
-
-
-def _write(path: Path, text: str) -> None:
-    """Write `path` if it changes: cargo and Gradle rebuild what has a new date."""
-    if not path.is_file() or path.read_text("utf-8") != text:
+def _write(path: Path, content: str | bytes) -> None:
+    """Write `path` if it changes: Gradle rebuilds what has a new date."""
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    if not path.is_file() or path.read_bytes() != data:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, "utf-8")
+        path.write_bytes(data)
 
 
-def sync_host(  # noqa: C901
+def _mirror(files: dict[Path, bytes], directory: Path) -> None:
+    """Make `directory` hold `files` only, next to the outputs of Gradle (`build/`)."""
+    for path in directory.rglob("*"):
+        rel = path.relative_to(directory)
+        if path.is_file() and rel not in files and "build" not in rel.parts:
+            path.unlink()
+    for rel, data in files.items():
+        _write(directory / rel, data)
+
+
+def application_id(config: dict[str, Any]) -> str:
+    """The Android name of the app: the `identifier` of `app.toml`, without `-`."""
+    value = str(config.get("identifier", "")).replace("-", "_")
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", value):
+        raise AndroidError(
+            f"`identifier` in app.toml is not a name for Android: {value!r} "
+            "(e.g. com.example.my-app)"
+        )
+    return value
+
+
+def version_code(config: dict[str, Any]) -> int:
+    """What Google Play orders the versions by: 1.2.3 is 1002003, like Tauri.
+
+    `bundle.android.versionCode` in `app.toml` sets another one.
+    """
+    code = config.get("bundle", {}).get("android", {}).get("versionCode")
+    if code is not None:
+        return int(code)
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)", str(config.get("version", "0.1.0")))
+    if match is None:
+        raise AndroidError("`version` in app.toml must be like 1.2.3")
+    major, minor, patch = map(int, match.groups())
+    return max(1, major * 1_000_000 + minor * 1000 + patch)
+
+
+def sync_host(
     root: Path,
     app_dir: Path,
-    app: str,
     *,
-    pytauri_src: Path | None = None,
+    runtime: Path | None = None,
     native: list[NativePlugin] | None = None,
 ) -> Path:
-    """Generate `src-android/`, the Tauri app that embeds CPython and runs `app`.
+    """Make `src-android/`, the Gradle project of the app, follow `app.toml`.
 
-    `app_dir` holds `app.toml`: the host follows its name, version, icon and plugins.
-    The Rust crates come from `pytauri_src` (a checkout), else from the git repository.
-    `native`: the Kotlin plugins, `None` to leave them as they are. Everything is written
-    again when it changes; `gen/android` is made once, by `cargo tauri android init`.
+    The project is copied once, and then belongs to the app. `.pytauri/` is written again
+    when something changes: the name and version, the Android libraries of Tauri
+    (`runtime`, from the Android wheel of `pytauri-next-wheel`) and the Kotlin plugins.
+    `None` leaves these two as they are.
     """
     config = app_config(app_dir)
-    identifier = config.get("identifier")
-    if not isinstance(identifier, str):
-        raise AndroidError(f"no `identifier` in {app_dir / 'app.toml'}")
     host = root / HOST_DIR
-    module = app.split(":")[0].split(".")[0]
-    crate = f"{module.replace('_', '-')}-android"
-    enabled = [name for name in PLUGINS if name in config.get("plugins", {})]
-
-    def source(path: str) -> str:
-        if pytauri_src is None:
-            return f'git = "{REPO_URL}", branch = "main"'
-        return f'path = "{_rel(pytauri_src / path, host)}"'
-
-    features = ", ".join(json.dumps(f"plugin-{name}") for name in enabled)
-    icons = [
-        i for i in config.get("bundle", {}).get("icon", []) if str(i).endswith(".png")
-    ]
-    frontend = config.get("build", {}).get("frontendDist", "frontend")
-    values = {
-        "title": str(config.get("productName", module)),
-        "version": str(config.get("version", "0.1.0")),
-        "identifier": identifier,
-        "app": app,
-        "crate": crate,
-        "crate_lib": crate.replace("-", "_") + "_lib",
-        "frontend_dist": _rel(app_dir / frontend, host),
-        "icons": ", ".join(json.dumps(_rel(app_dir / i, host)) for i in icons),
-        "pytauri_wheel_dep": f"{{ {source('python/pytauri-wheel')}, "
-        f"default-features = false, features = [{features}] }}",
-        "plugins": "".join(f'tauri-plugin-{n} = "{PLUGINS[n]}"\n' for n in enabled),
-        "patches": "\n".join(
-            f"{name} = {{ {source(path)} }}" for name, path in _PYTAURI_CRATES.items()
-        ),
-    }
-    template = Path(__file__).parent / "templates" / "android-host"
-    for path in sorted(p for p in template.rglob("*") if p.is_file()):
-        if "__pycache__" in path.parts:
-            continue
-        text = path.read_text("utf-8")
-        target = host / path.relative_to(template)
-        if path.suffix == ".tmpl":
-            target = target.with_suffix("")
-            for key, value in values.items():
-                text = text.replace("{{" + key + "}}", value)
-        _write(target, text)
-    _write(host / "app-main.txt", app + "\n")
-    _write(host / ".gitignore", "/target\n")
-    ignore_build_outputs(root)
-    plugins_rs = host / "native-plugins.rs"
-    if native is not None or not plugins_rs.is_file():
-        entries = "".join(
-            f'    ("{p.name}", "{p.package}", "{p.class_name}"),\n'
-            for p in native or []
+    template = Path(__file__).parent / "templates" / "android-project"
+    if (host / "gen" / "android").is_dir():
+        raise AndroidError(
+            f"{host} was made by another version, with Rust: remove it (it is generated)"
         )
-        _write(plugins_rs, f"const PLUGINS: &[(&str, &str, &str)] = &[\n{entries}];\n")
-    # the versions pytauri-next is tested with
-    lock = None if pytauri_src is None else pytauri_src / "Cargo.lock"
-    if lock is not None and lock.is_file() and not (host / "Cargo.lock").is_file():
-        shutil.copy2(lock, host / "Cargo.lock")
-    gen = host / "gen" / "android"
-    if not gen.is_dir():
-        run_tauri(host, ["init", "--skip-targets-install"], env=sdk_env())
-    patch_gradle(gen / "app" / "build.gradle.kts")
-    patch_native(gen / "app")
-    write_activity(gen, config, edge_to_edge=settings(root).edge_to_edge)
+    if not (host / "settings.gradle").is_file():
+        shutil.copytree(template, host, dirs_exist_ok=True)
+    ignore_build_outputs(root)
+    generated = host / GENERATED
+    name = str(config.get("productName", root.name))
+    properties = {
+        "applicationId": application_id(config),
+        "name": name,
+        "versionName": str(config.get("version", "0.1.0")),
+        "versionCode": str(version_code(config)),
+    }
+    _write(
+        generated / "app.properties",
+        "".join(f"{k}={_property(v)}\n" for k, v in properties.items()),
+    )
+    write_activity(host, config, edge_to_edge=settings(root).edge_to_edge)
+    if runtime is not None:
+        files = {
+            p.relative_to(runtime): p.read_bytes()
+            for p in runtime.rglob("*")
+            if p.is_file()
+        }
+        for part in ("java", "modules"):
+            _mirror(
+                {
+                    p.relative_to(part): d
+                    for p, d in files.items()
+                    if p.parts[0] == part
+                },
+                generated / part,
+            )
+        _write(generated / "proguard.pro", files[Path("proguard.pro")])
     if native is not None:
-        write_native(gen / "app", native)
+        write_native(host, config, native)
     return host
 
 
 _ACTIVITY_MARK = "// Generated by pytauri-next. To write your own: remove this line"
 
 
-def write_activity(gen: Path, config: dict[str, Any], *, edge_to_edge: bool) -> None:
+def write_activity(host: Path, config: dict[str, Any], *, edge_to_edge: bool) -> None:
     """The Android activity: the page between the system bars, and above the keyboard.
 
     Android draws apps under its bars, and keeps for itself the taps made there.
     The bars take the `backgroundColor` of the first window of `app.toml`.
     """
-    package = application_id(gen)
-    java = gen / "app" / "src" / "main" / "java"
-    path = java.joinpath(*package.split("."), "MainActivity.kt")
-    if path.is_file():
-        text = path.read_text("utf-8")
-        # Tauri's own only calls `enableEdgeToEdge()`
-        body = re.sub(r"^(package|import) .*$", "", text, flags=re.MULTILINE)
-        if _ACTIVITY_MARK not in text and len(body.split()) > 15:
-            return
+    path = host / "app" / "src" / "main" / "java" / "MainActivity.kt"
+    if path.is_file() and _ACTIVITY_MARK not in path.read_text("utf-8"):
+        return
     windows = config.get("app", {}).get("windows", [])
     color = str(windows[0].get("backgroundColor", "")) if windows else ""
     values = {
-        "package": package,
         "color": f'"{color}"' if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "null",
         "edge_to_edge": "true" if edge_to_edge else "false",
     }
@@ -491,65 +464,47 @@ def find_native(site: Path) -> list[NativePlugin]:
     return list(found.values())
 
 
-_NATIVE_MARK = "// pytauri-next: Kotlin plugins"
-_NATIVE_GRADLE = f"""
-{_NATIVE_MARK}
-android.sourceSets.getByName("main").java.srcDir("src/pytauri/java")
-apply(from = file("pytauri.build.gradle.kts"))
-"""
-_SDK_MARK = "// pytauri-next: one compileSdk"
-_SDK_GRADLE = f"""
-{_SDK_MARK}
-// The Android libraries of the Tauri plugins name older ones than their dependencies need
-subprojects {{
-    afterEvaluate {{
-        (extensions.findByName("android") as? com.android.build.gradle.LibraryExtension)
-            ?.compileSdkVersion(@SDK@)
-    }}
-}}
-"""
 _MANIFEST = re.compile(
     r"\n    <!-- pytauri-next: Kotlin plugins -->.*?<!-- /pytauri-next -->\n",
     re.DOTALL,
 )
 
 
-def patch_native(app: Path) -> None:
-    """Make the Gradle module `app` compile Kotlin plugins, and Tauri's. Idempotent."""
-    gradle = app / "build.gradle.kts"
-    text = gradle.read_text("utf-8")
-    if _NATIVE_MARK not in text:
-        gradle.write_text(text.rstrip() + "\n" + _NATIVE_GRADLE, "utf-8")
-    project = app.parent / "build.gradle.kts"
-    top = project.read_text("utf-8")
-    sdk = re.search(r"compileSdk\s*=\s*(\d+)", text)
-    if _SDK_MARK not in top and sdk is not None:
-        block = _SDK_GRADLE.replace("@SDK@", sdk.group(1))
-        project.write_text(top.rstrip() + "\n" + block, "utf-8")
-    if not (app / "pytauri.build.gradle.kts").is_file():
-        write_native(app, [])
-
-
-def write_native(app: Path, plugins: list[NativePlugin]) -> None:
-    """Copy the Kotlin files of `plugins`, their dependencies and permissions."""
-    java = app / "src" / "pytauri" / "java"
-    wanted = {java / p.name / s.name: s for p in plugins for s in p.sources}
-    for old in list(java.rglob("*.kt")):
-        if old not in wanted:
-            old.unlink()
-    java.mkdir(parents=True, exist_ok=True)
-    for target, source in wanted.items():
-        _write(target, source.read_text("utf-8"))
+def write_native(
+    host: Path, config: dict[str, Any], plugins: list[NativePlugin]
+) -> None:
+    """Add the Android libraries of the app: Tauri's, and its own Kotlin `plugins`."""
+    generated = host / GENERATED
+    _mirror(
+        {Path(p.name) / s.name: s.read_bytes() for p in plugins for s in p.sources},
+        generated / "plugins",
+    )
+    # those of the plugins in `app.toml`; the others would add their permissions
+    enabled = {f"tauri-plugin-{name}" for name in config.get("plugins", {})}
+    modules = sorted(
+        p.name
+        for p in (generated / "modules").glob("*")
+        if p.name == "tauri-android" or p.name in enabled
+    )
+    _write(
+        generated / "settings.gradle",
+        "".join(
+            f"include ':{m}'\n"
+            f"project(':{m}').projectDir = new File(rootDir, '{GENERATED}/modules/{m}')\n"
+            for m in modules
+        ),
+    )
     dependencies = sorted({d for p in plugins for d in p.dependencies})
     lines = [
-        "// Generated by `pytauri-next android`: dependencies of the Kotlin plugins"
+        "val implementation by configurations",
+        "dependencies {",
+        *(f'    implementation(project(":{m}"))' for m in modules),
+        *(f'    implementation("{d}")' for d in dependencies),
+        "}",
     ]
-    if dependencies:
-        lines += ["val implementation by configurations", "dependencies {"]
-        lines += [f'    implementation("{d}")' for d in dependencies]
-        lines += ["}"]
-    _write(app / "pytauri.build.gradle.kts", "\n".join(lines) + "\n")
+    _write(generated / "app.gradle.kts", "\n".join(lines) + "\n")
 
+    app = host / "app"
     manifest = app / "src" / "main" / "AndroidManifest.xml"
     text = _MANIFEST.sub("", manifest.read_text("utf-8"))
     permissions = sorted({v for p in plugins for v in p.permissions})
@@ -572,19 +527,19 @@ def write_native(app: Path, plugins: list[NativePlugin]) -> None:
 
 _IGNORE_MARK = "# pytauri-next android: build outputs"
 _IGNORED = (
-    f"{HOST_DIR}/target/",
-    f"{HOST_DIR}/gen/android/.gradle/",
-    f"{HOST_DIR}/gen/android/**/build/",
-    f"{HOST_DIR}/gen/android/app/src/main/jniLibs/",
-    f"{HOST_DIR}/gen/android/app/src/main/assets/",
+    f"{HOST_DIR}/{GENERATED}/",
+    f"{HOST_DIR}/.gradle/",
+    f"{HOST_DIR}/.kotlin/",
+    f"{HOST_DIR}/**/build/",
+    f"{HOST_DIR}/app/src/main/jniLibs/",
 )
 
 
 def ignore_build_outputs(root: Path) -> bool:
     """List the host's build outputs in the project's `.gitignore`. Idempotent.
 
-    Git also reads the `.gitignore` files of `gen/android`, but the sdist of the app
-    (hatchling) only reads the project's: without this, `pytauri-next build` would pack
+    Not in a `.gitignore` of the Android project: the sdist of the app (hatchling) only
+    reads the root one. Without this, `pytauri-next build` would pack
     the APK's native libraries and Python root (hundreds of MB) into the sdist.
     """
     path = root / ".gitignore"
@@ -597,6 +552,8 @@ def ignore_build_outputs(root: Path) -> bool:
     )
     return True
 
+
+_DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
 # Android crops an adaptive icon to its middle two thirds. With this inset, an icon drawn
 # with the usual margins (about 80% of the image) fills the shape without touching its edge
@@ -614,96 +571,96 @@ def set_icon(host: Path, app_dir: Path) -> bool:
     """Make the first PNG of `bundle.icon` (`app.toml`) the launcher icon of the app.
 
     Only when that image changed since the last time (`icon.sha256`): resources edited
-    by hand in `gen/android` are kept. Returns whether the icon was updated.
+    by hand in `src-android` are kept. Returns whether the icon was updated.
     """
+    from PIL import Image  # noqa: PLC0415
+
     config = app_config(app_dir)
     icons = [str(i) for i in config.get("bundle", {}).get("icon", [])]
     source = next((app_dir / i for i in icons if i.endswith(".png")), None)
     if source is None or not source.is_file():
-        return False
+        templates = Path(__file__).parent / "templates"
+        source = next(templates.glob("python/**/icons/icon.png"))
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     stamp = host / "icon.sha256"
     if stamp.is_file() and stamp.read_text("utf-8").strip() == digest:
         return False
-    # every platform's icons are generated: keep those of Android only
-    with tempfile.TemporaryDirectory() as tmp:
-        run_cargo_tauri(host, ["icon", str(source.resolve()), "-o", tmp])
-        res = host / "gen" / "android" / "app" / "src" / "main" / "res"
-        shutil.copytree(Path(tmp) / "android", res, dirs_exist_ok=True)
+    image = Image.open(source).convert("RGBA")
+    res = host / "app" / "src" / "main" / "res"
+    for density, scale in _DENSITIES.items():
+        directory = res / f"mipmap-{density}"
+        directory.mkdir(parents=True, exist_ok=True)
+        # 48 dp for a launcher icon, 108 for the foreground of an adaptive one
+        for name, dp in (("ic_launcher", 48), ("ic_launcher_foreground", 108)):
+            size = int(dp * scale)
+            image.resize((size, size), Image.Resampling.LANCZOS).save(  # pyright: ignore[reportUnknownMemberType]
+                directory / f"{name}.png"
+            )
     (res / "mipmap-anydpi-v26" / "ic_launcher.xml").write_text(_ADAPTIVE_ICON, "utf-8")
     stamp.write_text(digest + "\n", "utf-8")
     return True
 
 
-def application_id(gen_dir: Path) -> str:
-    """The Android package of the app, from the generated Gradle project."""
-    text = (gen_dir / "app" / "build.gradle.kts").read_text("utf-8")
-    match = re.search(r'applicationId\s*=\s*"([^"]+)"', text)
-    if match is None:
+def _gradle(host: Path, task: str, env: dict[str, str]) -> None:
+    """Run a task of the Gradle project, which downloads Gradle the first time."""
+    if not env.get("JAVA_HOME") and shutil.which("java") is None:
         raise AndroidError(
-            f"no applicationId in {gen_dir / 'app' / 'build.gradle.kts'}"
+            "Java not found: install a JDK 17 or later, or set JAVA_HOME"
         )
-    return match.group(1)
+    windows = sys.platform == "win32"
+    # not executable once installed from a wheel
+    wrapper = [str(host / "gradlew.bat")] if windows else ["sh", "gradlew"]
+    result = subprocess.run([*wrapper, task], cwd=host, env=env, check=False)
+    if result.returncode != 0:
+        raise AndroidError(
+            f"`gradlew {task}` failed with exit code {result.returncode}"
+        )
 
 
-def build_host(  # noqa: C901
+def build_host(
     host: Path,
+    app: str,
     roots: dict[str, Path],
+    native: list[NativePlugin],
     *,
     env: dict[str, str],
     release: bool,
     aab: bool,
     test_key: bool = False,
 ) -> Path:
-    """Build the APK or AAB with the Python `roots` (tauri target -> directory).
+    """Build the APK or AAB with the Python `roots` (architecture -> directory).
 
-    `test_key`: sign a release build with the debug key, to try it on a device, when
-    there is no release key in the environment.
+    `app`: `module:function`. `test_key`: sign a release build with the debug key, to try
+    it on a device, when there is no release key in the environment.
     """
-    gen = host / "gen" / "android"
-    main = gen / "app" / "src" / "main"
-    shutil.rmtree(main / "assets", ignore_errors=True)  # of the previous versions
+    jni = host / "app" / "src" / "main" / "jniLibs"
+    # read by the native library (`crates/android-host`)
+    config = {
+        "main": app if ":" in app else f"{app}:main",
+        "debug": not release,
+        "plugins": [[p.name, p.package, p.class_name] for p in native],
+    }
     for target, root in roots.items():
-        stage(root, ABIS[target], main / "jniLibs")
+        (root / "pytauri.json").write_text(json.dumps(config), "utf-8")
+        stage(root, ABIS[target], jni)
     for target, abi in ABIS.items():  # an architecture built before, not this time
         if target not in roots:
-            shutil.rmtree(main / "jniLibs" / abi.name, ignore_errors=True)
+            shutil.rmtree(jni / abi.name, ignore_errors=True)
     # never a key left by a previous build: a test key must not sign a real release
-    (gen / "keystore.properties").unlink(missing_ok=True)
-    if release and not write_keystore_properties(gen, env) and test_key:
-        write_keystore_properties(gen, _debug_key())
+    generated = host / GENERATED
+    (generated / "keystore.properties").unlink(missing_ok=True)
+    if release and not write_keystore_properties(generated, env) and test_key:
+        write_keystore_properties(generated, _debug_key())
     suffix = "aab" if aab else "apk"
-    args = ["build", f"--{suffix}"]
-    for target in roots:
-        args += ["--target", target]
-    if not release:
-        args.append("--debug")
     kind = "release" if release else "debug"
+    outputs = host / "app" / "build" / "outputs"
     # Gradle updates a package in place and leaves holes in it: 346 MB for 120 of content
-    for previous in (gen / "app" / "build" / "outputs").rglob(f"*-{kind}*.{suffix}"):
+    for previous in outputs.rglob(f"*-{kind}*.{suffix}"):
         previous.unlink()
-    env = pyo3_env(env, [ABIS[target] for target in roots])
-    # written by the build script of `tauri`, which does not run again for another app
-    # with the same Rust build (`CARGO_TARGET_DIR`)
-    if not list((main / "java").rglob("generated/TauriActivity.kt")):
-        for target in roots:
-            subprocess.run(
-                [
-                    *("cargo", "clean", "-q", "-p", "tauri"),
-                    *("--target", ABIS[target].triple),
-                    *(["--release"] if release else []),
-                ],
-                cwd=host,
-                env=env,
-                check=False,
-            )
-    run_tauri(host, args, env=env)
-    found = sorted(
-        gen.rglob(f"*-{kind}*.{suffix}"),
-        key=lambda p: p.stat().st_mtime,
-    )
+    _gradle(host, f"{'bundle' if aab else 'assemble'}{kind.capitalize()}", env)
+    found = sorted(outputs.rglob(f"*-{kind}*.{suffix}"))
     if not found:
-        raise AndroidError(f"no {kind} .{suffix} produced under {gen}")
+        raise AndroidError(f"no {kind} .{suffix} produced under {outputs}")
     return found[-1]
 
 
@@ -838,8 +795,7 @@ class Device:
     def restart(self) -> None:
         """Stop the app, then start it."""
         self.stop()
-        # the activity of the Gradle project generated by Tauri
-        self.run("shell", "am", "start", "-n", f"{self.package}/.MainActivity")
+        self.run("shell", "am", "start", "-n", f"{self.package}/{ACTIVITY}")
 
     def stop(self) -> None:
         """Stop the app."""
@@ -945,23 +901,16 @@ def build_fingerprint(
     when a dependency, a Kotlin file, the host or pytauri itself (a checkout) changes.
     """
     host = root / HOST_DIR
-    app = host / "gen" / "android" / "app"
     paths = [root / "pyproject.toml", root / "uv.lock"]
-    paths += [host / "Cargo.toml", host / "Cargo.lock", host / "tauri.conf.json"]
-    paths += sorted((host / "src").rglob("*"))
-    paths += sorted(app.glob("*.kts"))
-    paths += sorted((app / "src" / "main" / "java").rglob("*.kt"))
-    paths += sorted((app / "src" / "main" / "res").rglob("*"))
+    paths += [host / "build.gradle.kts", host / "app" / "build.gradle.kts"]
+    paths += sorted((host / "app" / "src" / "main" / "java").rglob("*.kt"))
+    paths += sorted((host / "app" / "src" / "main" / "res").rglob("*"))
     paths += sorted(p for p in app_dir.rglob("*") if _is_native(p))
     for directory in wheels:
         paths += sorted(directory.glob("*.whl"))
     if pytauri_src is not None:
-        crates = [*_PYTAURI_CRATES.values(), "python/pytauri-wheel"]
-        for crate in crates:
-            paths += [pytauri_src / crate / "Cargo.toml"]
-            paths += sorted((pytauri_src / crate / "src").rglob("*.rs"))
-        for source in ("python/pytauri/src", "python/pytauri-wheel/python"):
-            paths += sorted((pytauri_src / source).rglob("*.py"))
+        paths += sorted((pytauri_src / SRC_WHEELS).glob("*.whl"))
+        paths += sorted((pytauri_src / "python/pytauri/src").rglob("*.py"))
     digest = hashlib.sha256()
     for path in paths:
         if path.is_file() and "__pycache__" not in path.parts:

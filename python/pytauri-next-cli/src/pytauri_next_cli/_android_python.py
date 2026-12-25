@@ -8,7 +8,6 @@ Rust with maturin, C with cibuildwheel.
 
 from __future__ import annotations
 
-import base64
 import fnmatch
 import hashlib
 import json
@@ -148,6 +147,14 @@ def python_prefix(abi: Abi, version: str = CPYTHON) -> Path:
     return prefix
 
 
+def _ndk(env: dict[str, str], why: str) -> Path:
+    """The NDK, that only building packages needs."""
+    ndk = env.get("NDK_HOME")
+    if not ndk:
+        raise AndroidError(f"{why} needs the Android NDK: install it with sdkmanager")
+    return Path(ndk)
+
+
 def ndk_bin(ndk: Path) -> Path:
     """The NDK's tools for this computer (there is one build of it per system)."""
     found = sorted((ndk / "toolchains" / "llvm" / "prebuilt").glob("*/bin"))
@@ -158,7 +165,7 @@ def ndk_bin(ndk: Path) -> Path:
 
 def cross_env(env: dict[str, str], abi: Abi, prefix: Path) -> dict[str, str]:
     """`env` with what cargo, cc and pyo3 need to compile for `abi`."""
-    tools = ndk_bin(Path(env["NDK_HOME"]))
+    tools = ndk_bin(_ndk(env, "compiling a package"))
     suffix = ".cmd" if sys.platform == "win32" else ""
     clang = str(tools / f"{abi.triple}{API}-clang{suffix}")
     exe = ".exe" if sys.platform == "win32" else ""
@@ -174,87 +181,25 @@ def cross_env(env: dict[str, str], abi: Abi, prefix: Path) -> dict[str, str]:
     }
 
 
-def pyo3_env(env: dict[str, str], abis: list[Abi]) -> dict[str, str]:
-    """`env` for the build of the host: one cargo environment for all the `abis`.
-
-    pyo3 has a single directory for the settings of Python (one file per architecture)
-    and its library, which it would link for all: `pytauri-wheel/build.rs` adds the
-    directory of each library.
-    """
-    settings_dir = CACHE / f"python-{CPYTHON}-settings" / f"python{PYTHON}"
-    settings_dir.mkdir(parents=True, exist_ok=True)
-    env = {
-        **env,
-        "PYO3_CROSS_LIB_DIR": str(settings_dir.parent),
-        "PYO3_CROSS_PYTHON_VERSION": PYTHON,
-    }
-    for abi in abis:
-        lib = python_prefix(abi) / "lib"
-        for path in (lib / f"python{PYTHON}").glob("_sysconfigdata_*.py"):
-            shutil.copy2(path, settings_dir / path.name)
-        env[f"PYTAURI_ANDROID_PYTHON_LIB_{abi.target}"] = str(lib)
-    return env
-
-
 # --- wheels ---------------------------------------------------------------------
 
 
-def _record(files: dict[str, bytes], dist_info: str) -> bytes:
-    lines = [
-        f"{name},sha256={base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b'=').decode()},{len(data)}"
-        for name, data in files.items()
-    ]
-    return ("\n".join([*lines, f"{dist_info}/RECORD,,"]) + "\n").encode()
+SRC_WHEELS = "target/android-wheels"
+"""In a checkout: the wheels of `scripts/android/build_host.py`."""
 
 
-def pytauri_wheel(out: Path, abi: Abi, src: Path | None) -> Path:
-    """The Python side of `pytauri-next-wheel`: its native module is in the host.
-
-    From the checkout `src`, else from the wheel published for this computer.
-    """
-    files: dict[str, bytes] = {}
-    if src is not None:
-        project = src / "python" / "pytauri-wheel"
-        meta = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))["project"]
-        version = str(meta["version"])
-        dist_info = f"pytauri_next_wheel-{version}.dist-info"
-        package = project / "python" / "pytauri_wheel"
-        for path in sorted(package.rglob("*")):
-            if path.suffix in (".py", ".typed", ".pyi"):
-                name = f"pytauri_wheel/{path.relative_to(package).as_posix()}"
-                files[name] = path.read_bytes()
-        lines = [
-            "Metadata-Version: 2.1",
-            f"Name: {meta['name']}",
-            f"Version: {version}",
-            f"Requires-Python: {meta['requires-python']}",
-            *(f"Requires-Dist: {d}" for d in meta["dependencies"]),
-        ]
-        files[f"{dist_info}/METADATA"] = ("\n".join(lines) + "\n").encode()
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            cmd = [_uv(), "tool", "run", "pip", "download", "--no-deps", "-d", tmp]
-            _run([*cmd, "--only-binary=:all:", "pytauri-next-wheel"])
-            with zipfile.ZipFile(next(Path(tmp).glob("*.whl"))) as z:
-                names = [
-                    n
-                    for n in z.namelist()
-                    if not n.endswith((".so", ".pyd", "/RECORD", "/WHEEL"))
-                ]
-                files = {n: z.read(n) for n in names}
-        dist_info = next(n for n in files if n.endswith("/METADATA")).split("/")[0]
-        version = dist_info.split("-")[1]
-    tag = f"cp314-cp314-{abi.tag}"
-    files[f"{dist_info}/WHEEL"] = (
-        f"Wheel-Version: 1.0\nGenerator: pytauri-next\nRoot-Is-Purelib: false\nTag: {tag}\n"
-    ).encode()
-    files[f"{dist_info}/RECORD"] = _record(files, dist_info)
-    out.mkdir(parents=True, exist_ok=True)
-    wheel = out / f"pytauri_next_wheel-{version}-{tag}.whl"
-    with zipfile.ZipFile(wheel, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in files.items():
-            z.writestr(name, data)
-    return wheel
+def src_wheel(src: Path, abi: Abi) -> Path:
+    """The Android wheel of `pytauri-next-wheel` built in the checkout `src`."""
+    found = sorted(
+        (src / SRC_WHEELS).glob(f"pytauri_next_wheel-*{abi.tag}.whl"),
+        key=lambda p: p.stat().st_mtime,
+    )
+    if not found:
+        raise AndroidError(
+            f"no wheel for {abi.name} in {src / SRC_WHEELS}: run "
+            f"`python scripts/android/build_host.py --target {abi.target}` there"
+        )
+    return found[-1]
 
 
 def _run(cmd: list[str], **kw: Any) -> None:
@@ -284,6 +229,15 @@ def _sdist(name: str, version: str, into: Path) -> Path:
     return next(p for p in (into / "src").iterdir() if p.is_dir())
 
 
+_NO_WHEEL = """\
+{name} is not on PyPI for Android ({abi}). Take it from an index that has it, in pyproject.toml:
+
+    [tool.pytauri-next.android]
+    index-urls = ["https://pypi.flet.dev"]
+
+or install Rust (https://rustup.rs) and the Android NDK, to build it here"""
+
+
 def build_wheel(
     name: str, version: str, abi: Abi, env: dict[str, str], out: Path | None = None
 ) -> Path:
@@ -297,6 +251,8 @@ def build_wheel(
         backend = str(tomllib.loads(text).get("build-system", {}).get("build-backend"))
         built = Path(tmp) / "out"
         if backend.startswith("maturin"):
+            if shutil.which("cargo") is None:
+                raise AndroidError(_NO_WHEEL.format(name=name, abi=abi.name))
             print(f"[android] compiling {name} {version} (Rust) for {abi.name}")
             _run(
                 [
@@ -391,6 +347,11 @@ def install(
         tried.add(name)
         if name not in pins:
             continue
+        if name == "pytauri-next-wheel":
+            raise AndroidError(
+                "no Android version of pytauri-next-wheel fits the dependencies of the "
+                "app: it needs 0.9.17 or later"
+            )
         print(f"[android] {name} {pins[name]} has no wheel for {abi.name}")
         build_wheel(name, pins[name], abi, env)
 
@@ -477,6 +438,23 @@ def _move_shared_libs(site: Path, lib: Path) -> None:
     shutil.rmtree(opt, ignore_errors=True)
 
 
+RUNTIME = "runtime"
+"""Next to the Python roots: the Android libraries of Tauri, for the Gradle project."""
+
+
+def _move_runtime(site: Path, lib: Path, runtime: Path) -> None:
+    """What the Android wheel of `pytauri-next-wheel` has more than the others.
+
+    `libpytauri_host.so`, the native side of the app, and the Kotlin of Tauri.
+    """
+    source = site / "pytauri_wheel" / "_android"
+    if not source.is_dir():
+        raise AndroidError("the app must depend on pytauri-next-wheel >= 0.9.17")
+    shutil.move(source / "libpytauri_host.so", lib / "libpytauri_host.so")
+    shutil.rmtree(runtime, ignore_errors=True)
+    shutil.move(source, runtime)
+
+
 def strip(files: list[Path], ndk: Path) -> None:
     """Remove the symbols and debug information of native libraries."""
     exe = ".exe" if sys.platform == "win32" else ""
@@ -523,26 +501,26 @@ def build_root(
     _copy_stdlib(python_prefix(abi), out)
     lib = out / "lib"
     site = lib / f"python{PYTHON}" / "site-packages"
-    local = out.parent / f"wheels-{abi.name}"
     # by its path: another one of the same version may be in a cache
-    ours = pytauri_wheel(local, abi, pytauri_src)
+    ours = [] if pytauri_src is None else [str(src_wheel(pytauri_src, abi))]
     install(
-        [*requirements, str(ours)],
+        [*requirements, *ours],
         site,
         abi,
         env=env,
         wheels=wheels,
         index_urls=config.index_urls,
     )
-    if pytauri_src is not None:  # the sources the host is built from
+    if pytauri_src is not None:
         for package in ("pytauri", "pytauri_plugins", "pytauri_utils"):
             shutil.rmtree(site / package, ignore_errors=True)
             shutil.copytree(
                 pytauri_src / "python" / "pytauri" / "src" / package, site / package
             )
     _move_shared_libs(site, lib)
+    _move_runtime(site, lib, out.parent / RUNTIME)
     prune(site, config.exclude)
-    if release:
+    if release and env.get("NDK_HOME"):  # else a little larger
         strip(sorted(out.rglob("*.so")), Path(env["NDK_HOME"]))
     compile_bytecode(lib / f"python{PYTHON}", sources=config.sources or not release)
     return out
@@ -568,6 +546,6 @@ def stage(root: Path, abi: Abi, jni_libs: Path) -> None:
                 info = zipfile.ZipInfo(path.relative_to(root).as_posix())
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, path.read_bytes(), compresslevel=9)
-    for old in dest.glob("*.so"):  # of a package that is gone; the host is a link
-        if old.name not in keep and not old.is_symlink():
+    for old in dest.glob("*.so"):  # of a package that is gone
+        if old.name not in keep:
             old.unlink()

@@ -232,7 +232,7 @@ pytauri-next android wheel    NAME==VERSION [--target {aarch64,x86_64}] [--out D
 See the [Android guide](../guide/android.md). `dev` runs the app on a device with hot reload; `run`
 installs and starts an APK, and follows its logs; `build` makes the release, signed when
 `PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYTAURI_ANDROID_KEY_ALIAS` and
-`PYTAURI_ANDROID_KEY_PASSWORD` are set. `init` only writes the project (`src-android/`), which the others
+`PYTAURI_ANDROID_KEY_PASSWORD` are set. No command needs Rust, but to build a package from its source. `init` only writes the project (`src-android/`), which the others
 do too. `keystore` creates a signing key; `wheel` builds the Android wheel of a package.
 
 A project with Rust (`new --mobile`) only has `init` and `build --python-root DIR [--apk]`, where `DIR` is a

@@ -123,7 +123,7 @@ def test_greet(commands):
 
 ## Android (experimental)
 
-An app without Rust (`app.toml`) runs on Android as it is, with CPython 3.14:
+An app without Rust (`app.toml`) runs on Android as it is, with CPython 3.14. Building it needs the Android SDK and Java, not Rust:
 
 ```sh
 uv run pytauri-next android dev        # on a phone or emulator, with hot reload

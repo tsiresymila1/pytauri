@@ -1,7 +1,7 @@
 # Android
 
 The app you wrote for the desktop runs on Android: same Python, same frontend, same `app.toml`.
-No Rust to write.
+No Rust to write, nor to install.
 
 ```sh
 pytauri-next android dev        # on a phone or an emulator, with hot reload
@@ -16,15 +16,16 @@ Tested on macOS with an arm64 emulator (Android 14). iOS is not supported.
 ## What you need
 
 - `pytauri-next-wheel` 0.9.17 and `pytauri-next-cli` 0.9.10, or later
-- the Android SDK and NDK (Android Studio installs them), found in their usual place or with
-  `ANDROID_HOME`; Java 17 or later
-- [Rust](https://rustup.rs) with `rustup target add aarch64-linux-android`, and
-  `cargo install tauri-cli`
+- the Android SDK (Android Studio installs it), found in its usual place or with `ANDROID_HOME`
+- Java 17 or later
 - [uv](https://docs.astral.sh/uv/)
 
-The first command creates `src-android/`, the project that embeds CPython 3.14 (the official build
-of python.org). Commit it. It follows `app.toml` and `pyproject.toml` at each build: name, version,
-icon, plugins, background color.
+The first command creates `src-android/`, a Gradle project. Commit it: its manifest, its resources and
+`MainActivity.kt` are yours to edit. What each build writes again is in `src-android/.pytauri/`, ignored
+by git: it follows `app.toml` and `pyproject.toml` (name, version, plugins, background color).
+
+Nothing native is compiled on your computer. The Android wheel of `pytauri-next-wheel` brings Tauri and
+the plugins, already built, and python.org brings CPython 3.14.
 
 An emulator that crawls draws in software: start it with `emulator -avd NAME -gpu host`.
 
@@ -47,14 +48,18 @@ this order:
 1. **PyPI**, where Android wheels are arriving (numpy, aiohttp, markupsafe...)
 2. **the indexes you add.** [Flet's](https://pypi.flet.dev) has many: pandas, scipy,
    opencv-python, pillow, cryptography, lxml, pydantic-core...
-3. **the source**, built automatically once: Rust with maturin, C with
-   [cibuildwheel](https://cibuildwheel.pypa.io) (which downloads its own NDK, 2.4 GB)
+3. **the source**, built automatically once. Only here do you need the Android NDK and, for a package in
+   Rust, [Rust](https://rustup.rs) with `rustup target add aarch64-linux-android`. C is compiled with
+   [cibuildwheel](https://cibuildwheel.pypa.io), which downloads its own NDK (2.4 GB)
 
 ```toml
 # pyproject.toml
 [tool.pytauri-next.android]
 index-urls = ["https://pypi.flet.dev"]
 ```
+
+New projects have this index: pydantic needs it. It is run by [Flet](https://flet.dev), not by PyPI:
+remove it if your app only takes packages from PyPI.
 
 A package whose C code does not support ARM or Clang has to be fixed at its source. Versions can differ
 from `uv.lock`: the newest one with an Android wheel is taken. A package that runs other programs
@@ -75,10 +80,13 @@ In CI, set `PYTAURI_ANDROID_KEYSTORE`, `PYTAURI_ANDROID_KEYSTORE_PASSWORD`, `PYT
 `--target x86_64` adds emulators on Intel and ChromeOS; Google Play sends each device its own
 architecture. CPython 3.14 has no 32-bit version for Android.
 
+Google Play wants a higher `versionCode` for each release. It comes from `version`: 1.2.3 is 1002003. Set
+another with `[bundle.android] versionCode` in `app.toml`.
+
 ## Size and start
 
-Releases ship bytecode only, without tests and type stubs, and only the Tauri plugins of `app.toml`.
-A small app is about 39 MB, of which Python and OpenSSL 12. To go further:
+Releases ship bytecode only, without tests and type stubs.
+A small app is about 37 MB, of which Python and OpenSSL 12. To go further:
 
 ```toml
 [tool.pytauri-next.android]

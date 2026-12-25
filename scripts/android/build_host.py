@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Build the Android wheels of `pytauri-next-wheel`, the only step that needs Rust.
+
+    python scripts/android/build_host.py [--target aarch64] [--target x86_64]
+
+into `target/android-wheels/`. They hold what an app without Rust is made of:
+
+- the Python side of `pytauri_wheel`, like the wheels of the other systems;
+- `libpytauri_host.so` (`crates/android-host`): Tauri, the plugins, `pytauri_wheel.ext_mod`;
+- the Kotlin files of Tauri and of its plugins, of the versions built in that library.
+
+`pytauri-next android` installs one in the app, then only runs Gradle. It uses the wheels
+built here, and not those of PyPI, when `PYTAURI_NEXT_SRC` is this directory.
+
+Needs Rust with the targets (`rustup target add aarch64-linux-android x86_64-linux-android`),
+the Android SDK and NDK, and uv.
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "python" / "pytauri-next-cli" / "src"))
+
+from pytauri_next_cli import _android_python, android  # noqa: E402
+
+HOST = ROOT / "crates" / "android-host"
+OUT = ROOT / _android_python.SRC_WHEELS
+PACKAGE = android.ACTIVITY.rpartition(".")[0]
+PREFIX = "pytauri_wheel/_android"
+
+
+def compile_host(abi: _android_python.Abi, java: Path) -> bytes:
+    """Build `libpytauri_host.so`; Tauri writes its activity (Kotlin) into `java`."""
+    prefix = _android_python.python_prefix(abi)
+    env = _android_python.cross_env(android.sdk_env(), abi, prefix)
+    env |= {
+        "WRY_ANDROID_PACKAGE": PACKAGE,
+        "WRY_ANDROID_LIBRARY": "pytauri_host",
+        "WRY_ANDROID_KOTLIN_FILES_OUT_DIR": str(java),
+        "CARGO_TARGET_DIR": str(HOST / "target"),
+    }
+    cargo = ["cargo", "build", "--locked", "--release", "--target", abi.triple]
+    # their build scripts write the Kotlin files: they must run
+    clean = ["cargo", "clean", "-q", "--release", "--target", abi.triple]
+    subprocess.run([*clean, "-p", "wry", "-p", "tauri"], cwd=HOST, env=env, check=True)
+    subprocess.run(cargo, cwd=HOST, env=env, check=True)
+    built = HOST / "target" / abi.triple / "release" / "libpytauri_host.so"
+    return built.read_bytes()
+
+
+def kotlin_modules() -> dict[str, bytes]:
+    """The Gradle modules of Tauri and its plugins, from the sources cargo built."""
+    metadata = json.loads(
+        subprocess.run(
+            [
+                *("cargo", "metadata", "--locked", "--format-version", "1"),
+                *("--filter-platform", "aarch64-linux-android"),
+            ],
+            cwd=HOST,
+            capture_output=True,
+            check=True,
+        ).stdout
+    )
+    files: dict[str, bytes] = {}
+    for package in metadata["packages"]:
+        name = package["name"]
+        path = Path(package["manifest_path"]).parent
+        if name == "tauri":
+            name, path = "tauri-android", path / "mobile" / "android"
+        elif name.startswith("tauri-plugin-"):
+            path /= "android"
+        else:
+            continue
+        for file in sorted(path.rglob("*")):
+            rel = file.relative_to(path)
+            skip = {".tauri", ".gradle", "build", "test", "androidTest"}
+            if file.is_file() and not skip & set(rel.parts):
+                files[f"modules/{name}/{rel.as_posix()}"] = file.read_bytes()
+    assert any(f.startswith("modules/tauri-android/") for f in files)
+    return files
+
+
+def python_files() -> tuple[dict[str, bytes], str]:
+    """`pytauri_wheel` and its metadata, as in the sdist; and the version."""
+    files: dict[str, bytes] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(
+            [
+                *("uv", "build", "--package", "pytauri-next-wheel", "--no-sources"),
+                *("--sdist", "--out-dir", tmp),
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+        with tarfile.open(next(Path(tmp).glob("*.tar.gz"))) as tar:
+            for member in tar.getmembers():
+                _, _, name = member.name.partition("/")
+                data = tar.extractfile(member)
+                if data is None:
+                    continue
+                if name.startswith("python/pytauri_wheel/"):
+                    if name.endswith((".py", ".pyi", ".typed")):
+                        files[name.removeprefix("python/")] = data.read()
+                elif name == "PKG-INFO":
+                    files["METADATA"] = data.read()
+    version = next(
+        line.removeprefix("Version: ")
+        for line in files["METADATA"].decode().splitlines()
+        if line.startswith("Version: ")
+    )
+    info = f"pytauri_next_wheel-{version}.dist-info"
+    files[f"{info}/METADATA"] = files.pop("METADATA")
+    return files, version
+
+
+def write_wheel(
+    abi: _android_python.Abi, files: dict[str, bytes], version: str
+) -> Path:
+    """Write the wheel of `abi`."""
+    tag = f"cp314-cp314-{abi.tag}"
+    info = f"pytauri_next_wheel-{version}.dist-info"
+    files = {
+        **files,
+        f"{info}/WHEEL": (
+            "Wheel-Version: 1.0\nGenerator: build_host.py\n"
+            f"Root-Is-Purelib: false\nTag: {tag}\n"
+        ).encode(),
+    }
+    lines = [
+        f"{name},sha256="
+        f"{base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b'=').decode()}"
+        f",{len(data)}"
+        for name, data in files.items()
+    ]
+    files[f"{info}/RECORD"] = "\n".join([*lines, f"{info}/RECORD,,\n"]).encode()
+    OUT.mkdir(parents=True, exist_ok=True)
+    wheel = OUT / f"pytauri_next_wheel-{version}-{tag}.whl"
+    with zipfile.ZipFile(wheel, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return wheel
+
+
+def main() -> None:
+    """Build a wheel for each target."""
+    parser = argparse.ArgumentParser(description="Build the Android wheels")
+    parser.add_argument(
+        "--target", action="append", choices=sorted(_android_python.ABIS)
+    )
+    targets = parser.parse_args().target or sorted(_android_python.ABIS)
+    python, version = python_files()
+    for target in targets:
+        abi = _android_python.ABIS[target]
+        with tempfile.TemporaryDirectory() as tmp:
+            java = Path(tmp).resolve()
+            library = compile_host(abi, java)
+            generated = {p.name: p.read_bytes() for p in java.iterdir()}
+        proguard = (
+            generated.pop("proguard-wry.pro")
+            + (
+                f"\n-keep class {PACKAGE}.TauriActivity {{\n"
+                "  public app.tauri.plugin.PluginManager getPluginManager();\n}\n"
+            ).encode()
+        )
+        host = {
+            "libpytauri_host.so": library,
+            "proguard.pro": proguard,
+            **{f"java/{name}": data for name, data in generated.items()},
+            **kotlin_modules(),
+        }
+        files = python | {f"{PREFIX}/{name}": data for name, data in host.items()}
+        wheel = write_wheel(abi, files, version)
+        print(f"{wheel} ({wheel.stat().st_size / 1e6:.1f} MB)")
+
+
+if __name__ == "__main__":
+    main()
