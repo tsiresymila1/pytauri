@@ -60,7 +60,7 @@ def test_watchdog_points_at_blocking_code(caplog: pytest.LogCaptureFixture) -> N
     def blocking_line() -> None:
         time.sleep(0.6)  # the line the warning must show
 
-    stop = lib._watch_event_loop(loop, thread, threshold=0.2)  # pyright: ignore[reportPrivateUsage]
+    stop = lib._watch_event_loop(loop, thread)  # pyright: ignore[reportPrivateUsage]
     time.sleep(0.1)
     loop.call_soon_threadsafe(blocking_line)
     time.sleep(0.8)

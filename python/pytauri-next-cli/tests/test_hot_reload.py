@@ -290,7 +290,9 @@ def test_a_new_module_then_edited(app: App) -> None:
 
 def test_a_module_imported_later_by_a_function(app: App) -> None:
     app.start(a="def f():\n    from hr_app.late import X\n    return X\n")
-    app.write("late.py", "X = 1\n")
+    app.reloader.reload(
+        [app.write("late.py", "X = 1\n")]
+    )  # a new file, as the watcher sends it
     assert app.a.f() == 1
     app.edit("late", "1", "2")
     assert app.a.f() == 2
