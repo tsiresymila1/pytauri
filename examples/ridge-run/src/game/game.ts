@@ -64,7 +64,7 @@ export class Game {
     });
     const { stage, sound, frameRate } = this;
     this.preferences = new Preferences(
-      { stage, sound, frameRate, steering: this.controls.steering },
+      { view, stage, sound, frameRate, steering: this.controls.steering },
       { onLight: () => void this.changeLight(), onRules: () => void this.changeRules() },
     );
     this.preferences.applyAll();
@@ -128,6 +128,7 @@ export class Game {
     if (running) {
       this.sound.crash(car.hit);
       if (car.hit > 2) vibrate(Math.min(160, car.hit * 12));
+      hud.beam(this.stage.cars.headlights.beam);
       hud.update(Math.abs(car.forward), lapTime, limit, this.sound.engine);
     }
     car.hit = 0;
@@ -138,7 +139,9 @@ export class Game {
 
   private async changeLight() {
     setMoment(this.preferences.values.moment, this.view.scene, this.view.sun);
-    if (!this.track) return; // the first time, `load` does the rest
+    this.stage.cars.headlights.automatic();
+    // the first time, `load` does the rest; in the pause, the race must stay where it is
+    if (!this.track || this.race.running) return;
     loading.show("Changing the light", 0.5);
     await this.rehearse();
     loading.hide();
@@ -186,6 +189,7 @@ export class Game {
     }
     if (code === "KeyR") this.start();
     if (code === "KeyC") this.preferences.nextView();
+    if (code === "KeyL") hud.sayBeam(this.stage.cars.headlights.next());
     if (code === "KeyM") this.preferences.mute();
     if (code === "KeyP" && !this.pause.active) this.takePhotos();
     if (code === "KeyF" || code === "F11") void toggleFullscreen();

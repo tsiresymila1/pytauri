@@ -1,9 +1,9 @@
-// The choices of the menu. Each field of its two forms has the name of a setting.
+// The choices of the menu. Each field of its forms has the name of a setting.
 import type { Settings } from "../game/settings";
 import { byId } from "./dom";
 
 export class Options {
-  private readonly forms = [byId<HTMLFormElement>("driving"), byId<HTMLFormElement>("options")];
+  private readonly forms = ["driving", "light", "options"].map((id) => byId<HTMLFormElement>(id));
 
   constructor(settings: Settings, onChange: (name: keyof Settings) => void) {
     this.show(settings);

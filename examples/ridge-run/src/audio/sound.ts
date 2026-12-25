@@ -1,5 +1,6 @@
 // Everything that is heard: the engine, the road and the shocks, mixed.
 import type { Race } from "../game/race";
+import { PHONE } from "../ui/layout";
 import { EngineLoops } from "./engineLoops";
 import { Gearbox, LIMIT } from "./gearbox";
 import { Noises, type Passing } from "./noises";
@@ -28,15 +29,16 @@ export class Sound {
   /** Browsers only allow sound after a key or a click. */
   start() {
     if (this.parts) return;
-    const ctx = new AudioContext();
+    // a phone that is hot would be late, and crackle: it gets more time
+    const ctx = new AudioContext({ latencyHint: PHONE ? "balanced" : "interactive" });
     const engine = new EngineLoops(ctx, this.data);
     const noises = new Noises(ctx);
     const cabin = new BiquadFilterNode(ctx, { type: "lowpass", frequency: OUTSIDE, Q: 0.4 });
     const master = new GainNode(ctx, { gain: 0 });
     // a crash is ten times louder than the road: hold it, do not distort
     const limiter = new DynamicsCompressorNode(ctx, {
-      threshold: -14,
-      ratio: 8,
+      threshold: -8,
+      ratio: 6,
       attack: 0.002,
       release: 0.18,
     });
@@ -97,7 +99,11 @@ export class Sound {
 
 /** Straight in the middle, bent near the limits. */
 const rounded = () =>
-  Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.3) / Math.tanh(1.3));
+  Float32Array.from({ length: 1025 }, (_, i) => {
+    const x = i / 512 - 1;
+    const over = Math.max(0, Math.abs(x) - 0.7);
+    return Math.sign(x) * (Math.min(Math.abs(x), 0.7) + 0.28 * Math.tanh(over / 0.28));
+  });
 
 function nearest({ car, traffic }: Race): Passing | null {
   let found: Passing | null = null;

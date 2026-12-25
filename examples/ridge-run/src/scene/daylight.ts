@@ -4,7 +4,7 @@ import { mix, uniform, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { sunlight } from "./vehicleShadows";
 
-export type Moment = "morning" | "dusk" | "night";
+export type Moment = "morning" | "noon" | "dusk" | "night";
 
 type Look = {
   sky: [number, number, number]; // multiplies the photo
@@ -22,18 +22,25 @@ const LOOKS: Record<Moment, Look> = {
     haze: [1, 1, 1],
     lamps: 0,
   },
+  noon: {
+    sky: [1.4, 1.42, 1.45],
+    ambient: 1.3,
+    sun: [0xfff4e2, 5],
+    haze: [1.15, 1.18, 1.22],
+    lamps: 0,
+  },
   dusk: {
     sky: [0.62, 0.42, 0.4],
-    ambient: 0.36,
+    ambient: 0.45,
     sun: [0xff9a55, 1.9],
     haze: [0.5, 0.36, 0.34],
     lamps: 0.8,
   },
   night: {
-    sky: [0.03, 0.042, 0.08],
-    ambient: 0.1,
-    sun: [0x8fb0ff, 0.5],
-    haze: [0.03, 0.042, 0.075],
+    sky: [0.055, 0.075, 0.135],
+    ambient: 0.19,
+    sun: [0x8fb0ff, 0.9],
+    haze: [0.05, 0.07, 0.12],
     lamps: 1,
   },
 };

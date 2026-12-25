@@ -3,6 +3,8 @@ import { byId, clock } from "./dom";
 
 const PER_UNIT = { "km/h": 3.6, mph: 2.23694 };
 
+const BEAMS = { off: "Lights off", low: "Low beam", high: "High beam" };
+
 type Engine = { revs: number; gear: number };
 
 export const hud = {
@@ -23,6 +25,15 @@ export const hud = {
     const sign = byId("limit");
     sign.hidden = limit === null;
     if (limit !== null) sign.textContent = String(show(limit));
+  },
+
+  /** Which headlights are on, shown on their button. */
+  beam(beam: keyof typeof BEAMS) {
+    byId("beam").dataset.beam = beam;
+  },
+
+  sayBeam(beam: keyof typeof BEAMS) {
+    this.say(BEAMS[beam], 900);
   },
 
   best(text: string) {

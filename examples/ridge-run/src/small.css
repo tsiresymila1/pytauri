@@ -88,8 +88,12 @@
   #menu #more[open] summary {
     margin-top: 0;
   }
-  #menu #options {
-    margin: 10px 0 0;
+  #menu :is(#light, #options) {
+    margin: 8px 0 0;
+    gap: 7px 10px;
+  }
+  #pause #light {
+    margin: 0;
   }
   #menu #fullscreen,
   #menu dl {
@@ -99,7 +103,14 @@
     font-size: 32px;
   }
   #pause {
+    grid-template-columns: repeat(2, min(180px, 42vw));
     gap: 9px;
+  }
+  #pause > :not(#restart, #quit) {
+    grid-column: 1 / -1;
+  }
+  #pause > button {
+    width: auto;
   }
   #pause h2 {
     margin: 0;
@@ -137,11 +148,11 @@
   color: #17191c;
   font-size: 20px;
 }
-.touch #menu :is(input:not([type="range"]), select) {
+.touch :is(#menu, #pause) :is(input:not([type="range"], [type="radio"]), select) {
   border-color: #ffffff59;
   background: #ffffff14;
 }
-.touch #menu option {
+.touch option {
   color: #17191c;
 }
 .touch #menu :is(#random, summary) {
@@ -157,6 +168,6 @@
   background: #ffc331;
   color: #17191c;
 }
-.touch #options input[type="range"] {
+.touch :is(#light, #options) input[type="range"] {
   accent-color: #ffc331;
 }

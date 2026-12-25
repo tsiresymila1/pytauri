@@ -16,14 +16,13 @@ CYLINDERS = 6
 LEVEL = 0.16  # RMS of every loop: the game sets the volumes
 
 # resonances of the exhaust and the body: Hz, width in Hz, strength
-COAST = ((82, 38, 1.0), (165, 60, 0.75), (340, 120, 0.35), (720, 300, 0.35))
+COAST = ((82, 38, 1.0), (165, 60, 0.75), (340, 120, 0.35), (720, 300, 0.15))
 PULL = (
     (88, 42, 1.0),
     (178, 65, 0.95),
-    (365, 130, 0.75),
-    (790, 320, 0.8),
-    (1650, 800, 0.6),
-    (3100, 1700, 0.3),
+    (365, 130, 0.7),
+    (790, 320, 0.65),
+    (1650, 800, 0.42),
 )
 
 
@@ -51,23 +50,21 @@ def loop(rpm: int, pull: bool) -> Signal:
     pulses = _pulses(rng, n, cycles, pull)
     hiss = np.convolve(rng.normal(size=n), [0.5, 0.5], "same")
     # the gas rushes out with each pulse, and makes most of its noise then
-    source = pulses + hiss * np.abs(pulses) * (0.55 if pull else 0.25)
+    source = pulses + hiss * np.abs(pulses) * (0.22 if pull else 0.12)
     sound = _filter(source, _exhaust(n, pull))
-    drive = 1.9 if pull else 0.8
-    sound = np.tanh(sound / sound.std() * drive * 0.55)
+    if pull:  # a little rounder when it works; more, and it rasps
+        sound = np.tanh(sound / sound.std() * 0.45)
     sound = _filter(sound, _open_air(n))
     return np.clip(sound * LEVEL / sound.std(), -1, 1)
 
 
 def _pulses(rng: np.random.Generator, n: int, cycles: int, pull: bool) -> Signal:
-    """One pulse per firing. No two cylinders are alike, no two firings either."""
+    """One pulse per firing. No two cylinders are quite alike, no two firings either."""
     count = cycles * CYLINDERS
     each = n / count
-    cylinder = np.tile(1 + rng.normal(0, 0.10, CYLINDERS), cycles)
-    firing = 1 + rng.normal(
-        0, 0.06 if pull else 0.22, count
-    )  # it burns badly off the throttle
-    late = rng.normal(0, 0.012 if pull else 0.03, count) * each
+    cylinder = np.tile(1 + rng.normal(0, 0.05, CYLINDERS), cycles)
+    firing = 1 + rng.normal(0, 0.03 if pull else 0.06, count)
+    late = rng.normal(0, 0.003 if pull else 0.006, count) * each
     out = np.zeros(n)
     rise, fall = (0.0004, 0.0032) if pull else (0.0011, 0.0048)  # seconds
     length = min(n, round(8 * fall * RATE))
@@ -96,7 +93,7 @@ def _exhaust(n: int, pull: bool) -> NDArray[np.complexfloating]:
         pipes /= 1 + damping * np.exp(
             -2j * np.pi * f * 2 * metres / 480
         )  # 480 m/s in hot gas
-    return (body + (0.10 if pull else 0.03)) * pipes
+    return (body + (0.04 if pull else 0.02)) * pipes
 
 
 def _open_air(n: int) -> Signal:
@@ -104,7 +101,7 @@ def _open_air(n: int) -> Signal:
     f = np.fft.rfftfreq(n, 1 / RATE)
     low = f**2 / (f**2 + 60.0**2)
     middle = np.sqrt((1 + (f / 260) ** 2) / (1 + (f / 1900) ** 2))
-    return low * middle / np.sqrt(1 + (f / 6500) ** 4)
+    return low * middle / np.sqrt(1 + (f / 5200) ** 4)
 
 
 def _filter(signal: Signal, response: NDArray) -> Signal:

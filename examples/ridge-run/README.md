@@ -49,6 +49,10 @@ phone tilted), pedals and a handbrake under the right one.
 Three difficulties, on a computer too (`src/sim/assist.ts`): on *Easy*, the car follows the road
 and brakes for the bends; *Medium* helps a little; *Hard* does nothing. Each has its own records.
 
+`L`, or its button, switches the headlights: off, low beam, high beam. The time of day and the
+brightness can be changed during a race, in the pause. *Rival* shows a translucent car that
+drives your best lap again.
+
 ```bash
 uv run pytauri-next android run                # emulator or phone (arm64)
 uv run pytauri-next android dev                # the same, with hot reload

@@ -5,10 +5,17 @@ import type { FrameRate } from "../scene/frameRate";
 import type { Stage } from "../scene/stage";
 import { hud } from "../ui/hud";
 import { Options } from "../ui/options";
+import type { View } from "../scene/view";
 import type { TouchSteering } from "../ui/touch/touchSteering";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 
-type Parts = { stage: Stage; sound: Sound; frameRate: FrameRate; steering: TouchSteering };
+type Parts = {
+  view: View;
+  stage: Stage;
+  sound: Sound;
+  frameRate: FrameRate;
+  steering: TouchSteering;
+};
 /** What takes more than a call. */
 type Events = { onLight(): void; onRules(): void };
 
@@ -24,7 +31,16 @@ export class Preferences {
   }
 
   applyAll() {
-    for (const name of ["view", "moment", "units", "quality", "volume", "steering"] as const)
+    for (const name of [
+      "view",
+      "moment",
+      "brightness",
+      "ghost",
+      "units",
+      "quality",
+      "volume",
+      "steering",
+    ] as const)
       this.apply(name);
   }
 
@@ -45,7 +61,7 @@ export class Preferences {
 
   private apply(name: keyof Settings) {
     const { values } = this;
-    const { stage, sound, frameRate, steering } = this.parts;
+    const { view, stage, sound, frameRate, steering } = this.parts;
     saveSettings(values);
     if (name === "view") {
       stage.look(values.view);
@@ -53,6 +69,8 @@ export class Preferences {
     }
     if (name === "moment") this.events.onLight();
     if (name === "traffic" || name === "difficulty") this.events.onRules();
+    if (name === "brightness") view.setBrightness(Number(values.brightness) / 100);
+    if (name === "ghost") stage.ghost = values.ghost === "on";
     if (name === "units") hud.units = values.units;
     if (name === "quality") frameRate.setQuality(values.quality);
     if (name === "volume") sound.setVolume(Number(values.volume) / 100);

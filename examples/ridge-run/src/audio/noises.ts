@@ -35,21 +35,21 @@ export class Noises {
   update(car: Car, handbrake: boolean, nearest: Passing | null) {
     const speed = Math.hypot(car.forward, car.lateral);
     const fast = speed / 60;
-    this.set(this.road, 0.9 * fast ** 1.2, 130 + 420 * fast);
-    this.set(this.wind, 0.55 * fast ** 2.4, 420 + 900 * fast);
+    this.set(this.road, 0.5 * fast ** 1.2, 130 + 320 * fast);
+    this.set(this.wind, 0.28 * fast ** 2.4, 380 + 600 * fast);
     const off = Math.abs(car.offset) > ROAD ? Math.min(1, speed / 14) : 0;
-    this.set(this.gravel, off * 0.8, 1500 + 700 * fast);
+    this.set(this.gravel, off * 0.5, 1500 + 700 * fast);
 
     const slide = Math.abs(car.lateral) - 3.2 + (handbrake && speed > 6 ? 1.5 : 0);
     const cry = off ? 0 : Math.min(1, Math.max(0, slide) / 6) * Math.min(1, speed / 9);
     const strain = 1 + 0.14 * fast + 0.03 * Math.sin(this.ctx.currentTime * 31); // it trembles
     [760, 1130, 1480].forEach((hz, i) =>
-      this.set(this.squeal[i], cry * (3.2 - i * 0.7), hz * strain),
+      this.set(this.squeal[i], cry * (1.9 - i * 0.5), hz * strain),
     );
 
     const near = nearest ? Math.min(1, (5 / Math.max(5, nearest.distance)) ** 1.6) : 0;
     const doppler = nearest ? 1 + Math.max(-0.35, Math.min(0.35, nearest.closing / 90)) : 1;
-    this.set(this.passing, near * (0.35 + fast * 0.6), 800 * doppler);
+    this.set(this.passing, near * (0.25 + fast * 0.4), 800 * doppler);
     this.pan.pan.setTargetAtTime(nearest ? -nearest.side * 0.8 : 0, this.ctx.currentTime, 0.05);
   }
 

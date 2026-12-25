@@ -23,7 +23,7 @@ export class View {
     this.renderer = new THREE.WebGPURenderer({ canvas, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.8;
+    this.setBrightness(1);
     this.sun = addSky(this.scene, assets);
     this.pipeline = postProcessing(this.renderer, this.scene, this.camera, this.overlay);
     addEventListener("resize", () => this.fit());
@@ -33,6 +33,11 @@ export class View {
   get backend() {
     const { isWebGPUBackend } = this.renderer.backend as { isWebGPUBackend?: boolean };
     return isWebGPUBackend ? "WebGPU" : "WebGL 2";
+  }
+
+  /** 1: as it was painted. */
+  setBrightness(brightness: number) {
+    this.renderer.toneMappingExposure = 0.8 * brightness;
   }
 
   /** Fill the window. */

@@ -9,6 +9,8 @@ export type Settings = {
   view: ViewName;
   moment: Moment;
   traffic: "none" | "light" | "heavy";
+  ghost: "off" | "on"; // the best lap, driven again by a translucent car
+  brightness: string; // of the picture: percent
   units: "km/h" | "mph";
   quality: "auto" | "high" | "low";
   volume: string; // 0 to 100
@@ -23,6 +25,8 @@ const DEFAULTS: Settings = {
   view: "chase",
   moment: "morning",
   traffic: "light",
+  ghost: "off",
+  brightness: "100",
   units: "km/h",
   quality: "auto",
   volume: "50",

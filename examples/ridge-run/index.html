@@ -98,6 +98,13 @@
               <circle cx="12" cy="13" r="3.5" />
             </svg>
           </button>
+          <button type="button" data-code="KeyL" id="beam" aria-label="Headlights">
+            <svg viewBox="0 0 24 24">
+              <path d="M13 5c5 0 8 3 8 7s-3 7-8 7c-1.500-4-1.500-10 0-14z" />
+              <path class="low" d="M10 7l-7 2.500M9.500 12l-7 2.500M10 17l-7 2.500" />
+              <path class="high" d="M10 7H3M9.500 12h-7M10 17H3" />
+            </svg>
+          </button>
         </div>
         <div id="steer" data-with="wheel">
           <div id="wheel" role="img" aria-label="Steering wheel: slide to the side">
@@ -135,7 +142,7 @@
       <button id="resume" type="button">Resume</button>
       <button id="restart" type="button">Restart</button>
       <button id="quit" type="button">Menu</button>
-      <div id="pause-driving"></div>
+      <div id="pause-choices"></div>
     </section>
     <section id="menu">
       <h1>Ridge Run</h1>
@@ -180,6 +187,20 @@
       </form>
       <details id="more" open>
         <summary>Options</summary>
+        <form id="light" aria-label="Light">
+          <label
+            >Time of day
+            <select name="moment">
+              <option value="morning">Morning</option>
+              <option value="noon">Noon</option>
+              <option value="dusk">Dusk</option>
+              <option value="night">Night</option>
+            </select>
+          </label>
+          <label
+            >Brightness <input name="brightness" type="range" min="60" max="220" step="10"
+          /></label>
+        </form>
         <form id="options" aria-label="Options">
           <label
             >Traffic
@@ -187,14 +208,6 @@
               <option value="none">None: time trial</option>
               <option value="light">Light</option>
               <option value="heavy">Heavy</option>
-            </select>
-          </label>
-          <label
-            >Time of day
-            <select name="moment">
-              <option value="morning">Morning</option>
-              <option value="dusk">Dusk</option>
-              <option value="night">Night</option>
             </select>
           </label>
           <label
@@ -213,6 +226,13 @@
               <option value="auto">Automatic</option>
               <option value="high">Sharp</option>
               <option value="low">Fast</option>
+            </select>
+          </label>
+          <label
+            >Rival
+            <select name="ghost">
+              <option value="off">None</option>
+              <option value="on">My best lap</option>
             </select>
           </label>
           <label
@@ -237,6 +257,10 @@
           <div>
             <dt>C</dt>
             <dd>camera</dd>
+          </div>
+          <div>
+            <dt>L</dt>
+            <dd>headlights</dd>
           </div>
           <div>
             <dt>F</dt>

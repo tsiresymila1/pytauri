@@ -47,6 +47,17 @@
   border-radius: 50%;
 }
 
+#beam:not([data-beam="high"]) .high,
+#beam[data-beam="high"] .low {
+  display: none;
+}
+#pads #beam[data-beam="low"] {
+  color: #7be08a;
+}
+#pads #beam[data-beam="high"] {
+  color: #6db3ff;
+}
+
 /* left thumb */
 #pads #steer {
   left: var(--edge);
@@ -207,7 +218,7 @@
 }
 .pads #times {
   top: 14px;
-  left: calc(var(--edge) + 114px);
+  left: calc(var(--edge) + 170px);
   padding: 0;
   background: none;
   color: #fff;

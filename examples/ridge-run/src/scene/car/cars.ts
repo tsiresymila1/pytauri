@@ -5,18 +5,18 @@ import type { Pose } from "../../sim/pose";
 import type { Track } from "../../sim/track";
 import type { Assets } from "../assets";
 import { BUDGET } from "../budget";
-import { lamps } from "../daylight";
 import { aimCabinLight } from "./cabinLight";
 import { buildCar, buildGhost, type CarModel, WHEEL_RADIUS } from "./carModel";
 
 import { Dials } from "./dials";
+import { Headlights } from "./headlights";
 import { MapScreen } from "./mapScreen";
 import type { Mirrors } from "./mirrors";
 
 export class Cars {
   private readonly player: CarModel;
   private readonly ghost: THREE.Group;
-  private readonly headlights = new THREE.SpotLight(0xf2f6ff, 0, 160, 0.5, 0.8, 1.3);
+  readonly headlights: Headlights;
   private readonly mirrors: Mirrors;
   private readonly dials: Dials;
   private readonly map: MapScreen;
@@ -42,9 +42,7 @@ export class Cars {
     this.map = new MapScreen(screen.geometry);
     screen.material = this.map.material;
     this.ghost.visible = false;
-    this.headlights.position.set(0, 0.75, 1.9);
-    this.headlights.target.position.set(0, -1.1, 22);
-    this.player.group.add(this.headlights, this.headlights.target);
+    this.headlights = new Headlights(this.player.group);
     scene.add(this.player.group, this.ghost);
   }
 
@@ -65,8 +63,6 @@ export class Cars {
     aimCabinLight(group);
     this.dials.update(Math.abs(car.forward), rpm);
     this.map.update(pose.x, pose.z);
-    this.headlights.intensity = 1500 * lamps.value;
-    this.headlights.visible = lamps.value > 0;
   }
 
   /** The physics moves by steps, not always as many in each frame: without this, the hands

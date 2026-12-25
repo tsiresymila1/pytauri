@@ -1,5 +1,5 @@
-// The loops computed by Python, all playing together: the two nearest to the speed of the
-// engine are heard, stretched to it.
+// The loops computed by Python, all playing together and turning together: the two nearest to
+// the speed of the engine are heard, stretched to it. In step, they add up without beating.
 type Loop = {
   rpm: number;
   off: AudioBufferSourceNode;
@@ -9,6 +9,7 @@ type Loop = {
 };
 
 const GLIDE = 0.03; // seconds
+const START = 900; // rpm, before the first update
 
 export class EngineLoops {
   readonly output: GainNode;
@@ -24,8 +25,8 @@ export class EngineLoops {
     let at = 8;
     for (let i = 0; i < count; i++) {
       const [rpm, samples] = [view.getUint32(at, true), view.getUint32(at + 4, true)];
-      const [off, offGain] = this.play(data, at + 8, samples, rate);
-      const [on, onGain] = this.play(data, at + 8 + samples * 2, samples, rate);
+      const [off, offGain] = this.play(data, at + 8, samples, rate, START / rpm);
+      const [on, onGain] = this.play(data, at + 8 + samples * 2, samples, rate, START / rpm);
       this.loops.push({ rpm, off, on, offGain, onGain });
       at += 8 + samples * 4;
     }
@@ -41,7 +42,6 @@ export class EngineLoops {
       const share = this.share(rpm, i);
       set(loop.offGain.gain, share * coast * 0.55);
       set(loop.onGain.gain, share * pull);
-      if (share === 0) return;
       set(loop.off.playbackRate, rpm / loop.rpm);
       set(loop.on.playbackRate, rpm / loop.rpm);
     });
@@ -63,13 +63,13 @@ export class EngineLoops {
       : Math.cos((Math.min(1, (rpm - here) / (above - here)) * Math.PI) / 2);
   }
 
-  private play(data: ArrayBuffer, at: number, samples: number, rate: number) {
+  private play(data: ArrayBuffer, at: number, samples: number, rate: number, speed: number) {
     const buffer = this.ctx.createBuffer(1, samples, rate);
     buffer.copyToChannel(
       Float32Array.from(new Int16Array(data, at, samples), (v) => v / 32768),
       0,
     );
-    const source = new AudioBufferSourceNode(this.ctx, { buffer, loop: true });
+    const source = new AudioBufferSourceNode(this.ctx, { buffer, loop: true, playbackRate: speed });
     const gain = new GainNode(this.ctx, { gain: 0 });
     source.connect(gain).connect(this.output);
     source.start();

@@ -18,11 +18,13 @@ const SIZES = { saloon: { tall: 1.25, axle: 1.32 }, van: { tall: 2.05, axle: 1.5
 export class Stage {
   private readonly view: View;
   private readonly assets: Assets;
-  private readonly cars: Cars;
+  readonly cars: Cars;
   private readonly traffic: TrafficCars;
   readonly lookAround: LookAround;
   private readonly cameras: Cameras;
   private readonly shadows = new VehicleShadows();
+  /** Whether the best lap is driven again beside the player. */
+  ghost = false;
   private world: World | null = null;
 
   constructor(view: View, assets: Assets) {
@@ -86,12 +88,11 @@ export class Stage {
     const { car, input } = race;
     const pose = race.pose(t);
     this.cars.movePlayer(car, pose, input, rpm, dt);
-    this.cars.moveGhost(race.ghostPose());
+    this.cars.moveGhost(this.ghost ? race.ghostPose() : null);
     const others = this.traffic.update(race.traffic.vehicles, pose);
-    this.shadows.update([
-      { ...pose, pitch: car.pitch, ...SIZES.saloon },
-      ...others.map((v) => ({ ...v, ...SIZES[v.kind] })),
-    ]);
+    const vehicles = others.map((v) => ({ ...v, ...SIZES[v.kind] }));
+    this.shadows.update([{ ...pose, pitch: car.pitch, ...SIZES.saloon }, ...vehicles]);
+    this.cars.headlights.update(vehicles);
     this.cameras.shock(car.hit);
     this.cameras.follow(car, pose, this.cars, dt);
     this.world!.update(this.view.camera); // first: the shadows are those of what is shown
