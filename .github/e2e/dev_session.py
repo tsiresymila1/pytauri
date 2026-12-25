@@ -202,7 +202,7 @@ at = edit(
     INIT, "from app.services", "from pytauri_wheel import device\nfrom app.services"
 )
 edit(INIT, 'print("TICK two")', 'print("TICK", await device.info())')
-expect("the plugin", r"TICK DeviceInfo\(", since=at)
+expect("the plugin", r"DeviceInfo\(model=", since=at)
 (APP / "data.txt").write_text("v1")
 where = '(__import__("pathlib").Path(__file__).parent / "data.txt").read_text()'
 at = edit(SERVICES, "five {", f"six {{{where}}} {{")
