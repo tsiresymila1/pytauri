@@ -7,6 +7,8 @@ members = [
     "tests/pytauri-test",
     "python/pytauri-wheel",
 ]
+# for Android only, with its own pinned versions
+exclude = ["crates/android-host"]
 resolver = "2"
 
 
