@@ -15,8 +15,8 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
 - **From the seat of the driver**: dials that turn, a map of the road, real mirrors, sunlight
   that comes through the windows. Drag the mouse to look around, `Q` and `E` to look aside,
   `B` behind
-- **The engine is computed**: Python simulates six cylinders and their exhaust, at eight
-  speeds, in 0.2 s; the page glides between these loops with a six-speed gearbox
+- **A real engine**: eight loops cut from a recorded acceleration (`tools/sound`, CC0); the
+  page glides between them with a six-speed gearbox
 - Any size of window, down to a phone held upright, with buttons for the fingers
 - Five cameras, morning, dusk or night, full screen, and a photo mode (`P`) whose pictures
   Python writes in the Pictures folder
@@ -46,8 +46,9 @@ The same app, without a line changed: Python, numpy and SQLite run inside the AP
 touch controls appear on a touch screen: a wheel under the left thumb (or two arrows, or the
 phone tilted), pedals and a handbrake under the right one.
 
-Three difficulties, on a computer too (`src/sim/assist.ts`): on *Easy*, the car follows the road
-and brakes for the bends; *Medium* helps a little; *Hard* does nothing. Each has its own records.
+Three levels of power steering, on a computer too (`src/sim/assist.ts`). It finishes the
+gesture of the player, a lot on *Easy*, a little on *Hard*, and never turns by itself.
+Each has its own records.
 
 `L`, or its button, switches the headlights: off, low beam, high beam. The time of day and the
 brightness can be changed during a race, in the pause. *Rival* shows a translucent car that
@@ -106,7 +107,6 @@ that uses the GPU, such as a Blender render, slows it down.
 src-python/ridge_run/
 ├── services/track.py    # seed -> road, terrain, trees (numpy)
 ├── services/town.py     # where the town is, its houses
-├── services/engine.py   # the sound of the engine
 ├── services/records.py  # best lap and ghost
 ├── api/                 # track_load (bytes), record_get, record_save
 └── app.py, registry.py, db.py, errors.py

@@ -1,7 +1,7 @@
 // Entry point: load the files, open the view, show the first road, run.
+import engineLoops from "./assets/engine.bin?url";
 import { exposeForTests } from "./e2e";
 import { Game } from "./game/game";
-import { fetchEngine } from "./game/records";
 import { loadAssets } from "./scene/assets";
 import { View } from "./scene/view";
 import { byId } from "./ui/dom";
@@ -12,7 +12,7 @@ const FIRST_ROAD = 7;
 const FILES = 0.55; // of the loading screen; the rest is for the road and the shaders
 
 async function start() {
-  const engine = fetchEngine();
+  const engine = fetch(engineLoops).then((file) => file.arrayBuffer());
   const assets = await loadAssets((share) => loading.show("Loading the pictures", share * FILES));
   const view = new View(byId<HTMLCanvasElement>("view"), assets);
   await view.renderer.init();

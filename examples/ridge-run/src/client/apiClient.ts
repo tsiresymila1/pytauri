@@ -36,13 +36,6 @@ export async function recordSave(
     return await pyInvoke("record_save", body, options);
 }
 
-export async function soundEngine(
-    body: Commands["sound_engine"]["input"],
-    options?: InvokeOptions
-): Promise<Commands["sound_engine"]["output"]> {
-    return await pyInvoke("sound_engine", body, options);
-}
-
 export async function trackLoad(
     body: Commands["track_load"]["input"],
     options?: InvokeOptions

@@ -15,4 +15,7 @@ Photographs by [Poly Haven](https://polyhaven.com), CC0 (public domain), resized
 | `tiles_color` | `clay_roof_tiles_02` |
 | `pavement_*` | `concrete_pavement` |
 
+`engine.bin` is cut by [`tools/sound`](../../tools/sound) from a recording of a real car:
+[auto5.wav](https://freesound.org/s/141459/) by escortmarius, CC0.
+
 `car.glb` and `traffic.glb` are made by [`tools/car`](../../tools/car).

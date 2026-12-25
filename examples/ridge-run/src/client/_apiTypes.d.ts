@@ -36,10 +36,6 @@ export interface Commands {
     input: LapIn;
     output: RootModelBool;
   };
-  sound_engine: {
-    input: void | undefined;
-    output: ArrayBuffer;
-  };
   track_load: {
     input: TrackIn;
     output: ArrayBuffer;

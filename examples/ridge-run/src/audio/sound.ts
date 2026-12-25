@@ -21,7 +21,7 @@ export class Sound {
     master: GainNode;
   } | null = null;
 
-  /** `data`: the loops of the engine, see services/engine.py. */
+  /** `data`: the loops of the engine, see tools/sound. */
   constructor(data: ArrayBuffer) {
     this.data = data;
   }

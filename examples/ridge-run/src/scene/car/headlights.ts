@@ -36,6 +36,7 @@ export class Headlights {
     this.car = car;
     this.light.position.copy(LAMP);
     this.light.target.position.set(0, 0.1, 22);
+    this.light.shadow.camera.near = 0.01; // closer than this, three.js forgets the pattern
     Object.assign(this.light, { colorNode: Fn(() => vec3(this.pattern())) }); // not in the types yet
     car.add(this.light, this.light.target);
   }
@@ -88,7 +89,8 @@ export class Headlights {
     const bearable = received.div(brightest).pow(2).add(1).sqrt().reciprocal();
 
     const free = this.blockers.map((v) => this.passes(to, v)).reduce((all, one) => all.mul(one));
-    return mix(low, 1, this.high).mul(bearable).mul(free);
+    const outside = smoothstep(0.5, 1.2, to.z); // not on the nose of the car itself
+    return mix(low, 1, this.high).mul(bearable).mul(free).mul(outside);
   }
 
   private lampInWorld() {

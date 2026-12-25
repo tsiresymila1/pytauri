@@ -5,9 +5,6 @@ import type { Best, RaceRules } from "./race";
 
 export const fetchTrack = async (seed: number) => parseTrack(await api.trackLoad({ seed }));
 
-/** The loops of the engine, see services/engine.py. */
-export const fetchEngine = () => api.soundEngine();
-
 /** Laps are only compared with those of the same rules. */
 const category = ({ vehicles, difficulty }: RaceRules) => ({ traffic: vehicles > 0, difficulty });
 

@@ -1,44 +1,42 @@
-// What the car does for the player: it follows the road and slows down for the bends.
-import { angleToRoad, targetSpeed } from "./autopilot";
+// Power steering: it finishes the gesture of the player, and never makes one. Without a hand
+// on the wheel, the car goes straight, into the rail if need be; the pedals are the player's.
+import { angleToRoad } from "./autopilot";
 import { type Car, clamp, type Input } from "./car";
 import { ROAD } from "./track";
 
 export type Difficulty = "easy" | "medium" | "hard";
 
-/** `steer`: share of the steering; `margin`: of the speed a bend allows; `brake`: how hard. */
-const HELP = {
-  easy: { steer: 0.9, margin: 0.92, brake: 1 },
-  medium: { steer: 0.2, margin: 1.25, brake: 0.4 },
+/** `share`: of the steering that is corrected; `boost`: how far beyond the gesture, at most;
+ * `lanes`: metres from the centre, the line it aims at is never further. */
+type Help = { share: number; boost: number; lanes: number };
+const HELP: Record<Difficulty, Help> = {
+  easy: { share: 0.9, boost: 2.4, lanes: 2.8 },
+  medium: { share: 0.5, boost: 1.6, lanes: 4 },
+  hard: { share: 0.15, boost: 1.2, lanes: 5 },
 };
-const HELD = 0.08; // of steering: the player is turning
-const EDGE = ROAD - 1.2; // metres: where it keeps the car, at most
-const MOVING = 3; // m/s
+const FREE = 0.4; // of steering that stays the player's, to change lane; less and less near the edge
+const EDGE = 3; // metres
 
 export class Assist {
-  private lane = 0; // metres left of the centre, where the player put the car
+  private readonly help: Help;
   private readonly out: Input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
-  private readonly difficulty: Difficulty;
-
   constructor(difficulty: Difficulty) {
-    this.difficulty = difficulty;
+    this.help = HELP[difficulty];
   }
 
-  /** The input of the player, corrected. */
+  /** The input of the player, with its steering corrected. */
   correct(car: Car, input: Input): Input {
-    if (this.difficulty === "hard") return input;
-    const help = HELP[this.difficulty];
     const out = Object.assign(this.out, input);
-    if (Math.abs(input.steer) > HELD) this.lane = clamp(car.offset, -EDGE, EDGE);
-    // in a slide, or stopped, the player is alone
-    if (input.handbrake || car.forward < MOVING) return out;
-
-    const road = clamp(angleToRoad(car, car.forward, this.lane) * 4, -1, 1);
-    // the more the player turns, the less it helps: it never fights
-    out.steer = clamp(input.steer + road * help.steer * (1 - Math.abs(input.steer)), -1, 1);
-    const over = car.forward - targetSpeed(car) * help.margin;
-    if (over > 0) out.throttle = 0;
-    if (over > 1) out.brake = Math.max(input.brake, help.brake);
+    const asked = Math.abs(input.steer);
+    if (asked === 0 || input.handbrake || car.forward < 3) return out;
+    const side = Math.sign(input.steer);
+    const { share, boost, lanes } = this.help;
+    const lane = clamp(car.offset, -lanes, lanes);
+    const right = angleToRoad(car, car.forward, lane) * 4 * side; // what the bend needs, on that side
+    const room = clamp((ROAD - car.offset * side) / EDGE, 0, 1);
+    const best = clamp(right, Math.min(asked, FREE * room), Math.min(1, asked * boost));
+    out.steer = side * (asked + (best - asked) * share);
     return out;
   }
 }
