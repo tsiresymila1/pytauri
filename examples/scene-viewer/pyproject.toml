@@ -4,7 +4,7 @@ version = "0.4.0"
 description = "An architecture viewer: IFC buildings, quantities, sun study and video, with WebGPU and Python (pytauri-next example)"
 requires-python = ">=3.11"
 dependencies = [
-    "pytauri-next-wheel >= 0.9.14",  # brings pytauri-next
+    "pytauri-next-wheel >= 0.9.19",  # brings pytauri-next
     "pydantic >= 2",
     "anyio >= 4",
     "trimesh>=5.2.6",
@@ -28,7 +28,7 @@ scene-viewer = "scene_viewer:main"
 scene-viewer-mcp = "scene_viewer.agent.server:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.8", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
+dev = ["pytauri-next-cli >= 0.9.12", "debugpy >= 1.8"]  # debugpy: `pytauri-next dev --debug`
 
 [tool.pytauri-next]
 app = "scene_viewer:main"

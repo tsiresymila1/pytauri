@@ -1103,7 +1103,7 @@ wheels = [
 
 [[package]]
 name = "pytauri-next-cli"
-version = "0.9.9"
+version = "0.9.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1111,32 +1111,34 @@ dependencies = [
     { name = "questionary" },
     { name = "watchfiles" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3b/5d/d6204b4c8ef0b9b814f01ca9c4ee3ccd260192bc40f48592ba1882c9dce7/pytauri_next_cli-0.9.9.tar.gz", hash = "sha256:07dc4afac8bca2eb1117f5ef6786d3278822d6f373b2bcee4424d784908d88e3", size = 188119, upload-time = "2026-12-24T13:22:37.599Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/88/06/424e1c3af4c615206f5f80b3c9e78421d0ae1673720dce2764ac02f60447/pytauri_next_cli-0.9.12.tar.gz", hash = "sha256:f31221668041fdf0211693311e4fa272a6310d7ee4fbbf4d40ed2ff2f3f6f0f1", size = 289680, upload-time = "2026-12-25T19:03:40.578Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3b/fc/92ae0bbf98cdff1564c95c4e6c7a93ace7180db063c54650ee1e3d09744a/pytauri_next_cli-0.9.9-py3-none-any.whl", hash = "sha256:c7f046f839d7f589fd954208383fae09ac1e444cf7e9bf7edf5b28fd76503b74", size = 197866, upload-time = "2026-12-24T13:22:36.657Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/40/5c68dc385b486416b5b7b45a33f887aa36dae33e2ff271840c452724770a/pytauri_next_cli-0.9.12-py3-none-any.whl", hash = "sha256:605af508c4d596c3164f2aaabc3409b00c24c3a7c3bd58ce3b8a4b13b97df424", size = 297738, upload-time = "2026-12-25T19:03:39.418Z" },
 ]
 
 [[package]]
 name = "pytauri-next-wheel"
-version = "0.9.16"
+version = "0.9.19"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pytauri-next" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d4/fc/193ea094604ad1e46746670322b47952e34df94deee236b673e2610230dc/pytauri_next_wheel-0.9.16.tar.gz", hash = "sha256:73c2b69c69dcc2dc2529b508e4808290f25d5c44a75fd073906360bd7bf34452", size = 76111, upload-time = "2026-12-24T11:17:16.958Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bf/51/81087004f496ce002c406b3ee3bff170d13bccbb510c3d6caf19cac326b6/pytauri_next_wheel-0.9.19.tar.gz", hash = "sha256:f01a269a757770363d67853e466243bada390faed684bc9535073ee99713da9c", size = 99005, upload-time = "2026-12-25T18:53:17.183Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/68/9b6104be6ac606159c0b7abe913b33a12b38c70ce2b0b9c2f3178eaa1ee4/pytauri_next_wheel-0.9.16-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:a5a8f5d49709ce00296d3482e90f8989a5f4d7ff31b5142aa594b83a33a76e6d", size = 5718409, upload-time = "2026-12-24T10:52:53.644Z" },
-    { url = "https://files.pythonhosted.org/packages/f7/1d/4abd1be9d37900728dbb63bf8216a92197f7d1047d60662cab04a537db3b/pytauri_next_wheel-0.9.16-cp310-abi3-macosx_11_0_x86_64.whl", hash = "sha256:81cef190ff76ce7f9f2d7900aa796201dd7d961db209e38bf63ce3ad9309bc08", size = 5973289, upload-time = "2026-12-24T10:52:58.147Z" },
-    { url = "https://files.pythonhosted.org/packages/79/42/f0cab853a2315dcd7a27bdd298d8cf3f7785cab33fb91371fef85badd4fc/pytauri_next_wheel-0.9.16-cp310-abi3-manylinux_2_35_aarch64.whl", hash = "sha256:93be7cee98e77fbbf96ee919223f38322d2536e40dde6390736f6211ffbf3bd5", size = 6476444, upload-time = "2026-12-24T11:17:03.147Z" },
-    { url = "https://files.pythonhosted.org/packages/07/18/1bba5060933fbd4318f7365c4a27b505a4e8cd4a927e46363153ba9792fb/pytauri_next_wheel-0.9.16-cp310-abi3-manylinux_2_35_x86_64.whl", hash = "sha256:eab78d12cf6dcc8341b64ccf7c6ac609ed29e274949ff3db51d3497d151a2294", size = 6819873, upload-time = "2026-12-24T11:17:04.638Z" },
-    { url = "https://files.pythonhosted.org/packages/07/83/60128f9d00589faf1e1c793bdb8917aa24de2a90a265d77f016bfcd6e855/pytauri_next_wheel-0.9.16-cp310-abi3-win_amd64.whl", hash = "sha256:34da5d1f96b9ddb2f8daa70509c87daabb27ce456c7a2921f9bb80a014e949d7", size = 6354356, upload-time = "2026-12-24T11:17:06.361Z" },
-    { url = "https://files.pythonhosted.org/packages/5d/2c/3dc3bc64a0e8716989d6ba295a9c9683547655e7d1a39db2301bc8086e6a/pytauri_next_wheel-0.9.16-cp310-abi3-win_arm64.whl", hash = "sha256:a4a71d6371dbe811df89b3a36f36d3bb3a4d84cddb52e5a80773a96e385f21ee", size = 6045315, upload-time = "2026-12-24T11:17:08Z" },
-    { url = "https://files.pythonhosted.org/packages/7f/55/afad704222f6ff389c3f7c6fe346fee021bbae8bb4933d00248cb7d9ffa9/pytauri_next_wheel-0.9.16-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:854a578100630bc4046df8bef5942105044bc9e79262b2e3de761504119e6a99", size = 5701030, upload-time = "2026-12-24T10:53:04.084Z" },
-    { url = "https://files.pythonhosted.org/packages/e6/82/1295b6f78e7545acea705ed241c2742a02c5f8ec4a41af35e7cf5b66ed6c/pytauri_next_wheel-0.9.16-cp314-cp314t-manylinux_2_35_aarch64.whl", hash = "sha256:cb3a43b307a07f1577573b078b091c31063addda2209995d5b0fb916c64411b1", size = 6467841, upload-time = "2026-12-24T11:17:09.534Z" },
-    { url = "https://files.pythonhosted.org/packages/82/c6/dca366c1726b579108330441bead4bdde04495bb20108a124c9759bb4718/pytauri_next_wheel-0.9.16-cp314-cp314t-manylinux_2_35_x86_64.whl", hash = "sha256:0ec7fa75754c14f880c735c3f4792f59ad5ba6f7caebb257a9a8225bf4bca8cd", size = 6803679, upload-time = "2026-12-24T11:17:11.644Z" },
-    { url = "https://files.pythonhosted.org/packages/16/e2/559b3647fe781925ca5ad85d9855b690e272d4ad5387f693173a95114ca7/pytauri_next_wheel-0.9.16-cp314-cp314t-win_amd64.whl", hash = "sha256:efc0206305b96f5d44fb5d989fbd513243e5888dda5fb7ec8718e036fd06d55a", size = 6556433, upload-time = "2026-12-24T11:17:13.81Z" },
-    { url = "https://files.pythonhosted.org/packages/eb/65/37e3de83f58b70c516b327d8c9bfc23d9bf7e7d981a88be50529c6949d8e/pytauri_next_wheel-0.9.16-cp314-cp314t-win_arm64.whl", hash = "sha256:93d6cd195eb262b8704446c908f11cf81db9f72f73695472d85be2313a582bc8", size = 6318519, upload-time = "2026-12-24T11:17:15.739Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/bc/e7b0625f7d2859482f2ab0306f61c758444f8c94a12a434f7dc8812780f3/pytauri_next_wheel-0.9.19-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:55767af24683c7c0a2c238589934f5edbff205e3cd722ce5e56bf9c2ce210e56", size = 5747582, upload-time = "2026-12-25T18:54:23.295Z" },
+    { url = "https://files.pythonhosted.org/packages/67/5b/32782276c1c2ae8596371165ec669ffcf8fc8b7c2646098a09b9b74e3eba/pytauri_next_wheel-0.9.19-cp310-abi3-macosx_11_0_x86_64.whl", hash = "sha256:0920492a4f32556fc20528e472e7455c8880b7d6d8e622a37edb52d9bd9d71b0", size = 6003177, upload-time = "2026-12-25T18:54:26.852Z" },
+    { url = "https://files.pythonhosted.org/packages/18/a6/91df97ae8256c94a025b9ff509b2c0afdb6805efe2543f58cf1245f08587/pytauri_next_wheel-0.9.19-cp310-abi3-manylinux_2_35_aarch64.whl", hash = "sha256:f3a3a04cdb60fb8c595ceab4838926214dbe2b0acfadc78fc27ee67c2906616b", size = 6489365, upload-time = "2026-12-25T18:53:03.074Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/c0/0138998198f01c9ae1098f490bf601f953c56118ad051306359bc3a5df08/pytauri_next_wheel-0.9.19-cp310-abi3-manylinux_2_35_x86_64.whl", hash = "sha256:ecc681d58fc13005bb0c0ee7482b04fd32e9e1a42a52a98345c520682189498a", size = 6810547, upload-time = "2026-12-25T18:53:04.335Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/0a/2e23797e2e2b27b0527478d2b29923e7480f9d7fa5b1c378f3e13733a4e6/pytauri_next_wheel-0.9.19-cp310-abi3-win_amd64.whl", hash = "sha256:15ff57db1d2412cf9cde6e40a896c8141e9492d7a7d436b260f6987dbf7d5103", size = 6336232, upload-time = "2026-12-25T18:53:05.619Z" },
+    { url = "https://files.pythonhosted.org/packages/23/45/f98d8fe29839c54f68ec59871bbdcaeeb2b343c243aa2c6ea11d92804514/pytauri_next_wheel-0.9.19-cp310-abi3-win_arm64.whl", hash = "sha256:3cec6fa10c3552998177f2f40b61b7f737eb0d5d0956760f1441b9f2071d7614", size = 6061744, upload-time = "2026-12-25T18:53:06.989Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/34/5d36809a17227fd713ed2aed3ce398fe16b622282adf4107e04fb61d913c/pytauri_next_wheel-0.9.19-cp314-cp314-android_24_arm64_v8a.whl", hash = "sha256:9c08d3ad5d1922eeda670177fd92a016428696fb88d790cfda378a4a1d0a904c", size = 5266767, upload-time = "2026-12-25T18:53:08.447Z" },
+    { url = "https://files.pythonhosted.org/packages/00/46/cf4d6df9942425f5d414c81c11877377cf73906bceabe08a698f8fc65f9b/pytauri_next_wheel-0.9.19-cp314-cp314-android_24_x86_64.whl", hash = "sha256:f8ed4cf6ff9c01d2bd657d668aca6c1160e001e4acdd0c6c3ae2e104eee92531", size = 5511655, upload-time = "2026-12-25T18:53:09.706Z" },
+    { url = "https://files.pythonhosted.org/packages/98/89/685af3317b5079d99789c2b4224806ee9a2f980e9550c8e746144b66c04b/pytauri_next_wheel-0.9.19-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:fb3a7d00ace090df2cd2beda5603460e26b0ddb7e4aca9af4297b8f7f204e101", size = 5729589, upload-time = "2026-12-25T18:54:30.651Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/ef/404d52ee8856df9f6f3697ea7901e916551f02227a5e1183721f0917e8e9/pytauri_next_wheel-0.9.19-cp314-cp314t-manylinux_2_35_aarch64.whl", hash = "sha256:617eaa8c84402618a0954899f5f2cf5aab894f7f57dae876b69771075e9054e8", size = 6478865, upload-time = "2026-12-25T18:53:10.763Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/da/7dc9b29e30937634b6e3f3f9798696a4b2fa5262ce8d0a078c7d138f5d78/pytauri_next_wheel-0.9.19-cp314-cp314t-manylinux_2_35_x86_64.whl", hash = "sha256:cfe5da34fc89df2f2fccd07c77df3f472f421360bfd020cecf31448720106935", size = 6797873, upload-time = "2026-12-25T18:53:11.96Z" },
+    { url = "https://files.pythonhosted.org/packages/94/17/a0254dc5a5247f5f1aae4dfbd080465e6614fcb29aa15ae4814f25343f26/pytauri_next_wheel-0.9.19-cp314-cp314t-win_amd64.whl", hash = "sha256:b9b4463d060a2df8dec12c61aa3384c0ddd4b4794372506cbd1dc369670953c5", size = 6537566, upload-time = "2026-12-25T18:53:13.211Z" },
+    { url = "https://files.pythonhosted.org/packages/80/30/10ed57c56faf4a7fd4a8116d0396e7eb4c2ade953c486a2a9f797b2fcf02/pytauri_next_wheel-0.9.19-cp314-cp314t-win_arm64.whl", hash = "sha256:32faf4d60cc801923cd92454919cfea9a31fec02cd380874e3a807b58fab97e5", size = 6330025, upload-time = "2026-12-25T18:53:14.403Z" },
 ]
 
 [[package]]
@@ -1510,7 +1512,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2" },
     { name = "pyooz", marker = "extra == 'datasmith'", specifier = ">=0.0.8" },
     { name = "pypdfium2", specifier = ">=4.30" },
-    { name = "pytauri-next-wheel", specifier = ">=0.9.14" },
+    { name = "pytauri-next-wheel", specifier = ">=0.9.19" },
     { name = "trimesh", specifier = ">=5.2.6" },
 ]
 provides-extras = ["datasmith"]
@@ -1518,7 +1520,7 @@ provides-extras = ["datasmith"]
 [package.metadata.requires-dev]
 dev = [
     { name = "debugpy", specifier = ">=1.8" },
-    { name = "pytauri-next-cli", specifier = ">=0.9.8" },
+    { name = "pytauri-next-cli", specifier = ">=0.9.12" },
 ]
 
 [[package]]

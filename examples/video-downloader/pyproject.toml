@@ -4,7 +4,7 @@ version = "0.3.0"
 description = "Download videos with yt-dlp: a pytauri-next example app"
 requires-python = ">=3.11"
 dependencies = [
-    "pytauri-next-wheel >= 0.9.12",
+    "pytauri-next-wheel >= 0.9.19",
     "pydantic >= 2",
     "anyio >= 4",
     # `default`: yt-dlp-ejs (YouTube JS challenges), certifi, brotli, websockets...
@@ -15,7 +15,7 @@ dependencies = [
 video-downloader = "video_downloader:main"
 
 [dependency-groups]
-dev = ["pytauri-next-cli >= 0.9.8"]
+dev = ["pytauri-next-cli >= 0.9.12"]
 
 [tool.pytauri-next]
 app = "video_downloader:main"

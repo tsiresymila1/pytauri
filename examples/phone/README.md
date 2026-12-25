@@ -14,4 +14,4 @@ uv run pytauri-next android dev
 Everything is in `src-python/phone/__init__.py`. "Start a walk" counts 30 seconds: close the app, its
 notification goes on, then "Walk again" opens it.
 
-It needs `pytauri-next-wheel` 0.9.18 and `pytauri-next-cli` 0.9.11.
+It needs `pytauri-next-wheel` 0.9.19 and `pytauri-next-cli` 0.9.12.

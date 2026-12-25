@@ -19,12 +19,3 @@ allprojects {
 tasks.register("clean").configure {
     delete("build")
 }
-
-// pytauri-next: one compileSdk
-// The Android libraries of the Tauri plugins name older ones than their dependencies need
-subprojects {
-    afterEvaluate {
-        (extensions.findByName("android") as? com.android.build.gradle.LibraryExtension)
-            ?.compileSdkVersion(37)
-    }
-}
