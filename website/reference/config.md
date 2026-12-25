@@ -25,6 +25,8 @@ See the [Android guide](../guide/android.md).
 | `exclude` | list of `str` | `[]` | Files left out of the app: patterns relative to site-packages |
 | `sources` | `bool` | `false` | Keep the `.py` files in a release |
 | `edge-to-edge` | `bool` | `false` | The page also goes under the system bars |
+| `fullscreen` | `bool` | `false` | The system bars are hidden, and the screen stays on (games, videos) |
+| `orientation` | `str` | `"auto"` | `"portrait"` or `"landscape"`: how the phone is held |
 
 ## `app.toml`
 

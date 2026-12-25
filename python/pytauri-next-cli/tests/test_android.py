@@ -293,6 +293,33 @@ def test_the_activity_of_the_user_is_kept(tmp_path: Path) -> None:
     assert path.read_text("utf-8") == mine
 
 
+def test_a_game_takes_the_whole_screen(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    project = tmp_path / "pyproject.toml"
+    before = project.read_text("utf-8")
+    table = "[tool.pytauri-next.android]\n"
+    project.write_text(
+        f'{before}\n{table}fullscreen = true\norientation = "landscape"\n', "utf-8"
+    )
+    runtime = _runtime(tmp_path)
+    host = android.sync_host(tmp_path, app, runtime=runtime, native=[])
+    (activity,) = host.rglob("MainActivity.kt")
+    assert "systemBars()" in activity.read_text("utf-8")
+    assert '"#102030"' in activity.read_text("utf-8")
+    manifest = host / ".pytauri" / "AndroidManifest.xml"
+    assert 'screenOrientation="sensorLandscape"' in manifest.read_text("utf-8")
+
+    # and back
+    project.write_text(before, "utf-8")
+    android.sync_host(tmp_path, app, native=[])
+    assert "systemBars()" not in activity.read_text("utf-8")
+    assert "screenOrientation" not in manifest.read_text("utf-8")
+
+    project.write_text(f'{before}\n{table}orientation = "paysage"\n', "utf-8")
+    with pytest.raises(android.AndroidError, match="orientation"):
+        android.sync_host(tmp_path, app)
+
+
 def _kotlin(site: Path, name: str, extra: str = "") -> None:
     directory = site / name / "android"
     directory.mkdir(parents=True)

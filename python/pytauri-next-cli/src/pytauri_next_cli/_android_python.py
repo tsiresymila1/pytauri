@@ -83,22 +83,48 @@ class Settings:
     sources: bool = False
     """Release builds: keep the `.py` files, not only their bytecode."""
     edge_to_edge: bool = False
-    """Draw the page under the system bars (games); it then leaves room itself, with
+    """Draw the page under the system bars; it then leaves room itself, with
     `env(safe-area-inset-top)` in its CSS."""
+    fullscreen: bool = False
+    """Hide the system bars, and keep the screen on (games, videos)."""
+    orientation: str = "auto"
+    """One of `ORIENTATIONS`."""
+
+
+ORIENTATIONS = {"auto": None, "portrait": "portrait", "landscape": "sensorLandscape"}
+"""Android's names; `sensorLandscape`: whichever long side is down."""
+
+
+_SETTINGS = {
+    "index-urls",
+    "exclude",
+    "sources",
+    "edge-to-edge",
+    "fullscreen",
+    "orientation",
+}
 
 
 def settings(root: Path) -> Settings:
     """Read `[tool.pytauri-next.android]` of the project."""
     data: dict[str, Any] = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))
     table = data.get("tool", {}).get("pytauri-next", {}).get("android", {})
-    unknown = sorted(set(table) - {"index-urls", "exclude", "sources", "edge-to-edge"})
+    unknown = sorted(set(table) - _SETTINGS)
     if unknown:
         raise AndroidError(f"[tool.pytauri-next.android]: unknown settings {unknown}")
+    orientation = table.get("orientation", "auto")
+    if orientation not in ORIENTATIONS:
+        raise AndroidError(
+            f"[tool.pytauri-next.android]: `orientation` is one of {', '.join(ORIENTATIONS)}, "
+            f"not {orientation!r}"
+        )
     return Settings(
         index_urls=[str(u) for u in table.get("index-urls", [])],
         exclude=[str(p) for p in table.get("exclude", [])],
         sources=bool(table.get("sources", False)),
         edge_to_edge=bool(table.get("edge-to-edge", False)),
+        fullscreen=bool(table.get("fullscreen", False)),
+        orientation=orientation,
     )
 
 

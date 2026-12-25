@@ -98,6 +98,8 @@ ts-client = "src/client"          # where gen-ts writes apiClient.ts and _apiTyp
 index-urls = ["https://pypi.flet.dev"]   # Android wheels that are not on PyPI; pydantic needs it
 exclude = ["numpy/f2py"]                  # files left out, relative to site-packages
 edge-to-edge = false                      # true: the page goes under the system bars
+fullscreen = false                        # true: no system bars, the screen stays on (games)
+orientation = "auto"                      # "portrait" or "landscape"
 sources = false                           # true: keep the .py in a release
 ```
 

@@ -66,15 +66,26 @@ Some advice for a page that is good to touch:
 - text at least 16 px, or the phone zooms in when the user writes;
 - no information that needs the mouse over it.
 
-For a game, the page can use the whole screen, even under the bars:
+For a game or a video, hide the bars, and choose how the phone is held:
 
 ```toml
 # pyproject.toml
 [tool.pytauri-next.android]
+fullscreen = true          # no bars; the screen stays on
+orientation = "landscape"  # or "portrait"; without it, the page turns with the phone
+```
+
+The user swipes from an edge to see the bars for a moment.
+
+To keep the bars, but draw your page under them (a map, a photo):
+
+```toml
+[tool.pytauri-next.android]
 edge-to-edge = true
 ```
 
-Then leave room yourself for the camera hole and the bars, in CSS:
+In both cases, add `viewport-fit=cover` to the `content` of the viewport line above, and leave room yourself for the
+camera hole and the bars, in CSS:
 
 ```css
 .controls {
@@ -94,7 +105,6 @@ It is made the first time. **Add it to git**, but do not write in `src-android/.
 
 | You want to | File |
 | --- | --- |
-| Force portrait | in `app/src/main/AndroidManifest.xml`, add `android:screenOrientation="portrait"` to `<activity>` |
 | Add a permission by hand | in the same file, `<uses-permission android:name="..." />` |
 | Change the icon of notifications | `app/src/main/res/drawable/ic_notification.xml` |
 

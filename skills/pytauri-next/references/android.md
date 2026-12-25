@@ -154,8 +154,10 @@ An endless `watch` loop belongs in `run(background=[...])`, or in a task that a 
 | icon | `uv run pytauri-next icon logo.png` (1024 px, drawing in the middle) |
 | bars and first screen | `backgroundColor` of the window |
 | notification icon | `src-android/app/src/main/res/drawable/ic_notification.xml`, white on transparent |
-| under the bars (games) | `[tool.pytauri-next.android] edge-to-edge = true`, then `env(safe-area-inset-*)` in CSS |
-| another permission, orientation | `src-android/app/src/main/AndroidManifest.xml` |
+| no bars, screen on (games, videos) | `[tool.pytauri-next.android] fullscreen = true`, then `env(safe-area-inset-*)` in CSS |
+| portrait or landscape only | `[tool.pytauri-next.android] orientation = "landscape"` |
+| under the bars, still shown | `[tool.pytauri-next.android] edge-to-edge = true`, then `env(safe-area-inset-*)` in CSS |
+| another permission | `src-android/app/src/main/AndroidManifest.xml` |
 
 The page: keep the viewport `<meta>`, targets of at least 48 px, inputs of at least 16 px, nothing on hover only, the history for
 Back.
