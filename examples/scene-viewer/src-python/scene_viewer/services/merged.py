@@ -20,14 +20,21 @@ NO_AREA = 1e-7  # m2: such a triangle faces nowhere, and leaves a black spot
 CLEAR = 0.9  # under this opacity, a surface is glass
 # words in the name of a material: the photo the page puts on it
 LOOKS = {
+    "paint": r"^paint\b|peinture",  # whatever the name of its colour
+    "metal": r"mirror|miroir|alumin|steel|metal|zinc|acier|iron|chrome|nickel|copper|inox",
     "glass": r"glass|glaz|verre|vitr",
     "brick": r"brick|brique",
+    "marble": r"marble|marbre",
+    "granite": r"granit",
+    "slate": r"slate|ardoise|shingle|bardeau",
+    "concrete": r"concrete|b[eé]ton|cement|screed|asphalt|bitum",
+    "paving": r"stonework|pavement|paving|pav[ée]|dallage",
     "stone": r"\bstone|pierre",
-    "wood": r"wood|oak|larch|timber|pine|bois|ch[eê]ne|m[eé]l[eè]ze|parquet",
-    "tiles": r"(?<!tex)tile|tuile|slate|ardoise",
-    "concrete": r"concrete|b[eé]ton|cement|screed",
-    "plaster": r"plaster|gypsum|render|stucco|enduit|pl[aâ]tre",
-    "metal": r"alumin|steel|metal|zinc|acier|iron",
+    "parquet": r"parquet",
+    "wood": r"wood|oak|larch|timber|pine|bois|ch[eê]ne|m[eé]l[eè]ze",
+    "plaster": r"ceiling|plafond|plaster|gypsum|render|stucco|enduit|pl[aâ]tre",
+    "tiles": r"(?<!tex)tile|tuile",
+    "fabric": r"carpet|textile|fabric|moquette|tissu",
 }
 
 

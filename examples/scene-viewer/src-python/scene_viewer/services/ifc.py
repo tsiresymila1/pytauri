@@ -10,8 +10,8 @@ import numpy as np
 import trimesh
 from numpy.typing import NDArray
 
-from scene_viewer.services import ifc_data, quantities, solids
-from scene_viewer.services.building import Building, Element, Room
+from scene_viewer.services import enclosed, ifc_data, notes, quantities, solids
+from scene_viewer.services.building import Building, Element, Room, Storey
 from scene_viewer.services.merged import Merged, Surface
 
 Z_UP_TO_Y_UP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
@@ -24,6 +24,8 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
     elements: list[Element] = []
     rooms: list[Room] = []
     merged = Merged()
+    bodies: list[enclosed.Solid] = []
+    openings: list[NDArray] = []
     for shape in _shapes(model):
         entity = model.by_guid(shape.guid)
         kind = ifc_data.kind_of(entity)
@@ -31,6 +33,12 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
         faces = np.array(shape.geometry.faces).reshape(-1, 3)
         if solids.signed_volume(vertices, faces) < 0:
             faces = faces[:, ::-1]  # drawn inside out
+        if kind == "OpeningElement":
+            openings.append(vertices)
+            continue
+        if len(faces):
+            part = "Stair" if ifc_data.of_a_stair(entity) else kind
+            bodies.append(enclosed.Solid(part, vertices, faces))
         if kind == "Space":
             rooms.append(_room(entity, vertices, faces))
         if kind in NOT_DRAWN or not len(faces):
@@ -40,9 +48,12 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
         materials = np.array(shape.geometry.material_ids)
         for i in np.unique(materials):
             style = shape.geometry.materials[int(i)] if i >= 0 else None
+            named = ifc_data.name_of_style(model, style.name) if style else None
             triangles = vertices[faces[materials == i]] @ Z_UP_TO_Y_UP.T
-            merged.add(_surface(style, element), triangles, element.id)
+            merged.add(_surface(style, named, element), triangles, element.id)
 
+    if not rooms:
+        rooms = _enclosed(bodies, openings, storeys, notes.read(path))
     order = {s.name: i for i, s in enumerate(storeys)}
     rooms.sort(key=lambda r: (order.get(r.storey, 99), r.name))
     project = next(
@@ -62,9 +73,7 @@ def _shapes(model: Any) -> list[Any]:
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
     cores = os.cpu_count() or 1
-    shapes = ifcopenshell.geom.iterator(
-        settings, model, cores, exclude=["IfcOpeningElement"]
-    )
+    shapes = ifcopenshell.geom.iterator(settings, model, cores)
     done = []
     more = shapes.initialize()
     while more:
@@ -94,22 +103,66 @@ def _element(
 
 
 def _room(entity: Any, vertices: NDArray, faces: NDArray) -> Room:
+    height = float(np.ptp(vertices[:, 2]))
+    space = enclosed.space_of(enclosed.Solid("Space", vertices, faces), height)
     return Room(
         name=ifc_data.label(entity),
         storey=ifc_data.storey_of(entity),
         area=quantities.area("Space", vertices, faces),
-        height=float(np.ptp(vertices[:, 2])),
+        **(_measures(space) | {"height": height} if space else {"height": height}),
     )
 
 
-def _surface(style: Any, element: Element) -> Surface:
+def _measures(space: enclosed.Space) -> dict[str, Any]:
+    return {
+        "height": space.height,
+        "perimeter": space.perimeter,
+        "length": space.length,
+        "width": space.width,
+        "at": space.at,
+        "lights": space.lights,
+    }
+
+
+def _enclosed(
+    solids: list[enclosed.Solid],
+    openings: list[NDArray],
+    storeys: list[Storey],
+    labels: list[notes.Note],
+) -> list[Room]:
+    """The file does not list its rooms: those between the walls."""
+    floors = [(s.name, s.elevation) for s in storeys]
+    written = [
+        enclosed.Label(n.text, i, n.x, n.y)
+        for n in labels
+        for i, (_, floor) in enumerate(floors)
+        if abs(floor - n.floor) < enclosed.SAME_LEVEL
+    ]
+    rooms: list[Room] = []
+    for space in enclosed.spaces(solids, openings, floors, written):
+        nameless = sum(
+            r.storey == space.storey and r.name[:5] == "Room " for r in rooms
+        )
+        rooms.append(
+            Room(
+                name=space.name or f"Room {nameless + 1}",
+                storey=space.storey,
+                area=space.area,
+                outside=space.outside,
+                measured=True,
+                **_measures(space),
+            )
+        )
+    return rooms
+
+
+def _surface(style: Any, named: str | None, element: Element) -> Surface:
     if style is None:
         return Surface(element.material)
     c = style.diffuse
-    named = not style.name.startswith("Ifc")
     clear = style.transparency  # NaN: not in the file
     return Surface(
-        name=style.name if named else element.material,
+        name=named or element.material,
         color=(round(c.r(), 3), round(c.g(), 3), round(c.b(), 3)),
         alpha=1.0 if math.isnan(clear) else 1.0 - clear,
     )

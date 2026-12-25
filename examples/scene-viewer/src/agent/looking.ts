@@ -5,7 +5,10 @@ import type { Element } from "../building";
 import { capture, inSize } from "../scene/capture";
 import { FINISHES } from "../scene/finishes";
 import { GROUPS } from "../scene/library";
+import { setLens } from "../scene/look";
+import type { Axis } from "../scene/section";
 import { KINDS } from "../scene/weather";
+import { byId } from "../ui/dom";
 import { fromPage, sizeFromPage, toPage, type Triple } from "./units";
 
 const SIDES: Record<string, Triple> = {
@@ -21,8 +24,22 @@ const SIDES: Record<string, Triple> = {
 };
 const PICTURES = 24; // averaged
 
-type Look = { view?: string; storey?: string; from?: Triple; to?: Triple; lens?: number };
+type Look = {
+  view?: string;
+  storey?: string;
+  from?: Triple;
+  to?: Triple;
+  lens?: number;
+  keep_cut?: boolean;
+};
 type Filter = { kind?: string; storey?: string; name?: string };
+
+let kept: {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  lens: string;
+  cuts: Record<Axis, number>;
+} | null = null;
 
 export const looking = (app: App) => ({
   describe: () => {
@@ -65,13 +82,15 @@ export const looking = (app: App) => ({
     views: [...Object.keys(SIDES), "whole", "plan"],
   }),
 
-  look: ({ view, storey, from, to, lens }: Look) => {
+  look: ({ view, storey, from, to, lens, keep_cut }: Look) => {
     const { viewer, section } = app;
     const { framing, camera } = viewer;
-    viewer.section.clear();
+    if (!keep_cut) section.uncut();
     if (lens) {
-      camera.fov = (Math.atan(12 / lens) * 360) / Math.PI;
-      camera.updateProjectionMatrix();
+      const input = byId<HTMLInputElement>("lens");
+      input.value = String(lens);
+      input.dispatchEvent(new Event("input"));
+      setLens(camera, lens); // the slider has less room than an agent asks
     }
     const center = viewer.box.getCenter(new THREE.Vector3());
     if (from) framing.go(toPage(from), to ? toPage(to) : center, false);
@@ -79,7 +98,7 @@ export const looking = (app: App) => ({
       const levels = app.building?.storeys ?? [];
       const level = levels.find((s) => s.name === storey) ?? levels[0];
       if (!level) throw new Error("this model has no storeys");
-      section.plan(level.elevation);
+      section.plan(level.elevation, false);
       framing.lookFromAbove(false);
     } else if (view && view !== "whole") {
       const side = SIDES[view];
@@ -88,6 +107,27 @@ export const looking = (app: App) => ({
       framing.go(toPage(side).normalize().multiplyScalar(far).add(center), center, false);
     } else framing.lookAtModel(false);
     return "looking";
+  },
+
+  /** Where the view was before an agent looked around. */
+  view_keep: () => {
+    const { camera, controls } = app.viewer;
+    kept = {
+      position: camera.position.clone(),
+      target: controls.target.clone(),
+      lens: byId<HTMLInputElement>("lens").value,
+      cuts: app.section.values,
+    };
+    return "kept";
+  },
+  view_back: () => {
+    if (!kept) return "nothing to go back to";
+    app.section.values = kept.cuts;
+    setLens(app.viewer.camera, Number(kept.lens));
+    byId<HTMLInputElement>("lens").value = kept.lens;
+    app.viewer.framing.go(kept.position, kept.target, false);
+    kept = null;
+    return "back";
   },
 
   /** A picture of what the camera sees now. */

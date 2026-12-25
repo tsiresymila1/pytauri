@@ -15,10 +15,18 @@ export function behaveAsAnApp() {
   });
 }
 
-/** `onFile`: a file was dropped on the window. */
-export const listenToDrops = (onFile: (path: string) => void) =>
+/** Files over the window, then dropped on it. `at`: what is under them. */
+export const listenToDrops = (
+  onOver: (at: Element | null) => void,
+  onFiles: (paths: string[], at: Element | null) => void,
+) =>
   getCurrentWebview().onDragDropEvent(({ payload }) => {
-    if (payload.type === "drop" && payload.paths[0]) onFile(payload.paths[0]);
+    if (payload.type === "leave") return onOver(null);
+    const { x, y } = payload.position;
+    const at = document.elementFromPoint(x / devicePixelRatio, y / devicePixelRatio);
+    if (payload.type !== "drop") return onOver(at);
+    onOver(null);
+    if (payload.paths.length) onFiles(payload.paths, at);
   });
 
 /** The menu bar of macOS. */

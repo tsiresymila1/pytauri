@@ -25,6 +25,7 @@ import { ssr } from "three/addons/tsl/display/SSRNode.js";
 const REACH = 0.7; // metres: how far a corner darkens the walls
 const PICTURES = 40; // averaged; more changes nothing that can be seen
 const BOUNCE = 7; // how much light surfaces send to each other
+const MOST = 1; // of that light in one picture: a lamp nearby would leave white grains
 const HALF = 0.5; // of the size of the picture: the average makes it sharp again
 const GLOSS = 0.45; // rougher than this, a surface reflects no shapes
 
@@ -78,7 +79,9 @@ export class Picture {
     });
     mirror.maxDistance.value = 12;
     mirror.resolutionScale = HALF;
-    const lit = beauty.rgb.add(shapes.getTextureNode("color").rgb.mul(bounce.getGINode().rgb));
+    const lit = beauty.rgb.add(
+      shapes.getTextureNode("color").rgb.mul(bounce.getGINode().rgb.min(MOST)),
+    );
     // plastic, stone and varnish reflect a little, metals nearly all
     const amount = mix(float(0.16), 0.85, shine.r).mul(shine.g.smoothstep(GLOSS, 0.05));
     const refined = lit.mul(mirror.a.mul(amount).oneMinus()).add(mirror.rgb.mul(amount));

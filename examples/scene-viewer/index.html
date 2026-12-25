@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/src/style/base.css" />
     <link rel="stylesheet" href="/src/style/layout.css" />
     <link rel="stylesheet" href="/src/style/panels.css" />
+    <link rel="stylesheet" href="/src/style/chat.css" />
     <link rel="stylesheet" href="/src/style/film.css" />
   </head>
   <body>
@@ -59,6 +60,38 @@
     <nav id="tree" class="card left" aria-label="Elements of the building"></nav>
 
     <aside id="panel" class="card right">
+      <section id="chat" role="tabpanel">
+        <header id="chat-head">
+          <strong id="chat-title">New conversation</strong>
+          <button id="chat-past" type="button" class="icon" data-icon="past" aria-pressed="false" title="Conversations" aria-label="Conversations"></button>
+          <button id="chat-new" type="button" class="icon" data-icon="add" title="New conversation" aria-label="New conversation"></button>
+        </header>
+        <div id="chat-said" class="text" role="log" aria-label="Conversation"></div>
+        <div id="chat-talks" hidden></div>
+        <div id="chat-foot">
+          <button id="chat-end" type="button" title="Go to the end" aria-label="Go to the end" hidden>↓</button>
+          <div id="chat-working" role="status" hidden><i class="turning"></i><span id="chat-doing"></span></div>
+          <div id="chat-login" hidden>
+            <p>Sign in: write this in a terminal, then check again.</p>
+            <code id="chat-command" class="text"></code>
+            <button id="chat-check" type="button">Check again</button>
+          </div>
+          <div id="chat-choices" role="listbox" aria-label="Suggestions" hidden></div>
+          <form id="chat-form">
+            <div id="chat-files" class="files" hidden></div>
+            <button id="chat-about" type="button" title="It is told to the agent. Click to deselect" hidden></button>
+            <textarea id="chat-text" rows="1" placeholder="Ask for anything" aria-label="Message" role="combobox" aria-controls="chat-choices" aria-expanded="false" aria-autocomplete="list"></textarea>
+            <div class="row">
+              <button id="chat-attach" type="button" class="icon" data-icon="attach" title="Attach files" aria-label="Attach files"></button>
+              <button id="chat-slash" type="button" class="icon" data-icon="slash" title="Skills" aria-label="Skills"></button>
+              <select id="chat-assistant" aria-label="Agent"></select>
+              <select id="chat-model" aria-label="Model"></select>
+              <button id="chat-send" data-icon="send" title="Send (Enter)" aria-label="Send (Enter)"></button>
+            </div>
+          </form>
+          <p id="chat-account"></p>
+        </div>
+      </section>
       <section id="details" role="tabpanel">
         <div id="pose" hidden>
           <h2 id="pose-name"></h2>
@@ -154,6 +187,7 @@
     </aside>
     <div id="rail" class="float" role="tablist" aria-label="Panels" aria-orientation="vertical">
       <button role="tab" type="button" aria-controls="details" data-icon="info">Element</button>
+      <button role="tab" type="button" aria-controls="chat" data-icon="chat">Agent</button>
       <button role="tab" type="button" aria-controls="objects" data-icon="armchair">Library</button>
       <button role="tab" type="button" aria-controls="materials" data-icon="paint">Materials</button>
       <button role="tab" type="button" aria-controls="sky" data-icon="weather">Sky</button>
@@ -208,6 +242,16 @@
     </div>
     <p id="status" class="float" role="status"></p>
 
+    <dialog id="large" aria-label="Picture">
+      <img id="large-image" alt="" />
+      <div>
+        <button id="large-before" type="button" class="icon" data-icon="before" title="Before" aria-label="Before"></button>
+        <output id="large-count"></output>
+        <button id="large-after" type="button" class="icon" data-icon="before" title="After" aria-label="After"></button>
+        <button id="large-save" type="button" data-icon="save">Save…</button>
+        <button id="large-close" type="button" class="primary">Close</button>
+      </div>
+    </dialog>
     <dialog id="take" aria-label="The film">
       <video id="take-video" controls playsinline></video>
       <div>

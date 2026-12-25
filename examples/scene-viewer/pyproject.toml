@@ -13,13 +13,13 @@ dependencies = [
     "ifcopenshell >= 0.8",  # IFC (BIM) files; ~150 MB once installed
     "pillow >= 10",
     "fpdf2>=2.8",
+    "pypdfium2 >= 4.30",  # the pages of the PDF files that are given to an agent
+    "mcp >= 2, < 3",  # the tools of the app for AI agents: the chat, `scene-viewer-mcp`
 ]
 
 [project.optional-dependencies]
 # reads .udatasmith (ArchiCAD, Twinmotion). GPLv3: an app distributed with it must be too
 datasmith = ["pyooz >= 0.0.8"]
-# lets an AI agent make and furnish buildings in the app: `scene-viewer-mcp`
-agent = ["mcp >= 2, < 3"]
 
 [project.gui-scripts]
 scene-viewer = "scene_viewer:main"
@@ -35,6 +35,10 @@ app = "scene_viewer:main"
 python = "3.12"  # the bundled Python: a standard (GIL) build, not free-threaded
 # the typed TypeScript client of the commands, updated by `dev` and `build`
 ts-client = "src/client"
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+target-version = "py311"
 
 [build-system]
 requires = ["hatchling >= 1.26"]

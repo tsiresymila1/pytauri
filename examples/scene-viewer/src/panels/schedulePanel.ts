@@ -24,7 +24,7 @@ export class SchedulePanel {
     }
     const rows = await api.scheduleCompute(building.elements);
     if (this.building !== building) return;
-    const total = building.rooms.reduce((sum, room) => sum + room.area, 0);
+    const total = building.rooms.reduce((sum, room) => sum + (room.outside ? 0 : room.area), 0);
     content.replaceChildren(
       h(
         "p",
@@ -41,10 +41,24 @@ export class SchedulePanel {
         ]),
       ),
       table(
-        ["Room", "Storey", "Area m²"],
-        building.rooms.map((r) => [r.name, r.storey, r.area.toFixed(1)]),
-        ["Total", "", total.toFixed(1)],
+        ["Room", "Storey", "Area m²", "Size m"],
+        building.rooms.map((r) => [
+          r.outside ? `${r.name} (outside)` : r.name,
+          r.storey,
+          r.area.toFixed(1),
+          r.length ? `${r.length.toFixed(2)} × ${r.width!.toFixed(2)}` : "–",
+        ]),
+        ["Total inside", "", total.toFixed(1), ""],
       ),
+      ...(building.rooms.some((r) => r.measured)
+        ? [
+            h(
+              "p",
+              { className: "hint" },
+              "The file does not list its rooms: they were measured between the walls.",
+            ),
+          ]
+        : []),
     );
   }
 

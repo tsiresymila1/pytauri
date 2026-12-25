@@ -96,6 +96,89 @@ export async function sunDay(
     return await pyInvoke("sun_day", body, options);
 }
 
+export async function chatAssistants(
+    body: Commands["chat_assistants"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_assistants"]["output"]> {
+    return await pyInvoke("chat_assistants", body, options);
+}
+
+/**
+ * Asked to the agent itself: it takes one or two seconds.
+ */
+export async function chatCard(
+    body: Commands["chat_card"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_card"]["output"]> {
+    return await pyInvoke("chat_card", body, options);
+}
+
+/**
+ * Returns when the agent has finished.
+ */
+export async function chatSend(
+    body: Commands["chat_send"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_send"]["output"]> {
+    return await pyInvoke("chat_send", body, options);
+}
+
+/**
+ * Files of any type. From now on, agents may read them.
+ */
+export async function chatAttach(
+    body: Commands["chat_attach"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_attach"]["output"]> {
+    return await pyInvoke("chat_attach", body, options);
+}
+
+/**
+ * A file without a path, from the clipboard. It is the body, raw; `x-name`,
+ * percent-encoded, is its name.
+ */
+export async function chatPaste(
+    body: Commands["chat_paste"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_paste"]["output"]> {
+    return await pyInvoke("chat_paste", body, options);
+}
+
+export async function chatKeep(
+    body: Commands["chat_keep"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_keep"]["output"]> {
+    return await pyInvoke("chat_keep", body, options);
+}
+
+export async function chatTalks(
+    body: Commands["chat_talks"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_talks"]["output"]> {
+    return await pyInvoke("chat_talks", body, options);
+}
+
+export async function chatTalk(
+    body: Commands["chat_talk"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_talk"]["output"]> {
+    return await pyInvoke("chat_talk", body, options);
+}
+
+export async function chatForget(
+    body: Commands["chat_forget"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_forget"]["output"]> {
+    return await pyInvoke("chat_forget", body, options);
+}
+
+export async function chatStop(
+    body: Commands["chat_stop"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["chat_stop"]["output"]> {
+    return await pyInvoke("chat_stop", body, options);
+}
+
 /**
  * A film is first made in the cache: it is kept, or not, once it was seen.
  */

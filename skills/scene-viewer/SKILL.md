@@ -11,9 +11,9 @@ that you make is a real IFC file, which ArchiCAD, Revit or Blender can open.
 If the tools are missing, the server is not connected:
 
 ```bash
-cd examples/scene-viewer && npm install && uv sync --extra agent
+cd examples/scene-viewer && npm install && uv sync
 npm run build -- --outDir src-python/scene_viewer/frontend --emptyOutDir
-claude mcp add scene-viewer -- uv --directory "$PWD" run --extra agent scene-viewer-mcp
+claude mcp add scene-viewer -- uv --directory "$PWD" run scene-viewer-mcp
 ```
 
 Units everywhere: metres; **x to the east, y to the north, z up**; degrees counter-clockwise.
@@ -27,14 +27,35 @@ Units everywhere: metres; **x to the east, y to the north, z up**; degrees count
    their sizes, and check that they add up. Most ugly results come from skipping this.
 3. **`make_building` once, complete**: storeys, inner walls with doors, windows, stairs, rooms,
    roof. Read [references/design.md](references/design.md) before the first one.
-4. **Look.** The picture that comes back is one side. Also ask `picture` for `northwest`, for
-   the `plan` of each storey, and for one inside. Look for: a room without a door or a window,
-   a stair that hits a wall, a window cut by an inner wall, a roof that is too heavy.
+4. **Look, from all sides at once.** The picture that comes back is one side. `pictures` takes
+   up to 8 in one call: `northwest`, the plan of each `storey`, a corner inside each main room.
+   Look for: a room without a door or a window, a stair that hits a wall, a window cut by an
+   inner wall, a roof that is too heavy.
 5. **Correct with `change_building`**, not by making it all again: small changes, then look.
    Do two or three rounds. Never say that it is done from the description alone.
 6. **Give it life**, inside and outside, then **present it**. See below.
 
 An error is an instruction: "the window at 4.35 does not fit in 5.00 m" tells what to move.
+
+## See and show
+
+| To | Use |
+|---|---|
+| know what the user looks at and has selected | `state` |
+| check many views, and leave theirs alone | `pictures` |
+| come close to something | `picture` with `focus` (guids) or `focus_object` |
+| look inside | `show` `hide` with kind `Roof`, or `only` with a storey; `all` at the end |
+| make a section | `cut` with `north_of`, then `picture` south with `keep_cut`; `cut` alone at the end |
+| point at something | `select`; `measure` draws a dimension |
+| give the measures of rooms | `describe`: `rooms`, by storey; say when they were `measured` between the walls, and that a balcony is `outside` the total |
+| read what the file says | `properties`, `schedule` |
+| move the view of the user | `look`, `walk` |
+| read what they attached in the chat | `read_attachment`: pictures, PDF pages, office files, text |
+
+A plan or a sketch that is attached: read its dimensions first, write them down, then make the
+building. When none is written, take a door (0.9 m) as the scale, and say so.
+
+Leave the view as you found it: nothing cut, nothing hidden, unless it was asked.
 
 ## Furnish
 
@@ -54,6 +75,8 @@ An error is an instruction: "the window at 4.35 does not fit in 5.00 m" tells wh
 
 ## Light and pictures
 
+- `surroundings` with `lamps_in_rooms` lights the whole building: as many lamps as a room
+  needs, warm in bedrooms, neutral in kitchens. Adjust some with `change_object` after.
 - **Hours** (solar time): 9 to 10 or 15 to 16 for form, 18.5 to 19.5 for warmth, 21.5 to 22
   for lamps inside against a blue sky. Noon is flat. The sun comes from the south in the
   north of the world, and from the north in the south: light the side that is shown.

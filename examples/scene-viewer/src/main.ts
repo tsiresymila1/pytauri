@@ -54,6 +54,19 @@ async function start() {
   const app = new App(viewer);
 
   const run = (task: () => Promise<void>) => void task().catch((e) => status(String(e)));
+  let opening = false;
+  /** One building at a time. Something moves on the screen until it is there. */
+  const opens = (task: () => Promise<void>) => {
+    if (opening) return;
+    opening = true;
+    document.body.classList.add("opening");
+    run(() =>
+      task().finally(() => {
+        opening = false;
+        document.body.classList.remove("opening");
+      }),
+    );
+  };
   const show = async (scene: OpenScene) => {
     await app.show(scene, convertFileSrc(scene.path));
     await getCurrentWindow().setTitle(byId("title").textContent!);
@@ -62,7 +75,7 @@ async function start() {
     status("Reading the file in Python…");
     await show(await api.sceneOpen({ path, max_faces: MAX_FACES }));
   };
-  const openPath = (path: string) => run(() => openFile(path));
+  const openPath = (path: string) => opens(() => openFile(path));
   const ask = () =>
     run(async () => {
       const filters = [{ name: "Building or 3D model", extensions: FORMATS }];
@@ -72,7 +85,7 @@ async function start() {
   const house = async () => show(await api.sceneSample());
 
   const fromArchicad = () =>
-    run(async () => {
+    opens(async () => {
       status("ArchiCAD is saving its project… this may take a minute.");
       await show(await api.sceneFromArchicad());
     });
@@ -92,8 +105,8 @@ async function start() {
     save: saveAs,
     file: ask,
     archicad: fromArchicad,
-    house: () => run(house),
-    city: () => run(async () => show(await api.sceneDemo())),
+    house: () => opens(house),
+    city: () => opens(async () => show(await api.sceneDemo())),
   });
   connect(
     app,
@@ -108,8 +121,21 @@ async function start() {
   byId("examples").onclick = () => popUp(examples);
   app.toolbox.onMenu = (e) => void popUp(menuAt(app, e));
   if (IS_MAC) await setAppMenu("Scene Viewer", menus);
-  await listenToDrops(openPath);
-  await letAgentsIn(app, openFile);
+  await listenToDrops(
+    (at) => byId("chat").classList.toggle("over", Boolean(at?.closest("#chat"))),
+    (paths, at) => {
+      // a building is opened, unless it is given to the agent
+      const model = FORMATS.some((end) => paths[0].toLowerCase().endsWith(`.${end}`));
+      if (at?.closest("#chat") || (app.chat.open && !model)) app.chat.attach(paths);
+      else openPath(paths[0]);
+    },
+  );
+  await letAgentsIn(app, {
+    file: openFile,
+    archicad: async () => show(await api.sceneFromArchicad()),
+    house,
+    city: async () => show(await api.sceneDemo()),
+  });
   splash.step("Reading the building in Python…", 0.7);
   await house();
   splash.step("Drawing it…", 0.95);

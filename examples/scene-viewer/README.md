@@ -73,14 +73,40 @@ you added around it stays. It needs the free
 [Tapir](https://github.com/ENZYME-APD/tapir-archicad-automation) add-on, which saves the
 project as IFC; the project itself is not changed.
 
+A project without zones has no rooms in its IFC. They are then measured between the walls, with
+the texts of the plans as names: *SALON* and *CUISINE* in one open space are parted at the
+narrowest passage. Balconies and terraces are measured on their slab, when a text names them.
+
 ## With an AI agent
+
+### In the app
+
+The *Agent* panel is a chat with **Claude Code**, **Codex** or **OpenCode**: the one that is
+installed on your computer, with your account and its models.
+
+- the answer comes as it is written, with each step and the pictures that the agent takes. Click
+  on one to enlarge or save it
+- attach files of any type, with the paper clip, by dropping them or by pasting: the agent reads
+  pictures, PDF, Word, Excel, PowerPoint, OpenDocument and text files, and opens 3D models
+- `/` lists the skills that you installed for this agent, `@` the parts of the building. What is
+  selected in the view is told too: "make this wall taller"
+- Escape or the square stops it. What you write meanwhile is sent after
+- conversations are kept, and go on where they stopped
+
+The skill and the MCP server of the app are given for the time of the chat: there is nothing to
+install, and the settings of the agent do not change. It gets the tools of the app and nothing
+else: no terminal, none of your other MCP servers, and no files besides those that you attach,
+those of your skills, and those that these tools open and save. A skill that needs a terminal
+does not work here.
+
+### From the agent
 
 The app has an MCP server: an agent such as Claude Code describes a building, the app makes it
 as a real IFC file and sends back pictures, the agent corrects it, furnishes it, lights it, and
 saves photos, films or a PDF. You see everything in the window, and can undo it.
 
 ```bash
-uv sync --extra agent
+uv sync
 npm run build -- --outDir src-python/scene_viewer/frontend --emptyOutDir
 claude    # in this folder: .mcp.json has the server. It opens the app when needed
 ```
@@ -88,9 +114,13 @@ claude    # in this folder: .mcp.json has the server. It opens the app when need
 > Make a house of 120 m2 on two storeys for a family of four near Lyon, with a terrace to the
 > south. Furnish the living room, and give me three photos and the plans.
 
-From another folder: `claude mcp add scene-viewer -- uv --directory <this folder> run --extra
-agent scene-viewer-mcp`. The skill [`scene-viewer`](../../skills/scene-viewer/SKILL.md) teaches
+From another folder: `claude mcp add scene-viewer -- uv --directory <this folder> run
+scene-viewer-mcp`. The skill [`scene-viewer`](../../skills/scene-viewer/SKILL.md) teaches
 an agent how to work with it, and what makes a good plan and a good picture.
+
+Its 39 tools do what you can do with the mouse: make and change buildings, furnish, paint, light,
+cut, hide, select, measure, walk, take pictures from all sides, record, save photos, films, PDF
+and quantities. `uv run python e2e/tools.py` uses them all on the real app.
 
 The app only listens on this computer, and wants a secret that is new each time it starts, in a
 file that only you can read.

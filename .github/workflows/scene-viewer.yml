@@ -41,7 +41,7 @@ jobs:
       - name: Build
         run: |
           npm ci
-          uv sync --extra agent
+          uv sync
           uv run --with pytest pytest tests -q
           uv run pytauri-next build -b "${{ matrix.bundles }}"
           find target/bundle -maxdepth 2

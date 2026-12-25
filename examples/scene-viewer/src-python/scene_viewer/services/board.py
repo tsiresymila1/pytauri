@@ -140,7 +140,14 @@ def _tables(paper: _Paper, building: Building) -> None:
         (r.name, r.storey, f"{r.area:.1f}", f"{r.height:.2f}") for r in building.rooms
     ]
     if rooms:
-        rooms.append(("Total", "", f"{sum(r.area for r in building.rooms):.1f}", ""))
+        rooms.append(
+            (
+                "Total",
+                "",
+                f"{sum(r.area for r in building.rooms if not r.outside):.1f}",
+                "",
+            )
+        )
         _table(
             paper,
             "Rooms",

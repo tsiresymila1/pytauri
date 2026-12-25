@@ -149,6 +149,16 @@ export class Editing {
     });
   }
 
+  /** Another one in its place, as when it is made of something else. */
+  async replace(object: Placed, other: Placed) {
+    await this.objects.prepare(other.kind);
+    const swap = (a: Placed, b: Placed) => {
+      this.objects.set(this.objects.all.map((o) => (o === a ? b : o)));
+      if (a === this.chosen) this.choose(null);
+    };
+    this.history.do({ apply: () => swap(object, other), revert: () => swap(other, object) });
+  }
+
   removeAll(objects: Placed[]) {
     const gone = new Set(objects);
     this.history.do({

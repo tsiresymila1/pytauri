@@ -29,6 +29,13 @@ export type Name3 = string;
 export type Storey2 = string;
 export type Area1 = number;
 export type Height = number;
+export type Perimeter = number;
+export type Length = number;
+export type Width = number;
+export type At = [unknown, unknown, unknown] | null;
+export type Outside = boolean;
+export type Lights = [unknown, unknown, unknown][];
+export type Measured = boolean;
 export type Rooms = Room[];
 export type Name4 = string;
 export type Latitude = number;
@@ -60,10 +67,54 @@ export type Altitude = number;
 export type Positions = SunPosition[];
 export type Sunrise = number | null;
 export type Sunset = number | null;
-export type Fps = number;
+export type Id2 = string;
+export type Name7 = string;
+export type Installed = boolean;
+export type Login = string;
+export type RootModelListAssistantOut = AssistantOut[];
+export type Assistant = string;
+export type SignedIn = boolean;
+export type Plan = string;
+export type Id3 = string;
+export type Name8 = string;
+export type Group = string;
+export type Usual = boolean;
+export type Models = Model[];
+export type Name9 = string;
+export type Description = string;
 export type Path4 = string;
+export type Skills = Skill[];
+export type Assistant1 = string;
+export type Text = string;
+export type Session = string | null;
+export type Model1 = string | null;
+export type Files = string[];
+export type JavaScriptChannelIdSaid = string;
+export type Paths = string[];
+export type Path5 = string;
+export type Name10 = string;
+export type Size = number;
+export type Kind2 = "image" | "pdf" | "model" | "document" | "text" | "other";
+export type Pages = number;
+export type Preview = string;
+export type RootModelListAttachment = Attachment[];
+export type Id4 = string;
+export type Title = string;
+export type Assistant2 = string;
+export type Session1 = string | null;
+export type Said = {
+  [k: string]: unknown;
+}[];
+export type Id5 = string;
+export type Title1 = string;
+export type Assistant3 = string;
+export type When = string;
+export type RootModelListLine = Line[];
+export type Id6 = string;
+export type Fps = number;
+export type Path6 = string;
 export type Source2 = string;
-export type Kind2 = string;
+export type Kind3 = string;
 /**
  * @minItems 3
  * @maxItems 3
@@ -74,7 +125,7 @@ export type Turn = number;
  * @minItems 3
  * @maxItems 3
  */
-export type Size = [unknown, unknown, unknown];
+export type Size1 = [unknown, unknown, unknown];
 export type Power = number;
 export type Warmth = number;
 export type Way = [unknown, unknown, unknown][];
@@ -95,7 +146,7 @@ export type Turn1 = number;
  * @minItems 3
  * @maxItems 3
  */
-export type Size1 = [unknown, unknown, unknown];
+export type Size2 = [unknown, unknown, unknown];
 export type Reshaped = Reshaped1[];
 /**
  * @minItems 3
@@ -110,9 +161,9 @@ export type Target = [unknown, unknown, unknown];
 export type Hour1 = number;
 export type Seconds = number;
 export type Views = View[];
-export type Kind3 = string;
+export type Kind4 = string;
 export type Strength = number;
-export type Path5 = string;
+export type Path7 = string;
 export type Source3 = string;
 export type Source4 = string;
 
@@ -167,6 +218,46 @@ export interface Commands {
   sun_day: {
     input: SunIn;
     output: SunDay;
+  };
+  chat_assistants: {
+    input: void | undefined;
+    output: RootModelListAssistantOut;
+  };
+  chat_card: {
+    input: CardIn;
+    output: Card;
+  };
+  chat_send: {
+    input: ChatIn;
+    output: RootModelNoneType;
+  };
+  chat_attach: {
+    input: FilesIn;
+    output: RootModelListAttachment;
+  };
+  chat_paste: {
+    input: ArrayBuffer;
+    output: Attachment;
+  };
+  chat_keep: {
+    input: Kept;
+    output: RootModelNoneType;
+  };
+  chat_talks: {
+    input: void | undefined;
+    output: RootModelListLine;
+  };
+  chat_talk: {
+    input: TalkIn;
+    output: Kept;
+  };
+  chat_forget: {
+    input: TalkIn;
+    output: RootModelNoneType;
+  };
+  chat_stop: {
+    input: void | undefined;
+    output: RootModelNoneType;
   };
   export_begin: {
     input: ExportIn;
@@ -244,6 +335,13 @@ export interface Room {
   storey: Storey2;
   area: Area1;
   height: Height;
+  perimeter?: Perimeter;
+  length?: Length;
+  width?: Width;
+  at?: At;
+  outside?: Outside;
+  lights?: Lights;
+  measured?: Measured;
   [k: string]: unknown;
 }
 export interface Site {
@@ -311,18 +409,94 @@ export interface SunPosition {
   altitude: Altitude;
   [k: string]: unknown;
 }
+export interface AssistantOut {
+  id: Id2;
+  name: Name7;
+  installed: Installed;
+  login: Login;
+  [k: string]: unknown;
+}
+export interface CardIn {
+  assistant: Assistant;
+  [k: string]: unknown;
+}
+export interface Card {
+  signed_in?: SignedIn;
+  plan?: Plan;
+  models?: Models;
+  skills?: Skills;
+  [k: string]: unknown;
+}
+export interface Model {
+  id: Id3;
+  name: Name8;
+  group?: Group;
+  usual?: Usual;
+  [k: string]: unknown;
+}
+export interface Skill {
+  name: Name9;
+  description?: Description;
+  path?: Path4;
+  [k: string]: unknown;
+}
+export interface ChatIn {
+  assistant: Assistant1;
+  text: Text;
+  session?: Session;
+  model?: Model1;
+  skill?: Skill | null;
+  files?: Files;
+  channel: JavaScriptChannelIdSaid;
+  [k: string]: unknown;
+}
+export interface FilesIn {
+  paths: Paths;
+  [k: string]: unknown;
+}
+export interface Attachment {
+  path: Path5;
+  name: Name10;
+  size: Size;
+  kind: Kind2;
+  pages?: Pages;
+  preview?: Preview;
+  [k: string]: unknown;
+}
+export interface Kept {
+  id: Id4;
+  title: Title;
+  assistant: Assistant2;
+  session?: Session1;
+  said?: Said;
+  [k: string]: unknown;
+}
+/**
+ * In the list.
+ */
+export interface Line {
+  id: Id5;
+  title: Title1;
+  assistant: Assistant3;
+  when: When;
+  [k: string]: unknown;
+}
+export interface TalkIn {
+  id: Id6;
+  [k: string]: unknown;
+}
 export interface ExportIn {
   fps?: Fps;
   [k: string]: unknown;
 }
 export interface KeepIn {
-  path: Path4;
+  path: Path6;
   [k: string]: unknown;
 }
 export interface SaveAsIn {
   source: Source2;
   project: Project;
-  path: Path5;
+  path: Path7;
   [k: string]: unknown;
 }
 export interface Project {
@@ -335,10 +509,10 @@ export interface Project {
   [k: string]: unknown;
 }
 export interface PlacedObject {
-  kind: Kind2;
+  kind: Kind3;
   position: Position;
   turn: Turn;
-  size?: Size;
+  size?: Size1;
   power?: Power;
   warmth?: Warmth;
   way?: Way;
@@ -354,7 +528,7 @@ export interface Reshaped1 {
   guid: Guid3;
   move: Move;
   turn: Turn1;
-  size: Size1;
+  size: Size2;
   [k: string]: unknown;
 }
 export interface View {
@@ -365,7 +539,7 @@ export interface View {
   [k: string]: unknown;
 }
 export interface Weather {
-  kind?: Kind3;
+  kind?: Kind4;
   strength?: Strength;
   [k: string]: unknown;
 }

@@ -40,14 +40,16 @@ body {
   user-select: none;
 }
 .text,
-input {
+input,
+textarea {
   -webkit-user-select: text;
   user-select: text;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }

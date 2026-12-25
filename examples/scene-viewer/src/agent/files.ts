@@ -7,12 +7,24 @@ import { toPage, type Triple } from "./units";
 type View = { from: Triple; to: Triple; hour?: number; seconds?: number };
 type Film = { path: string; views: View[]; fps?: number; width?: number; height?: number };
 
-export const files = (app: App, open: (path: string) => Promise<void>) => ({
+export type Openers = {
+  file(path: string): Promise<void>;
+  archicad(): Promise<void>;
+  house(): Promise<void>;
+  city(): Promise<void>;
+};
+
+export const files = (app: App, open: Openers) => ({
   source: () => app.source,
 
   open_file: async ({ path }: { path: string }) => {
-    await open(path);
+    await open.file(path);
     return `${app.building?.elements.length ?? 0} elements`;
+  },
+
+  open_other: async ({ what }: { what: "archicad" | "house" | "city" }) => {
+    await open[what]();
+    return `${app.building?.name ?? what}: ${app.building?.elements.length ?? 0} elements`;
   },
 
   save_photo: ({ path, width, height }: { path: string; width?: number; height?: number }) =>

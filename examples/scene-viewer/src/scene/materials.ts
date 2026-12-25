@@ -31,6 +31,11 @@ const ROUGHNESS: Record<string, number> = {
   tiles: 0.8,
   metal: 0.35,
   paint: 0.7,
+  marble: 0.2,
+  granite: 0.35,
+  parquet: 0.5,
+  slate: 0.6,
+  fabric: 1,
 };
 
 /** For what is not an element of the building: always shown, never blue. */

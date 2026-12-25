@@ -16,10 +16,11 @@ A viewer and a workshop for architects, made with Python and WebGPU.
 - Weather, night, sun study; visits on foot; a street with neighbours and passers-by
 - Photos up to 4K, films, and a presentation board: a PDF with plans, elevations and a section
   at a true scale, and the quantities
+- A chat with the **AI agent** of your computer (Claude Code, Codex or OpenCode), which makes,
+  furnishes and pictures buildings in the window
 
 Not signed: on macOS, right-click the app and choose *Open* the first time; on Windows, *More
 info* then *Run anyway*. Linux needs WebKitGTK 4.1.
 
-Two things are only in the [source](https://github.com/tsiresymila1/pytauri/tree/main/examples/scene-viewer):
-the server for **AI agents**, and the reader of **Datasmith** files, whose decompressor is under
-the GPLv3.
+One thing is only in the [source](https://github.com/tsiresymila1/pytauri/tree/main/examples/scene-viewer):
+the reader of **Datasmith** files, whose decompressor is under the GPLv3.

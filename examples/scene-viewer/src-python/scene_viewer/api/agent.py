@@ -12,6 +12,7 @@ from scene_viewer.agent.place import FILE
 from scene_viewer.agent.workshop import Workshop
 from scene_viewer.api.scene import data_dir
 from scene_viewer.registry import commands
+from scene_viewer.services import convert
 
 PATIENCE = 1800  # seconds: a long film
 
@@ -56,6 +57,9 @@ def start(app_handle: AppHandle) -> None:
             return workshop.read(page("source", {}))
         if tool == "change_building":
             return show(workshop.change(page("source", {}), arguments["changes"]))
+        if tool == "properties":
+            groups = convert.properties(Path(page("source", {})), arguments["guid"])
+            return {group.name: group.values for group in groups}
         return page(tool, arguments)
 
     Door(data_dir(app_handle) / FILE, answer).open()

@@ -4,6 +4,7 @@ import { describe, fileName, groundLevel } from "./describe";
 import { Editing } from "./editing";
 import { Painting } from "./painting";
 import { BoardButton } from "./panels/boardButton";
+import { Chat } from "./chat/chat";
 import { DetailsPanel } from "./panels/detailsPanel";
 import { LookPanel } from "./panels/lookPanel";
 import { MaterialsPanel } from "./panels/materialsPanel";
@@ -25,7 +26,9 @@ import { Objects } from "./scene/objects";
 import { Painter } from "./scene/painter";
 import { Picker } from "./scene/picker";
 import { placed } from "./scene/placed";
+import { lampsOf } from "./scene/lighting";
 import { lampPlaces } from "./scene/rooms";
+import { isLamp } from "./scene/shapes";
 import { Shaper } from "./scene/shaper";
 import { neighbourhood } from "./scene/streets";
 import type { Viewer } from "./scene/viewer";
@@ -72,6 +75,8 @@ export class App {
   readonly film: FilmDock;
   readonly weather: WeatherPanel;
   readonly project: Project;
+  readonly measures: Measures;
+  readonly chat: Chat;
   building: Building | null = null;
   /** The file that is open. */
   source = "";
@@ -108,6 +113,7 @@ export class App {
     this.walk = new WalkButton(viewer);
     new LookPanel(viewer, () => this.objects.update());
     new PosePanel(this.editing);
+    this.chat = new Chat(this.selection, () => this.building);
     this.layout = new Layout(viewer, this.tabs);
     const { objects, painter, shaper, visibility, path, weather } = this;
     this.parts = { objects, painter, shaper, visibility, path, weather, guids: [] };
@@ -115,7 +121,7 @@ export class App {
 
     const select = new SelectTool(this.picker, this.selection, this.editing, this.gizmo);
     new Grip(viewer, this.picker);
-    const measures = new Measures(this.picker, byId<SVGSVGElement>("measures"));
+    const measures = (this.measures = new Measures(this.picker, byId<SVGSVGElement>("measures")));
     const paint = new PaintTool(this.picker, this.painter, this.painting);
     this.place = new PlaceTool(this.picker, this.objects, this.editing);
     this.brush = new BrushTool(viewer, this.picker, this.objects, this.editing);
@@ -159,12 +165,12 @@ export class App {
       viewer.states.select(elements.map((e) => e.id));
       viewer.redraw();
       this.editing.chooseElements(elements);
-      if (elements.length) this.tabs.open("details");
+      if (elements.length) this.tell();
     });
     let chosen: unknown = null;
     this.editing.onChange(() => {
       const { object } = this.editing;
-      if (object && object !== chosen) this.tabs.open("details");
+      if (object && object !== chosen) this.tell();
       chosen = object;
     });
     this.editing.history.onChange = () => {
@@ -175,6 +181,11 @@ export class App {
     this.film.onOpen = this.presentation.onChange = () => this.layout.update();
     this.weather.onChange = () => this.project.touch();
     this.visibility.onChange(() => this.project.touch());
+  }
+
+  /** What was chosen. In the chat, one chooses to speak about it. */
+  private tell() {
+    if (this.tabs.current !== "chat") this.tabs.open("details");
   }
 
   /** The tool in the hand changed. */
@@ -221,7 +232,7 @@ export class App {
     status("");
     await this.project.open(scene.source).catch((e) => status(String(e)));
     this.film.refresh();
-    this.objects.settled();
+    if (this.shaper.all.size) this.objects.settled(); // otherwise the walls are where they were
     this.layout.update();
   }
 
@@ -253,14 +264,22 @@ export class App {
     status("A street, neighbours and passers-by. One undo takes them all away.");
   }
 
-  /** A lamp under the ceiling of each room. */
+  /** Lamps in each room, for its size and its use; none twice. */
   async lightRooms() {
+    const known = lampsOf(this.building?.rooms ?? []);
     const floors = this.building?.storeys.map((s) => s.elevation) ?? [];
     const { box } = this.viewer;
-    const places = lampPlaces(this.viewer, floors.length ? floors : [box.min.y]);
-    if (!places.length) return status("No closed room was found.");
-    await this.editing.addAll(places.map((position) => placed("lamp:bulb", { position })));
-    status(`${places.length} rooms have a lamp. They show at night: see Sky.`);
+    // without a list of rooms: wherever the walls close
+    const found = () =>
+      lampPlaces(this.viewer, floors.length ? floors : [box.min.y]).map((position) =>
+        placed("lamp:bulb", { position }),
+      );
+    const lamps = (known.length ? known : found()).filter(({ position }) =>
+      this.objects.all.every((o) => !isLamp(o.kind) || o.position.distanceTo(position) > 0.5),
+    );
+    if (!lamps.length) return status("No other room to light was found.");
+    await this.editing.addAll(lamps);
+    status(`${lamps.length} lamps. They show at night: see Sky.`);
   }
 
   /** A double click: on foot, go there; otherwise come closer. On nothing: the window grows. */

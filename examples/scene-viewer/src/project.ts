@@ -131,12 +131,10 @@ export class Project {
           }),
         ),
     );
-    parts.painter.set(new Map(paints.map((p) => [`${p.material}\n${p.guid}`, p.finish])));
+    parts.painter.set(parts.painter.known(paints));
     const ids = new Map(parts.guids.map((guid, id) => [guid, id]));
-    parts.visibility.show(
-      hidden.flatMap((guid) => ids.get(guid) ?? []),
-      false,
-    );
+    const gone = hidden.flatMap((guid) => ids.get(guid) ?? []);
+    if (gone.length) parts.visibility.show(gone, false);
     parts.weather.set((weather?.kind ?? "clear") as Kind, weather?.strength ?? 0.6);
     parts.path.restore(
       views.map(({ position, target, hour, seconds = 4 }) => ({

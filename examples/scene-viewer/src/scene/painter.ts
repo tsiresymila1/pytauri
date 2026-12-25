@@ -78,6 +78,28 @@ export class Painter {
     this.viewer.redrawAll();
   }
 
+  /** What was kept, for the materials of the file as they are now. When one has another name,
+   * the paint goes on the element, but not on its glass. */
+  known(paints: { material: string; guid: string; finish: string }[]) {
+    const now = new Map<string, string[]>();
+    for (const material of this.materials)
+      for (const { guid } of this.everywhere(material))
+        now.set(guid, [...(now.get(guid) ?? []), material]);
+    const found = new Map<string, string>();
+    // those whose name is right come last: they win
+    const right = ({ guid, material }: Part) => now.get(guid)?.includes(material) ?? false;
+    for (const paint of [...paints].sort((a, b) => Number(right(a)) - Number(right(b)))) {
+      const { guid, material, finish } = paint;
+      const parts = right(paint)
+        ? [material]
+        : (now.get(guid) ?? []).filter(
+            (m) => m.startsWith("glass") === material.startsWith("glass"),
+          );
+      for (const part of parts) found.set(keyOf({ material: part, guid }), finish);
+    }
+    return found;
+  }
+
   /** `all`, with these parts painted too; `null`: as in the file. */
   with(parts: Part[], finish: Finish | null): ReadonlyMap<string, string> {
     const next = new Map(this.finishes);

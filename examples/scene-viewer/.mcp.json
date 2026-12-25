@@ -2,7 +2,7 @@
   "mcpServers": {
     "scene-viewer": {
       "command": "uv",
-      "args": ["run", "--extra", "agent", "scene-viewer-mcp"]
+      "args": ["run", "scene-viewer-mcp"]
     }
   }
 }

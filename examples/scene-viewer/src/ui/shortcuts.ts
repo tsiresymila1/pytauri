@@ -8,7 +8,8 @@ const OF_A_BROWSER = ["mod+r", "mod+shift+r", "f5", "mod+p", "mod+f", "mod+g", "
 const ZOOM = ["mod++", "mod+-", "mod+=", "mod+0"];
 
 const isField = (target: EventTarget | null) =>
-  target instanceof HTMLElement && target.matches("input:not([type=range], [type=checkbox])");
+  target instanceof HTMLElement &&
+  target.matches("input:not([type=range], [type=checkbox]), textarea");
 
 function keysOfEvent(e: KeyboardEvent) {
   const key = e.key === "Delete" ? "backspace" : e.key.toLowerCase();

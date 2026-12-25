@@ -23,7 +23,14 @@ class Room(BaseModel):
     name: str
     storey: str
     area: float
-    height: float
+    height: float  # 0: only the sky is above
+    perimeter: float = 0
+    length: float = 0  # and `width`: of the smallest rectangle around it
+    width: float = 0
+    at: tuple[float, float, float] | None = None  # in it, on its floor
+    outside: bool = False  # a balcony, a terrace: not in the total
+    lights: list[tuple[float, float, float]] = []  # where lamps go, under its ceiling
+    measured: bool = False  # from the walls: the file does not list its rooms
 
 
 class Site(BaseModel):

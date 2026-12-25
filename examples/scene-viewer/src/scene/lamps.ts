@@ -16,10 +16,14 @@ import {
   vec3,
 } from "three/tsl";
 
-const MOST = 64;
+const MOST = 128;
 const SIDE = 40; // pieces of the space, along each side
 const FAR = 30; // metres: where a room without a wall ends
-const SKIN = 0.12; // metres: the face of a wall is still in the room
+const SKIN = 0.04; // metres: the face of a wall is in the room, not the back of a thin one
+const THIN = 0.03; // metres: the same for a ceiling, that may be a roof
+const SOFT = 1.4; // metres: where the room goes on, its light fades
+const SAME = 0.08; // metres: rays that stop together met a wall
+const GLOBE = 0.22; // a shade around the bulb: it does not burn the ceiling beside it
 const SPOT = 0.72; // cosine of the angle of a spot
 
 export type Lamp = {
@@ -36,16 +40,27 @@ export class Lamps {
   private readonly colors = vectors();
   private readonly lows = vectors();
   private readonly highs = vectors();
-  /** For each piece of the space, the four lamps that light it most: 0, or a number from 1. */
-  private readonly near = new THREE.Data3DTexture(new Uint8Array(SIDE ** 3 * 4), SIDE, SIDE, SIDE);
+  /** On each side, over how many metres the light ends: at once on a wall. */
+  private readonly softLows = vectors();
+  private readonly softHighs = vectors();
+  private rooms: THREE.Box3[] = [];
+  /** For each piece of the space, the eight lamps that light it most, four in each: 0, or a
+   * number from 1. */
+  private readonly near = [0, 1].map(
+    () => new THREE.Data3DTexture(new Uint8Array(SIDE ** 3 * 4), SIDE, SIDE, SIDE),
+  );
   private readonly corner = uniform(new THREE.Vector3());
   private readonly size = uniform(new THREE.Vector3(1, 1, 1));
 
   /** `room`: how far the walls are, from a point. */
-  set(lamps: Lamp[], room: (from: THREE.Vector3) => THREE.Box3) {
+  set(lamps: Lamp[], room: (from: THREE.Vector3) => Around) {
     const kept = lamps.slice(0, MOST);
     const rooms = kept.map(({ position, power, warmth, spot }, i) => {
-      const box = room(position).expandByScalar(SKIN);
+      const { box: walls, low, high } = room(position);
+      const box = walls.expandByScalar(SKIN);
+      this.softLows.array![i] = new THREE.Vector4(...low.toArray(), 0);
+      this.softHighs.array![i] = new THREE.Vector4(...high.toArray(), 0);
+      box.max.y += THIN - SKIN; // or it lights the tiles from above
       const { r, g, b } = colorOf(warmth);
       this.places.array![i] = new THREE.Vector4(...position.toArray(), Number(spot));
       this.colors.array![i] = new THREE.Vector4(r, g, b, 0).multiplyScalar(power * 11);
@@ -53,7 +68,19 @@ export class Lamps {
       this.highs.array![i] = new THREE.Vector4(...box.max.toArray(), 0);
       return box;
     });
+    this.rooms = rooms;
     this.sort(kept, rooms);
+  }
+
+  /** How much this point is in a room that is lit: 0 outside, 1 from a metre of its walls. */
+  around({ x, y, z }: THREE.Vector3): number {
+    let most = 0;
+    for (const { min, max } of this.rooms) {
+      if (max.x - min.x > FAR || max.z - min.z > FAR) continue; // not a room
+      const deep = Math.min(x - min.x, max.x - x, y - min.y, max.y - y, z - min.z, max.z - z);
+      most = Math.max(most, Math.min(1, deep));
+    }
+    return most;
   }
 
   /** For the shaders: the light that comes to this point from the lamps. */
@@ -62,15 +89,19 @@ export class Lamps {
     const place = positionWorld.sub(this.corner).div(this.size);
     const within = place.greaterThan(0).all().and(place.lessThan(1).all());
     If(within, () => {
-      const near = texture3D(this.near)
-        .load(ivec3(place.mul(SIDE)))
-        .mul(255)
-        .add(0.5)
-        .toVar();
-      for (const own of [near.x, near.y, near.z, near.w])
+      const at = ivec3(place.mul(SIDE));
+      const [first, second] = this.near.map((map) =>
+        texture3D(map).load(at).mul(255).add(0.5).toVar(),
+      );
+      const add = (own: THREE.Node<"float">) =>
         If(own.greaterThan(1), () => {
           sum.addAssign(this.from(int(own).sub(1)));
         });
+      for (const own of [first.x, first.y, first.z, first.w]) add(own);
+      // most places have no more than four
+      If(second.x.greaterThan(1), () => {
+        for (const own of [second.x, second.y, second.z, second.w]) add(own);
+      });
     });
     return sum.div(Math.PI);
   });
@@ -81,20 +112,30 @@ export class Lamps {
     const high = this.highs.element(lamp).xyz;
     const inside = positionWorld.greaterThan(low).all().and(positionWorld.lessThan(high).all());
     const place = this.places.element(lamp);
+    const fromLow = positionWorld.sub(low).div(this.softLows.element(lamp).xyz).clamp(0, 1);
+    const fromHigh = high.sub(positionWorld).div(this.softHighs.element(lamp).xyz).clamp(0, 1);
+    const fade = fromLow.mul(fromHigh);
     const way = place.xyz.sub(positionWorld);
     const distance = way.length();
     const towards = way.div(distance);
-    const facing = normalWorld.dot(towards).max(0);
+    // a roof seen from above has ribs that look aside: a lamp under it does not light them
+    const behind = normalWorld.y.greaterThan(0.05).and(towards.y.lessThan(0));
+    const facing = behind.select(0, normalWorld.dot(towards).max(0));
     const cone = place.w.greaterThan(0.5).select(smoothstep(SPOT, SPOT + 0.14, towards.y), 1);
-    const strength = facing.mul(cone).div(distance.mul(distance).add(0.06));
+    const strength = facing
+      .mul(cone)
+      .mul(fade.x)
+      .mul(fade.y)
+      .mul(fade.z)
+      .div(distance.mul(distance).add(GLOBE));
     return this.colors.element(lamp).xyz.mul(inside.select(strength, 0));
   }
 
   /** Which lamps matter where. */
   private sort(lamps: Lamp[], rooms: THREE.Box3[]) {
-    const data = this.near.image.data as Uint8Array;
-    data.fill(0);
-    this.near.needsUpdate = true;
+    const maps = this.near.map((map) => map.image.data as Uint8Array);
+    for (const map of this.near) (map.image.data as Uint8Array).fill(0);
+    for (const map of this.near) map.needsUpdate = true;
     if (!lamps.length) return;
     const all = new THREE.Box3();
     for (const box of rooms) all.union(box);
@@ -114,7 +155,7 @@ export class Lamps {
           : [],
       );
       here.sort((a, b) => b.light - a.light);
-      here.slice(0, 4).forEach(({ lamp }, k) => (data[i * 4 + k] = lamp + 1));
+      here.slice(0, 8).forEach(({ lamp }, k) => (maps[k >> 2][i * 4 + (k & 3)] = lamp + 1));
     }
   }
 }
@@ -136,8 +177,11 @@ export function colorOf(kelvin: number) {
   return color.lerp(new THREE.Color(1, 1, 1), 0.3); // the eye gets used to it
 }
 
-/** The box around a point: how far things are, in the six directions. */
-export function roomAround(from: THREE.Vector3, triangles: Triangles): THREE.Box3 {
+/** Around a lamp: its room, and over how many metres its light ends on each side. */
+export type Around = { box: THREE.Box3; low: THREE.Vector3; high: THREE.Vector3 };
+
+/** How far things are from a point, in the six directions. */
+export function roomAround(from: THREE.Vector3, triangles: Triangles): Around {
   const reach = (x: number, y: number, z: number) => {
     const way = new THREE.Vector3(x, y, z);
     // several rays: one may leave by a window or meet a lamp shade
@@ -150,12 +194,23 @@ export function roomAround(from: THREE.Vector3, triangles: Triangles): THREE.Box
       other,
       other.clone().negate(),
     ];
-    const distances = starts.map(
-      (start) => triangles.hit(start.add(from), way, FAR)?.distance ?? FAR,
-    );
-    return distances.sort((a, b) => a - b)[2];
+    const distances = starts
+      .map((start) => triangles.hit(start.add(from), way, FAR)?.distance ?? FAR)
+      .sort((a, b) => a - b);
+    const wall = distances[3] - distances[1] < SAME || y !== 0;
+    // the room goes on there: a wall that is met later is as far as it goes
+    return { far: distances[wall ? 2 : 3], soft: wall ? 1e-3 : SOFT };
   };
-  const high = new THREE.Vector3(reach(1, 0, 0), reach(0, 1, 0), reach(0, 0, 1));
-  const low = new THREE.Vector3(reach(-1, 0, 0), reach(0, -1, 0), reach(0, 0, -1));
-  return new THREE.Box3(from.clone().sub(low), from.clone().add(high));
+  const [east, up, south] = [reach(1, 0, 0), reach(0, 1, 0), reach(0, 0, 1)];
+  const [west, down, north] = [reach(-1, 0, 0), reach(0, -1, 0), reach(0, 0, -1)];
+  const vector = (what: "far" | "soft", ...sides: Record<"far" | "soft", number>[]) =>
+    new THREE.Vector3(...(sides.map((s) => s[what]) as [number, number, number]));
+  return {
+    box: new THREE.Box3(
+      from.clone().sub(vector("far", west, down, north)),
+      from.clone().add(vector("far", east, up, south)),
+    ),
+    low: vector("soft", west, down, north),
+    high: vector("soft", east, up, south),
+  };
 }

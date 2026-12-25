@@ -105,10 +105,34 @@ def write_csv(building: Building, path: Path) -> Path:
             volume = "" if row.volume is None else f"{row.volume:.3f}"
             out.writerow([row.kind, row.material, row.count, f"{row.area:.2f}", volume])
         out.writerow([])
-        out.writerow(["Room", "Storey", "Area (m2)", "Height (m)"])
+        out.writerow(
+            [
+                "Room",
+                "Storey",
+                "Area (m2)",
+                "Height (m)",
+                "Length (m)",
+                "Width (m)",
+                "Perimeter (m)",
+            ]
+        )
         for room in building.rooms:
             out.writerow(
-                [room.name, room.storey, f"{room.area:.2f}", f"{room.height:.2f}"]
+                [
+                    room.name,
+                    room.storey,
+                    *(
+                        f"{size:.2f}" if size else ""
+                        for size in (
+                            room.area,
+                            room.height,
+                            room.length,
+                            room.width,
+                            room.perimeter,
+                        )
+                    ),
+                ]
             )
-        out.writerow(["Total", "", f"{sum(r.area for r in building.rooms):.2f}", ""])
+        inside = sum(r.area for r in building.rooms if not r.outside)
+        out.writerow(["Total inside", "", f"{inside:.2f}"])
     return path

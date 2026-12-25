@@ -1,5 +1,12 @@
 // The icons, from lucide.dev (ISC licence): `<button data-icon="ruler">`.
 import {
+  ArrowUp,
+  Check,
+  File,
+  History,
+  Image,
+  Paperclip,
+  Slash,
   Brush,
   createElement,
   Flower2,
@@ -33,6 +40,7 @@ import {
   LampCeiling,
   Lightbulb,
   Maximize,
+  MessageCircle,
   MousePointer2,
   Move,
   Orbit,
@@ -60,6 +68,13 @@ import {
 } from "lucide";
 
 const ICONS = {
+  attach: Paperclip,
+  done: Check,
+  file: File,
+  image: Image,
+  past: History,
+  send: ArrowUp,
+  slash: Slash,
   link: RefreshCcwDot,
   road: Milestone,
   crossing: Grid2x2,
@@ -77,6 +92,7 @@ const ICONS = {
   box: Box,
   bulb: Lightbulb,
   camera: Camera,
+  chat: MessageCircle,
   clear: Sun,
   close: X,
   cloudy: Cloud,

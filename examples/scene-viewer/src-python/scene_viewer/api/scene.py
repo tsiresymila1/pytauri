@@ -8,7 +8,7 @@ from pytauri_wheel import AppHandle, InvokeException, Manager
 from scene_viewer.agent.place import elsewhere
 from scene_viewer.errors import SceneError
 from scene_viewer.registry import commands
-from scene_viewer.services import archicad, convert, demo, project
+from scene_viewer.services import apart, archicad, convert, demo, project
 
 SAMPLE = Path(__file__).parents[1] / "data/house.ifc"
 
@@ -27,7 +27,7 @@ def _cache_dir(app_handle: AppHandle) -> Path:
     return Path(Manager.path(app_handle).app_cache_dir()) / "scenes"
 
 
-# plain `def`: loading and simplifying a mesh blocks, it runs in a worker thread
+# plain `def`: these wait, in a worker thread. The conversion itself is in another process
 @commands.command()
 def scene_open(body: OpenIn, app_handle: AppHandle) -> convert.SceneInfo:
     path = Path(body.path)
@@ -35,7 +35,7 @@ def scene_open(body: OpenIn, app_handle: AppHandle) -> convert.SceneInfo:
         if path.suffix.lower() == project.SUFFIX:
             path, changes = project.open_file(path, data_dir(app_handle) / "opened")
             project.save(data_dir(app_handle) / "projects", str(path), changes)
-        return convert.to_glb(path, _cache_dir(app_handle), body.max_faces)
+        return apart.to_glb(path, _cache_dir(app_handle), body.max_faces)
     except SceneError as e:
         raise InvokeException(str(e)) from None
 
@@ -54,6 +54,6 @@ def scene_demo(app_handle: AppHandle) -> convert.SceneInfo:
 def scene_from_archicad(app_handle: AppHandle) -> convert.SceneInfo:
     try:
         file = archicad.fetch(data_dir(app_handle) / "archicad")
-        return convert.to_glb(file, _cache_dir(app_handle))
+        return apart.to_glb(file, _cache_dir(app_handle))
     except SceneError as e:
         raise InvokeException(str(e)) from None

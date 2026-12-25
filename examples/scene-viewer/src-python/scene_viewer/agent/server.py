@@ -4,17 +4,16 @@ Started by the agent, for example: `claude mcp add scene-viewer -- uv run scene-
 """
 
 import base64
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
+from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
-try:
-    from mcp.server.mcpserver import Image, MCPServer
-    from mcp.server.mcpserver.exceptions import ToolError
-except ImportError:
-    raise SystemExit("the MCP server is an extra: uv sync --extra agent") from None
-
 from scene_viewer.agent.link import AppError, Link
+from scene_viewer.errors import SceneError
+from scene_viewer.services import attachments, skills
 from scene_viewer.services.design import Design
 
 Point = Annotated[
@@ -127,8 +126,11 @@ def read_design() -> dict[str, Any]:
 
 @server.tool()
 def describe() -> dict[str, Any]:
-    """What is open: storeys, rooms and their areas, how many elements of each kind, the
-    box around the building, the sky."""
+    """What is open: storeys, rooms with their area, height, perimeter, length and width, how many elements of each kind, the
+    box around the building, the sky. A room that is
+    `measured` is not in the file: it was found between the walls, and named by the texts of
+    the plan when there are some; `at` is a point on its floor, `outside` a balcony or a
+    terrace. Without rooms at all, the walls do not close: say so, and measure on a plan."""
     return ask("describe")
 
 
@@ -169,17 +171,86 @@ def picture(
     lens: Annotated[
         float | None, Field(description="millimetres; 24 inside, 35 outside")
     ] = None,
-    width: int = 1280,
-    height: int = 800,
+    focus: Annotated[
+        list[str] | None, Field(description="guids: come close to these elements")
+    ] = None,
+    focus_object: Annotated[int | None, Field(description="or to this object")] = None,
+    keep_cut: Annotated[bool, Field(description="stay cut, after `cut`")] = False,
+    width: Annotated[int, Field(ge=64, le=3840)] = 1280,
+    height: Annotated[int, Field(ge=64, le=2160)] = 800,
 ) -> list[Any]:
-    """Look, and return the picture. `plan` with a `storey` cuts the building above its floor.
-    Or give `position` and `target`: for a room, stand in a corner with z 1.6 above the floor.
-    `now` is what the user sees."""
-    if position:
-        ask("look", **{"from": position, "to": target, "lens": lens})
-    elif view != "now" or storey:
-        ask("look", view="plan" if storey else view, storey=storey, lens=lens)
+    """Look, and return the picture; the user sees it too. `plan` with a `storey` cuts the
+    building above its floor. Or give `position` and `target`: for a room, stand in a corner
+    with z 1.6 above the floor. Or come close with `focus`. `now` is what the user sees."""
+    _look(
+        Shot(
+            view=view,
+            storey=storey,
+            position=position,
+            target=target,
+            lens=lens,
+            keep_cut=keep_cut,
+        )
+    )
+    if focus or focus_object is not None:
+        ask("focus", guids=focus, object=focus_object)
     return [_picture(width, height)]
+
+
+class Shot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    view: str = Field(default="now", description="as for `picture`")
+    storey: str | None = None
+    position: Point | None = None
+    target: Point | None = None
+    lens: float | None = None
+    keep_cut: bool = False
+
+
+def _look(shot: Shot) -> None:
+    view = "plan" if shot.storey else shot.view
+    if shot.position:
+        where = {"from": shot.position, "to": shot.target}
+    elif view != "now":
+        where = {"view": view, "storey": shot.storey}
+    else:
+        if shot.lens:
+            ask("style", lens=shot.lens)
+        return
+    ask("look", **where, lens=shot.lens, keep_cut=shot.keep_cut)
+
+
+@server.tool(structured_output=False)
+def pictures(
+    shots: Annotated[list[Shot], Field(min_length=1, max_length=8)],
+    width: Annotated[int, Field(ge=64, le=1920)] = 960,
+    height: Annotated[int, Field(ge=64, le=1200)] = 600,
+) -> list[Any]:
+    """Several pictures at once, to check a building from all sides. The view of the user is
+    then as it was."""
+    ask("view_keep")
+    shown: list[Any] = []
+    try:
+        for shot in shots:
+            _look(shot)
+            name = shot.storey or (str(shot.position) if shot.position else shot.view)
+            shown += [f"{name}:", _picture(width, height)]
+    finally:
+        ask("view_back")
+    return shown
+
+
+@server.tool()
+def look(
+    shot: Shot,
+    focus: list[str] | None = None,
+    focus_object: int | None = None,
+) -> str:
+    """Move the view of the user, without a picture."""
+    _look(shot)
+    if focus or focus_object is not None:
+        ask("focus", guids=focus, object=focus_object)
+    return "done"
 
 
 @server.tool()
@@ -242,7 +313,8 @@ def sky(
 
 @server.tool()
 def surroundings(street: bool = True, lamps_in_rooms: bool = False) -> str:
-    """At once: a street with neighbours, trees and passers-by; a lamp in each closed room."""
+    """At once: a street with neighbours, trees and passers-by; lamps in each room, balcony and
+    covered terrace, for its size and its use. They show at night."""
     done = [ask("street")] if street else []
     if lamps_in_rooms:
         done.append(ask("light_rooms"))
@@ -250,9 +322,218 @@ def surroundings(street: bool = True, lamps_in_rooms: bool = False) -> str:
 
 
 @server.tool()
+def change_object(
+    object_id: int,
+    at: Place | None = None,
+    turn: Annotated[float | None, Field(description="degrees; 0 faces south")] = None,
+    size: float | tuple[float, float, float] | None = None,
+    finish: Annotated[str | None, Field(description="of a shape")] = None,
+    power: float | None = None,
+    warmth: float | None = None,
+    way: Annotated[list[Point] | None, Field(description="[] stops it")] = None,
+) -> Any:
+    """Move, turn, resize, light or send an object that is there, from `objects`. What
+    is left out stays as it is."""
+    if at is not None and len(at) == 2:
+        at = (*at, _height(object_id))
+    return ask(
+        "change_object",
+        id=object_id,
+        at=at,
+        turn=turn,
+        size=size,
+        finish=finish,
+        power=power,
+        warmth=warmth,
+        way=way,
+    )
+
+
+def _height(number: int) -> float:
+    for item in ask("objects"):
+        if item["id"] == number:
+            return item["at"][2]
+    raise ToolError(f"no object {number}")
+
+
+@server.tool()
+def copy(guid: str | None = None, object_id: int | None = None) -> Any:
+    """A copy of an element or of an object, beside it. It is an object: move it with
+    `change_object`."""
+    return ask("copy", guid=guid, object=object_id)
+
+
+@server.tool()
+def restore_elements(guids: list[str]) -> str:
+    """Put elements back where the file has them, with their size."""
+    return ask("restore", guids=guids)
+
+
+@server.tool()
+def show(
+    do: Literal["hide", "show", "only", "all"],
+    guids: list[str] | None = None,
+    kind: Annotated[str | None, Field(description="Roof, Wall, Window...")] = None,
+    storey: str | None = None,
+) -> str:
+    """What is visible. `only` hides the others: to look inside, hide the roof, or show only
+    one storey. `all` brings everything back."""
+    return ask("show", do=do, guids=guids, kind=kind, storey=storey)
+
+
+@server.tool()
+def select(
+    guids: list[str] | None = None,
+    kind: str | None = None,
+    storey: str | None = None,
+    object_id: int | None = None,
+) -> str:
+    """Select, to show the user what you speak about. Nothing given: nothing selected. What
+    the user has selected is in `state`."""
+    return ask("select", guids=guids, kind=kind, storey=storey, object=object_id)
+
+
+@server.tool()
+def cut(
+    below: Annotated[
+        float | None, Field(description="keep what is under this z")
+    ] = None,
+    west_of: Annotated[float | None, Field(description="keep x under this")] = None,
+    north_of: Annotated[float | None, Field(description="keep y over this")] = None,
+    storey: Annotated[str | None, Field(description="cut above its floor")] = None,
+) -> str:
+    """Cut the building open, in metres. Nothing given: whole again. To see the cut, look
+    with `keep_cut`: a section from the south is `north_of` with the view south."""
+    return ask("cut", below=below, west_of=west_of, north_of=north_of, storey=storey)
+
+
+@server.tool()
+def style(
+    lens: Annotated[float | None, Field(ge=8, le=200, description="mm")] = None,
+    exposure: Annotated[float | None, Field(ge=-2, le=2, description="stops")] = None,
+    white_model: Annotated[bool | None, Field(description="as cardboard")] = None,
+    movement: Annotated[bool | None, Field(description="people, cars, trees")] = None,
+) -> str:
+    """How the view is rendered."""
+    return ask(
+        "style",
+        lens=lens,
+        exposure=exposure,
+        white_model=white_model,
+        movement=movement,
+    )
+
+
+@server.tool()
+def state() -> dict[str, Any]:
+    """What the user sees and has selected: camera, look, selection, materials, open panel,
+    recording, whether something can be undone."""
+    return ask("state")
+
+
+@server.tool()
+def properties(guid: str) -> dict[str, Any]:
+    """All that the file says about an element: its property sets and quantities."""
+    return ask("properties", guid=guid)
+
+
+@server.tool()
+def schedule(
+    path: Annotated[str | None, Field(description="absolute, .csv: to save it")] = None,
+) -> Any:
+    """The quantities: how many of each, areas, volumes, and the measures of each room."""
+    return ask("schedule", path=path)
+
+
+@server.tool()
+def measure(
+    start: Point,
+    end: Point,
+) -> str:
+    """The distance between two points, drawn in the view."""
+    return ask("measure", **{"from": start, "to": end})
+
+
+@server.tool()
+def clear_measures() -> str:
+    """Take the measures away from the view."""
+    return ask("measure", clear=True)
+
+
+@server.tool()
+def walk(on: bool = True, to: Point | None = None) -> str:
+    """Visit on foot, at the height of the eyes, with walls that stop. `to`: go to this point
+    of a floor. The user can go on with the arrows."""
+    return ask("walk", on=on, to=to)
+
+
+@server.tool()
+def window(
+    panel: Literal[
+        "details",
+        "chat",
+        "objects",
+        "materials",
+        "sky",
+        "look",
+        "section",
+        "schedule",
+        "none",
+    ]
+    | None = None,
+    full_screen: bool | None = None,
+) -> str:
+    """Open a panel of the app, or show only the building on the whole screen."""
+    return ask("window", panel=panel, full_screen=full_screen)
+
+
+@server.tool()
+def record(
+    path: Annotated[
+        str | None, Field(description="absolute, .mp4: stop, and save it there")
+    ] = None,
+) -> str:
+    """Film what happens in the view, live: call it to start, do things, then call it with a
+    `path`. For a film with a smooth camera, use `save_film`."""
+    return ask("record", path=path)
+
+
+@server.tool()
 def undo() -> str:
     """Undo the last change of objects, finishes or elements."""
     return ask("undo")
+
+
+@server.tool()
+def redo() -> str:
+    """Do again what was undone."""
+    return ask("redo")
+
+
+@server.tool()
+def open_other(
+    what: Annotated[
+        Literal["archicad", "house", "city"],
+        Field(description="the project open in ArchiCAD, or an example"),
+    ],
+) -> str:
+    """Open what is not a file. From ArchiCAD, it takes up to some minutes."""
+    return ask("open_other", what=what)
+
+
+@server.tool(structured_output=False)
+def read_attachment(
+    file: Annotated[str, Field(description="its path, or its name")],
+    page: Annotated[int, Field(ge=1, description="of a PDF; the part of a text")] = 1,
+) -> list[Any]:
+    """Read a file that the user attached in the chat: a picture, a page of a PDF with its
+    words, the text of an office document or of any text file."""
+    try:
+        reading = attachments.read(attachments.from_agent(file), page)
+    except SceneError as e:
+        raise ToolError(str(e)) from None
+    shown = [Image(data=reading.picture, format="jpeg")] if reading.picture else []
+    return [reading.text, *shown]
 
 
 @server.tool()
@@ -290,6 +571,20 @@ def save_film(
     the hour of the next; people and cars that have a way move. It takes a few minutes."""
     sent = [v.model_dump(mode="json", by_alias=True, exclude_none=True) for v in views]
     return ask("save_film", path=path, views=sent, fps=fps, width=width, height=height)
+
+
+@server.tool()
+def read_skill(
+    path: Annotated[
+        str,
+        Field(description="absolute: the SKILL.md of a skill, or a file beside it"),
+    ],
+) -> str:
+    """Read a file of a skill that is installed on this computer, and nothing else."""
+    try:
+        return skills.read(Path(path))
+    except SceneError as e:
+        raise ToolError(str(e)) from None
 
 
 def main() -> None:

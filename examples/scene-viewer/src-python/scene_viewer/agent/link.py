@@ -29,11 +29,13 @@ class Link:
             self._open()
         return self._send(tool, given, PATIENCE)
 
-    def _alive(self) -> bool:
+    def _alive(self, starting: bool = False) -> bool:
         try:
             self._send("source", {}, 8)
         except AppError:
             return True  # it answers, even to complain
+        except TimeoutError:
+            return not starting  # it is busy, with a large building: not another app
         except (OSError, ValueError, KeyError):
             return False
         return True
@@ -50,7 +52,7 @@ class Link:
         end = time.monotonic() + START
         while time.monotonic() < end:
             time.sleep(0.5)
-            if self.file.exists() and self._alive():
+            if self.file.exists() and self._alive(starting=True):
                 return
         raise AppError("the app did not open")
 

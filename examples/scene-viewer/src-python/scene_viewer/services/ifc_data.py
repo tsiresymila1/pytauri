@@ -48,6 +48,31 @@ def material_of(element: Any) -> str:
     return ", ".join(names) or "Not given"
 
 
+def name_of_style(model: Any, name: str) -> str | None:
+    """The name of a surface, as its author gave it: "Parquet - 02". The library only gives
+    the number of its colours in the file: "IfcSurfaceStyleRendering-67297"."""
+    if not name.startswith("Ifc"):
+        return name
+    number = name.rpartition("-")[2]
+    if not number.isdigit():
+        return None
+    try:
+        found = model.by_id(int(number))
+    except RuntimeError:
+        return None
+    if not found.is_a("IfcSurfaceStyle"):
+        found = next(
+            (i for i in model.get_inverse(found) if i.is_a("IfcSurfaceStyle")), None
+        )
+    return (found.Name or None) if found else None
+
+
+def of_a_stair(element: Any) -> bool:
+    """Its strings are members, as those of a facade: they close nothing."""
+    whole = element_util.get_aggregate(element)
+    return whole is not None and whole.is_a("IfcStair")
+
+
 def kind_of(element: Any) -> str:
     return element.is_a().removeprefix("Ifc").removesuffix("StandardCase")
 

@@ -38,17 +38,37 @@ export class SectionPanel {
     );
   }
 
-  reset() {
+  /** Where each cut is. */
+  get values() {
+    const all = [...this.sliders].map(([axis, { value }]) => [axis, Number(value)]);
+    return Object.fromEntries(all) as Record<Axis, number>;
+  }
+
+  set values(values: Record<Axis, number>) {
+    for (const axis of this.sliders.keys()) this.set(axis, values[axis]);
+  }
+
+  /** The whole building, from where one is. */
+  uncut() {
     this.viewer.section.clear();
     for (const slider of this.sliders.values()) slider.value = slider.max;
+  }
+
+  reset() {
+    this.uncut();
     this.viewer.framing.lookAtModel();
     this.viewer.redrawAll();
   }
 
   /** Cut above a floor, seen from above. */
-  plan(elevation: number) {
+  plan(elevation: number, slowly = true) {
     this.set("height", elevation + PLAN);
-    this.viewer.framing.lookFromAbove();
+    this.viewer.framing.lookFromAbove(slowly);
+  }
+
+  /** All the way: nothing is cut. */
+  most(axis: Axis) {
+    return Number(this.sliders.get(axis)!.max);
   }
 
   set(axis: Axis, limit: number) {

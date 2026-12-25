@@ -144,8 +144,15 @@ export class Viewer {
   /** In stops, on top of what the eye does by itself: at night it opens. */
   set exposure(stops: number) {
     this.stops = stops;
-    this.renderer.toneMappingExposure = 0.85 * 2 ** (stops + 1.5 * this.environment.night);
+    this.adapt();
     this.redraw();
+  }
+
+  /** At night the eye opens, but not in a room that is lit. */
+  private adapt() {
+    const { night, lamps } = this.environment;
+    const dark = night && 1.5 * night * (1 - lamps.around(this.camera.position));
+    this.renderer.toneMappingExposure = 0.85 * 2 ** (this.stops + dark);
   }
 
   /** Something changed: draw again. */
@@ -172,6 +179,7 @@ export class Viewer {
   }
 
   render(scale = 1) {
+    this.adapt();
     this.tick();
     this.picture.draw(scale);
   }

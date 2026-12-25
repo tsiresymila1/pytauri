@@ -4,15 +4,21 @@ import type { App } from "../app";
 import * as api from "../client/apiClient";
 import { awake } from "../ui/awake";
 import { status } from "../ui/dom";
-import { files } from "./files";
+import { controlling } from "./controlling";
+import { files, type Openers } from "./files";
 import { furnishing } from "./furnishing";
 import { looking } from "./looking";
 
 type Request = { id: string; tool: string; arguments: Record<string, unknown> };
 type Tool = (given: never) => unknown;
 
-export async function letAgentsIn(app: App, open: (path: string) => Promise<void>) {
-  const tools: Record<string, Tool> = { ...looking(app), ...furnishing(app), ...files(app, open) };
+export async function letAgentsIn(app: App, open: Openers) {
+  const tools: Record<string, Tool> = {
+    ...looking(app),
+    ...furnishing(app),
+    ...controlling(app),
+    ...files(app, open),
+  };
   // one after the other: two at once would fight for the camera
   let last: Promise<unknown> = Promise.resolve();
   await listen<Request>("agent", ({ payload }) => {
