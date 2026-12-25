@@ -3,8 +3,15 @@
 import sqlite3
 from pathlib import Path
 
-TABLES = {False: "best", True: "best_traffic"}
-"""The records, without and with traffic."""
+TABLES = {
+    ("easy", False): "best_easy",
+    ("easy", True): "best_easy_traffic",
+    ("medium", False): "best_medium",
+    ("medium", True): "best_medium_traffic",
+    ("hard", False): "best",  # the names of before the difficulties
+    ("hard", True): "best_traffic",
+}
+"""The records, by difficulty, without and with traffic."""
 
 _path: Path | None = None
 

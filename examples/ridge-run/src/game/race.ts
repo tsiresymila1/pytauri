@@ -1,4 +1,5 @@
 // The rules: countdown, laps, record, red lights. No rendering and no page here.
+import { Assist, type Difficulty } from "../sim/assist";
 import { autopilot } from "../sim/autopilot";
 import { Car, DT, type Input } from "../sim/car";
 import { collide } from "../sim/collisions";
@@ -9,6 +10,9 @@ import { LANE, Traffic } from "../sim/traffic";
 import { record, replay } from "./ghost";
 
 export type Best = { time_ms: number; ghost: number[] };
+
+/** `vehicles`: how many others are on the road; 0 is a time trial. */
+export type RaceRules = { vehicles: number; difficulty: Difficulty };
 
 export type RaceEvents = {
   countdown(seconds: number): void; // 3, 2, 1, then 0: go
@@ -23,17 +27,21 @@ export class Race {
   readonly car: Car;
   readonly lights: Lights;
   readonly traffic: Traffic;
+  readonly rules: RaceRules;
   readonly input: Input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   best: Best | null;
   running = false; // false: the autopilot drives behind the menu
   lapTime = 0;
+  private readonly assist: Assist;
   private wait = 0;
   private ghost: number[] = [];
   private previous: Pose;
   private readonly events: RaceEvents;
 
-  /** `vehicles`: how many others are on the road; 0 is a time trial. */
-  constructor(track: Track, best: Best | null, vehicles: number, events: RaceEvents) {
+  constructor(track: Track, best: Best | null, rules: RaceRules, events: RaceEvents) {
+    const { vehicles } = rules;
+    this.rules = rules;
+    this.assist = new Assist(rules.difficulty);
     this.car = new Car(track);
     this.lights = new Lights(track);
     this.lights.working = vehicles > 0;
@@ -72,7 +80,7 @@ export class Race {
     if (bot) this.drive();
     this.lights.step(DT);
     this.traffic.step(DT, this.car);
-    this.car.step(this.input);
+    this.car.step(bot ? this.input : this.assist.correct(this.car, this.input));
     collide(this.car, this.traffic.vehicles);
     if (!this.running) return;
     if (this.lights.passedRed(before, this.car.progress)) {

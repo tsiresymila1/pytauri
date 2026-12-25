@@ -10,7 +10,7 @@ import { loadSettings, saveSettings, type Settings } from "./settings";
 
 type Parts = { stage: Stage; sound: Sound; frameRate: FrameRate; steering: TouchSteering };
 /** What takes more than a call. */
-type Events = { onLight(): void; onTraffic(): void };
+type Events = { onLight(): void; onRules(): void };
 
 export class Preferences {
   readonly values = loadSettings();
@@ -52,7 +52,7 @@ export class Preferences {
       sound.setInside(values.view === "driver");
     }
     if (name === "moment") this.events.onLight();
-    if (name === "traffic") this.events.onTraffic();
+    if (name === "traffic" || name === "difficulty") this.events.onRules();
     if (name === "units") hud.units = values.units;
     if (name === "quality") frameRate.setQuality(values.quality);
     if (name === "volume") sound.setVolume(Number(values.volume) / 100);

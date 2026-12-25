@@ -46,6 +46,9 @@ The same app, without a line changed: Python, numpy and SQLite run inside the AP
 touch controls appear on a touch screen: a wheel under the left thumb (or two arrows, or the
 phone tilted), pedals and a handbrake under the right one.
 
+Three difficulties, on a computer too (`src/sim/assist.ts`): on *Easy*, the car follows the road
+and brakes for the bends; *Medium* helps a little; *Hard* does nothing. Each has its own records.
+
 ```bash
 uv run pytauri-next android run                # emulator or phone (arm64)
 uv run pytauri-next android dev                # the same, with hot reload

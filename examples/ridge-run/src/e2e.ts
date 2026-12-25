@@ -29,7 +29,7 @@ export function exposeForTests(game: Game, view: View) {
   /** One full lap. The game loop is stopped from then on. */
   async function lap() {
     renderer.setAnimationLoop(null);
-    game.preferences.values.traffic = "none";
+    Object.assign(game.preferences.values, { traffic: "none", difficulty: "hard" });
     await game.prepare();
     game.start();
     const { race } = game;

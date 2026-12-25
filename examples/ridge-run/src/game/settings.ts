@@ -1,6 +1,8 @@
 // What the player chose, kept from one run to the next.
 import type { ViewName } from "../scene/cameras";
 import type { Moment } from "../scene/daylight";
+import type { Difficulty } from "../sim/assist";
+import { PHONE } from "../ui/layout";
 import type { Steering } from "../ui/touch/touchSteering";
 
 export type Settings = {
@@ -10,6 +12,7 @@ export type Settings = {
   units: "km/h" | "mph";
   quality: "auto" | "high" | "low";
   volume: string; // 0 to 100
+  difficulty: Difficulty;
   steering: Steering; // on a touch screen
 };
 
@@ -23,6 +26,7 @@ const DEFAULTS: Settings = {
   units: "km/h",
   quality: "auto",
   volume: "50",
+  difficulty: PHONE ? "easy" : "hard",
   steering: "wheel",
 };
 

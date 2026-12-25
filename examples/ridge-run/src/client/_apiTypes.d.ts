@@ -8,11 +8,13 @@
 export type RootModelStr = string;
 export type Seed = number;
 export type Traffic = boolean;
+export type Difficulty = "easy" | "medium" | "hard";
 export type RootModelUnionBestNoneType = Best | null;
 export type TimeMs = number;
 export type Ghost = number[];
 export type Seed1 = number;
 export type Traffic1 = boolean;
+export type Difficulty1 = "easy" | "medium" | "hard";
 export type TimeMs1 = number;
 export type Ghost1 = number[];
 export type RootModelBool = boolean;
@@ -46,6 +48,7 @@ export interface Commands {
 export interface SeedIn {
   seed: Seed;
   traffic?: Traffic;
+  difficulty?: Difficulty;
   [k: string]: unknown;
 }
 export interface Best {
@@ -56,6 +59,7 @@ export interface Best {
 export interface LapIn {
   seed: Seed1;
   traffic?: Traffic1;
+  difficulty?: Difficulty1;
   time_ms: TimeMs1;
   ghost: Ghost1;
   [k: string]: unknown;

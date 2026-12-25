@@ -65,7 +65,7 @@ export class Game {
     const { stage, sound, frameRate } = this;
     this.preferences = new Preferences(
       { stage, sound, frameRate, steering: this.controls.steering },
-      { onLight: () => void this.changeLight(), onTraffic: () => void this.changeTraffic() },
+      { onLight: () => void this.changeLight(), onRules: () => void this.changeRules() },
     );
     this.preferences.applyAll();
   }
@@ -144,17 +144,18 @@ export class Game {
     loading.hide();
   }
 
-  private async changeTraffic() {
+  private async changeRules() {
     if (!this.track) return;
     await this.prepare();
     this.showBest();
   }
 
-  /** A new race on the same road: the record depends on the traffic. */
+  /** A new race on the same road: the record depends on its rules. */
   async prepare() {
-    const vehicles = VEHICLES[this.preferences.values.traffic];
-    const best = await fetchBest(this.seed, vehicles > 0);
-    this.race = new Race(this.track, best, vehicles, {
+    const { traffic, difficulty } = this.preferences.values;
+    const rules = { vehicles: VEHICLES[traffic], difficulty };
+    const best = await fetchBest(this.seed, rules);
+    this.race = new Race(this.track, best, rules, {
       countdown: (seconds) => hud.say(seconds ? String(seconds) : "Go", seconds ? 0 : 1600),
       lap: (time_ms, isRecord) => this.onLap(time_ms, isRecord),
       redLight: (penalty) => hud.say(`Red light: +${penalty} s`, 2500),
@@ -208,9 +209,9 @@ export class Game {
   private onLap(time_ms: number, isRecord: boolean) {
     hud.say(isRecord ? `New best ${clock(time_ms)}` : clock(time_ms), 3000);
     this.showBest();
-    const { best, traffic } = this.race;
+    const { best, rules } = this.race;
     if (!isRecord || !best) return;
-    this.saved = saveBest(this.seed, traffic.vehicles.length > 0, best).catch((e) =>
+    this.saved = saveBest(this.seed, rules, best).catch((e) =>
       hud.say(`Lap not saved: ${e}`, 5000),
     );
   }

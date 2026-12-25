@@ -161,6 +161,64 @@ dt {
   color: var(--ink);
 }
 
+/* one choice among three, all in sight */
+fieldset {
+  display: flex;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  margin-bottom: 3px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+fieldset label {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 4px;
+  border: 1.5px solid var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+fieldset label + label {
+  border-left-width: 0;
+}
+fieldset label:first-of-type {
+  border-radius: 4px 0 0 4px;
+}
+fieldset label:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+fieldset label:has(:checked) {
+  background: var(--accent);
+  color: #fff;
+}
+fieldset label:has(:focus-visible) {
+  outline: 3px solid #ffc331;
+  outline-offset: 2px;
+}
+fieldset input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+fieldset svg {
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 #options {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -221,7 +279,8 @@ dl {
 #speed svg,
 #gear,
 #pads,
-#options .steering {
+#driving .steering,
+#pause .difficulty {
   display: none;
 }
 #pause {
@@ -240,7 +299,7 @@ dl {
   text-align: center;
 }
 #pause button {
-  width: 240px;
+  width: min(320px, 88vw);
   padding: 11px;
   border-color: #ffffff80;
   color: #fff;

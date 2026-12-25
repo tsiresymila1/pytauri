@@ -15,6 +15,9 @@ export class Pause {
   set(active: boolean) {
     this.active = active;
     byId("pause").hidden = !active;
+    // the same choices as in the menu, without the difficulty: a lap has only one
+    if (active) byId("pause-driving").append(byId("driving"));
+    else byId("menu").insertBefore(byId("driving"), byId("more"));
     if (active) this.onPause();
   }
 }

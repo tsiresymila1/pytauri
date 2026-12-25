@@ -135,6 +135,7 @@
       <button id="resume" type="button">Resume</button>
       <button id="restart" type="button">Restart</button>
       <button id="quit" type="button">Menu</button>
+      <div id="pause-driving"></div>
     </section>
     <section id="menu">
       <h1>Ridge Run</h1>
@@ -145,6 +146,37 @@
           >Road <input id="seed" type="number" min="0" max="999999" value="7" required
         /></label>
         <button id="random" type="button">Another road</button>
+      </form>
+      <form id="driving" aria-label="Driving">
+        <fieldset class="steering">
+          <legend>Steering</legend>
+          <label
+            ><input type="radio" name="steering" value="wheel" checked /><svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="2.5" />
+              <path d="M3.2 11h6.4M14.4 11h6.4M12 14.5V21" /></svg
+            ><span>Wheel</span></label
+          >
+          <label
+            ><input type="radio" name="steering" value="arrows" /><svg viewBox="0 0 24 24">
+              <path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg
+            ><span>Buttons</span></label
+          >
+          <label
+            ><input type="radio" name="steering" value="tilt" /><svg viewBox="0 0 24 24">
+              <rect x="4" y="8" width="16" height="9" rx="2" transform="rotate(-18 12 12.5)" />
+              <path d="M3 6.5A11 11 0 0 1 9 3M21 18.500a11 11 0 0 1-6 3.500" /></svg
+            ><span>Gyroscope</span></label
+          >
+        </fieldset>
+        <fieldset class="difficulty">
+          <legend>Difficulty</legend>
+          <label><input type="radio" name="difficulty" value="easy" /><span>Easy</span></label>
+          <label><input type="radio" name="difficulty" value="medium" /><span>Medium</span></label>
+          <label
+            ><input type="radio" name="difficulty" value="hard" checked /><span>Hard</span></label
+          >
+        </fieldset>
       </form>
       <details id="more" open>
         <summary>Options</summary>
@@ -188,14 +220,6 @@
             <select name="units">
               <option value="km/h">km/h</option>
               <option value="mph">mph</option>
-            </select>
-          </label>
-          <label class="steering"
-            >Steering
-            <select name="steering">
-              <option value="wheel">Wheel</option>
-              <option value="arrows">Arrows</option>
-              <option value="tilt">Tilt the phone</option>
             </select>
           </label>
           <label>Sound <input name="volume" type="range" min="0" max="100" step="10" /></label>

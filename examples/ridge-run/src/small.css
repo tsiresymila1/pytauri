@@ -54,7 +54,7 @@
   #menu {
     left: max(16px, env(safe-area-inset-left));
     bottom: 12px;
-    width: 330px;
+    width: 350px;
     max-height: calc(100vh - 24px);
     padding: 16px 18px;
   }
@@ -62,7 +62,7 @@
     width: min(760px, 100vw - 32px);
     display: grid;
     grid-template-columns: 1fr 1.25fr;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     column-gap: 24px;
     align-content: start;
   }
@@ -70,14 +70,20 @@
     font-size: 30px;
   }
   #menu #record {
-    margin: 6px 0 10px;
+    margin: 4px 0 8px;
   }
-  #menu #form {
+  #menu fieldset {
+    margin-top: 7px;
+  }
+  .touch #menu legend {
+    display: none; /* the choices say it, and there is no room */
+  }
+  #menu #driving {
     align-self: start;
   }
   #menu #more[open] {
     grid-column: 2;
-    grid-row: 1 / 4;
+    grid-row: 1 / 5;
   }
   #menu #more[open] summary {
     margin-top: 0;
@@ -90,6 +96,13 @@
     display: none;
   }
   #message {
+    font-size: 32px;
+  }
+  #pause {
+    gap: 9px;
+  }
+  #pause h2 {
+    margin: 0;
     font-size: 32px;
   }
   #kmh {
@@ -134,8 +147,15 @@
 .touch #menu :is(#random, summary) {
   border-color: #ffffff59;
 }
-.touch #options .steering {
+.touch #driving .steering {
   display: flex;
+}
+.touch fieldset label {
+  border-color: #ffffff59;
+}
+.touch fieldset label:has(:checked) {
+  background: #ffc331;
+  color: #17191c;
 }
 .touch #options input[type="range"] {
   accent-color: #ffc331;

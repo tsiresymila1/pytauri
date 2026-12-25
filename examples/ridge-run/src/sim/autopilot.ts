@@ -1,4 +1,4 @@
-// Drives by itself: behind the menu, and in the end-to-end test.
+// Drives by itself: behind the menu, and in the end-to-end test. Its eyes also serve assist.ts.
 import { type Car, clamp, type Input } from "./car";
 import { besideRoad } from "./track";
 
@@ -22,7 +22,7 @@ export function autopilot(
 }
 
 /** From the nose of the car to a point of the road further on. */
-function angleToRoad(car: Car, speed: number, offset: number) {
+export function angleToRoad(car: Car, speed: number, offset: number) {
   const { n, step } = car.track;
   const ahead = Math.max(2, Math.round((5 + speed * 0.45) / step));
   const [x, , z] = besideRoad(car.track, (car.index + ahead) % n, offset, 0);
@@ -31,7 +31,7 @@ function angleToRoad(car: Car, speed: number, offset: number) {
 }
 
 /** The slowest speed the road ahead asks for, given the distance left to brake. */
-function targetSpeed(car: Car) {
+export function targetSpeed(car: Car) {
   const { n, curvature, step } = car.track;
   let target = 70;
   for (let k = 0; k * step < HORIZON; k++) {
