@@ -167,7 +167,9 @@ expect("an error: the app goes on", "ZeroDivisionError", "still running", since=
 edit(SERVICES, "1 / 0\ndef", "def")
 time.sleep(1.2)
 at = edit(INIT, "TICK one", "TICK two")
-expect("a background task restarts", "restarted .* ticker", "TICK two", since=at)
+# two outputs, the app's and the tool's: in any order
+expect("a background task restarts", "TICK two", since=at)
+expect("and the tool says it", "restarted .* ticker", since=at)
 at = edit(Path("src/main.ts"), '"A"', '"B"')
 expect("the page", "CALL three DrB", since=at)
 at = edit(INIT, '"MAIN"', '"MAIN2"')
