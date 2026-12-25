@@ -67,7 +67,8 @@ the [plugin](ios-swift.md#a-permission).
 - In `ios dev`: does the page work in the browser of your Mac, at the address in the terminal?
 - Look at its errors: Safari of the Mac → **Settings → Advanced → Show features for web developers**, then menu
   **Develop → Simulator → your app**.
-- The first start after an installation can take ten seconds, on a Mac that is busy.
+- Did the simulator just start? Its first page can take several minutes on a Mac that is busy, in Safari too. Leave it open:
+  the next ones take a second.
 
 **`this device has no gyroscope`, `no flashlight`**
 
