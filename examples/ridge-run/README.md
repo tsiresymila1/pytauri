@@ -29,8 +29,8 @@ rendered with **WebGPU**, where **Python** builds the roads and keeps the record
 
 ## Download
 
-[macOS, Windows and Linux](https://github.com/tsiresymila1/pytauri/releases/tag/demo/ridge-run/v0.2.1),
-[Android (APK)](https://github.com/tsiresymila1/pytauri/releases/download/demo/ridge-run/v0.2.1/Ridge.Run_0.2.1_aarch64.apk)
+[macOS, Windows and Linux](https://github.com/tsiresymila1/pytauri/releases/tag/demo/ridge-run/v0.2.2),
+[Android (APK)](https://github.com/tsiresymila1/pytauri/releases/download/demo/ridge-run/v0.2.2/Ridge.Run_0.2.2_aarch64.apk)
 
 ## Run it
 
