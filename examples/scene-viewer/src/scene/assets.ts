@@ -127,6 +127,7 @@ export async function loadAssets(onPart: (part: number) => void) {
     plaster: plasterPhoto,
     tiles: tilesPhoto,
     ceramic: floorTiles(),
+    grass: grassPhoto,
     brick: brickPhoto,
     stone: stonePhoto,
     marble: marblePhoto,

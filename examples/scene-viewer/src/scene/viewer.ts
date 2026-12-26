@@ -51,6 +51,8 @@ export class Viewer {
   private sorted: Triangles | null = null;
   private driver: Driver | null = null;
   readonly assets: Assets;
+  /** The elements that are floors and ceilings. */
+  slabs = new Set<number>();
   private readonly renderer: THREE.WebGPURenderer;
   private readonly scene = new THREE.Scene();
   private readonly picture: Picture;
@@ -106,6 +108,8 @@ export class Viewer {
     this.section.clear();
     this.replace(scene);
     this.cuts.clear();
+    const flat = building?.elements.filter((e) => e.kind === "Slab") ?? [];
+    this.slabs = new Set(flat.map((e) => e.id));
     this.cut = cutMaterial(this);
     const solids: THREE.Mesh[] = [];
     scene.traverse((o) => {

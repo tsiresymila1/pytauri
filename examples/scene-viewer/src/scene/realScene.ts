@@ -17,8 +17,10 @@ const LAWN = 0x6b7d3c;
 const SAND = 0xd9c09a;
 
 /** Metres. Two faces in the same place shade each other: Blender draws them black. Those of each
- * element come out a little, never as much as those of its neighbours. */
-const apart = (element: number) => ((element * 37) % 23) * 1e-4;
+ * element come out a little, never as much as those of its neighbours; a ceiling comes out
+ * further than the foot of the walls that stand on it. */
+const apart = (element: number, slab: boolean) =>
+  ((element * 37) % 23) * 1e-4 + (slab ? 0.0025 : 0);
 
 type Size = { width: number; height: number };
 type Drawn = { kind: string; height: number; original: THREE.Material };
@@ -75,7 +77,7 @@ class Plain {
   }
 
   private async building() {
-    const { model, states } = this.viewer;
+    const { model, states, slabs } = this.viewer;
     model.updateMatrixWorld(true);
     const meshes: THREE.Mesh[] = [];
     model.traverse((o) => void (o instanceof THREE.Mesh && o.visible && meshes.push(o)));
@@ -89,7 +91,7 @@ class Plain {
         const element = elementOf(mesh, at[0]);
         if (element !== null && !states.isShown(element)) continue;
         corners.push(...at);
-        out.push(element === null ? 0 : apart(element));
+        out.push(element === null ? 0 : apart(element, slabs.has(element)));
       }
       if (!corners.length) continue;
       const { finish, original } = mesh.userData;

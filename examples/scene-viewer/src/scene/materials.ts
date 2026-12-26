@@ -30,6 +30,7 @@ export const ROUGHNESS: Record<string, number> = {
   wood: 0.62,
   tiles: 0.8,
   ceramic: 0.25,
+  grass: 1,
   metal: 0.45,
   chrome: 0.15,
   joinery: 0.55,
