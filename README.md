@@ -2,6 +2,9 @@
 
 # pytauri-next
 
+> [!IMPORTANT]
+> **PyTauri Next is now [Pywui](https://github.com/pywui/pywui).** New versions, issues and the documentation are there: [pywui.vercel.app](https://pywui.vercel.app). To move a project: `uvx pywui migrate`, or read [the guide](https://pywui.vercel.app/guide/migrate).
+
 [![PyPI: pytauri-next-wheel](https://img.shields.io/pypi/v/pytauri-next-wheel?label=pytauri-next-wheel)](https://pypi.org/project/pytauri-next-wheel/)
 [![PyPI: pytauri-next-cli](https://img.shields.io/pypi/v/pytauri-next-cli?label=pytauri-next-cli)](https://pypi.org/project/pytauri-next-cli/)
 [![npm: pytauri-next](https://img.shields.io/npm/v/pytauri-next?label=npm%20pytauri-next)](https://www.npmjs.com/package/pytauri-next)
