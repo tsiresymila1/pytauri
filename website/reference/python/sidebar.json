@@ -206,6 +206,10 @@
         "link": "/reference/python/pytauri_wheel.notifications"
       },
       {
+        "text": "pytauri_wheel.screen",
+        "link": "/reference/python/pytauri_wheel.screen"
+      },
+      {
         "text": "pytauri_wheel.sensors",
         "link": "/reference/python/pytauri_wheel.sensors"
       },

@@ -22,6 +22,7 @@ imported from it on first use: `from pytauri_wheel import Commands, run`.
 - [pytauri_wheel.location](/reference/python/pytauri_wheel.location)
 - [pytauri_wheel.mobile](/reference/python/pytauri_wheel.mobile)
 - [pytauri_wheel.notifications](/reference/python/pytauri_wheel.notifications)
+- [pytauri_wheel.screen](/reference/python/pytauri_wheel.screen)
 - [pytauri_wheel.sensors](/reference/python/pytauri_wheel.sensors)
 - [pytauri_wheel.testing](/reference/python/pytauri_wheel.testing)
 
