@@ -76,8 +76,8 @@ onBeforeUnmount(() => { gone = true; hero?.stop(); });
       </div>
       <div class="stage" :class="state">
         <canvas v-show="state !== 'no3d'" ref="canvas" role="img"
-          aria-label="The same app on a laptop, with a sidebar, and on an Android phone and an iPhone, with tabs" />
-        <img v-if="state === 'no3d'" :src="withBase('/new-app.png')" alt="The same app on a computer and on an iPhone" />
+          aria-label="Helio, an example app for a solar house: on a laptop with a sidebar, on an Android phone and an iPhone with tabs" />
+        <img v-if="state === 'no3d'" :src="withBase('/hero.jpg')" alt="Helio, an example app for a solar house, on a laptop, an Android phone and an iPhone" />
       </div>
       <nav class="platforms" aria-label="Guides by platform" @pointerleave="hero?.show(null)">
         <a v-for="p in platforms" :key="p.id" :href="withBase(p.link)"
@@ -215,7 +215,7 @@ section { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 .stage { position: relative; height: clamp(250px, min(44vw, 100svh - 490px), 560px); margin-top: 4px; }
 .stage canvas { position: absolute; inset: 0 auto auto 50%; width: min(100vw, 1440px); height: 100%; transform: translateX(-50%); opacity: 0; transition: opacity .4s; }
 .stage.ready canvas { opacity: 1; }
-.stage img { height: 100%; margin: 0 auto; object-fit: contain; }
+.stage img { height: 100%; max-width: 100%; margin: 0 auto; object-fit: contain; }
 .platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 @media (max-width: 640px) { .platforms { gap: 0; margin: 0 -16px; } }
 .platforms a { padding: 10px 18px; border-radius: 999px; color: var(--muted); font-size: 16px; font-weight: 500; text-decoration: none; transition: color .15s, background .15s; }
