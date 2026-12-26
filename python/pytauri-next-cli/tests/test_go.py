@@ -67,7 +67,8 @@ def go(tmp_path: Path) -> Iterator[GoPhone]:
     app = tmp_path / "project" / "src-python" / "app"
     app.mkdir(parents=True)
     (app / "__init__.py").write_text("one = 1\n", "utf-8")
-    (app / "app.toml").write_text('productName = "Été"\n', "utf-8")
+    config = 'productName = "Été"\n[[app.windows]]\nbackgroundColor = "#1b2a49"\n'
+    (app / "app.toml").write_text(config, "utf-8")
     pyproject = '[project]\ndependencies = ["extra"]\n'
     (tmp_path / "project" / "pyproject.toml").write_text(pyproject, "utf-8")
     server = GoPhone(
@@ -93,6 +94,7 @@ def test_open_then_change(
 
     session = phone.load()
     assert session["run"] is True
+    assert session["color"] == "#1b2a49"  # of the bars of Android
     assert phone.recent() == [{"name": "Été", "address": address}]
     code = phone.DEV / "app" / "__init__.py"
     assert code.read_text("utf-8") == "one = 1\n"

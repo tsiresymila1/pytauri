@@ -115,8 +115,8 @@ def open_app(address: str, model: str = "") -> None:
         content = post(address, "open", body, timeout=600)
     except OSError as e:
         raise GoError(
-            "The computer does not answer. Is `pytauri-next go` running, the phone on "
-            "the same Wi-Fi, and Python allowed by the firewall of the computer?"
+            "The computer does not answer. Check that pytauri-next go is running, and "
+            "that the phone is on the same Wi-Fi."
         ) from e
     new = ROOT / "new"
     shutil.rmtree(new, ignore_errors=True)

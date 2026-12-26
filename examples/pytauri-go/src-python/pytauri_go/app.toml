@@ -13,7 +13,7 @@ beforeBuildCommand = "npm run build -- --outDir src-python/pytauri_go/frontend -
 title = "PyTauri Go"
 width = 420
 height = 800
-backgroundColor = "#0f172a"
+# no `backgroundColor`: the bars of Android are white or black, like the page
 
 [app.security]
 csp = "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'"

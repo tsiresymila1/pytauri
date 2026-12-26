@@ -238,7 +238,7 @@ class GoPhone:
         view = ("am", "start", "-a", "android.intent.action.VIEW", "-d", self.address)
         device.stop()  # it only reads the address when it starts
         device.run("shell", *view, device.package)
-        self.log(f"PyTauri Go is open on {device.serial}: press Open there")
+        self.log(f"PyTauri Go is open on {device.serial}: press Connect there")
 
     def _show(self) -> None:
         if self.device is not None:
@@ -303,6 +303,8 @@ class GoPhone:
             "seq": seq,
             "site": key,
             "name": str(config.get("productName", self.root.name)),
+            "color": android.bars_color(config),
+            "edge_to_edge": _android_python.settings(self.root).edge_to_edge,
         }
         files = {"session.json": json.dumps(session).encode()}
         for name, content in android.dev_files(self._package_dir, self._env).items():

@@ -7,38 +7,62 @@
     <title>PyTauri Go</title>
   </head>
   <body>
+    <header>
+      <img src="/logo.svg" alt="" width="24" height="24" />
+      <h1>PyTauri Go</h1>
+    </header>
     <main>
-      <header>
-        <img src="/favicon.svg" alt="" width="56" height="56" />
-        <h1>PyTauri Go</h1>
-      </header>
-      <p>
-        On your computer, in the folder of your app:
-        <code>uv run pytauri-next go</code>
-      </p>
-      <button id="scan" class="primary">Scan the QR code</button>
-      <form id="form">
-        <label for="address">Or type the address</label>
-        <div>
-          <input
-            id="address"
-            placeholder="192.168.1.20:50123/abcd2345"
-            autocapitalize="none"
-            autocomplete="off"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="go"
-            required
-          />
-          <button>Open</button>
+      <p id="status" role="status" hidden></p>
+
+      <section>
+        <h2>Development server</h2>
+        <div class="card">
+          <div class="hint">
+            <p>Start your app on your computer:</p>
+            <code>uv run pytauri-next go</code>
+          </div>
+          <button id="scan" class="row">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3zM15 8h1M8 15h1" />
+            </svg>
+            <span>Scan QR code</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+          <details id="manual">
+            <summary class="row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM7 10h.01M12 10h.01M17 10h.01M8 14h8" />
+              </svg>
+              <span>Enter address manually</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </summary>
+            <form id="form">
+              <input
+                id="address"
+                aria-label="Address"
+                placeholder="192.168.1.20:50123/abcd2345"
+                autocapitalize="none"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="go"
+                required
+              />
+              <button>Connect</button>
+            </form>
+          </details>
         </div>
-      </form>
-      <p id="status" role="status"></p>
+      </section>
+
       <section id="recent" hidden>
-        <h2>Opened before</h2>
-        <ul id="apps"></ul>
+        <div class="title">
+          <h2>Recently opened</h2>
+          <button id="clear">Clear</button>
+        </div>
+        <ul id="apps" class="card"></ul>
       </section>
     </main>
+    <footer id="versions"></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

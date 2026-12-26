@@ -3,36 +3,39 @@ import "./style.css";
 
 // written by hand: `gen-ts` imports `pytauri_go`, which must not import its commands
 type App = { name: string; address: string };
+type Home = { recent: App[]; link: string | null; versions: string };
 const api = {
-  home: () => pyInvoke<{ recent: App[]; link: string | null }>("home"),
+  home: () => pyInvoke<Home>("home"),
   scan: () => pyInvoke<string | null>("scan"),
   openApp: (address: string) => pyInvoke<null>("open_app", address),
+  clearRecent: () => pyInvoke<null>("clear_recent"),
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const address = $<HTMLInputElement>("address");
 
-function say(text: string, error = false) {
+function say(text: string, kind: "info" | "busy" | "error" = "info") {
   $("status").textContent = text;
-  $("status").classList.toggle("error", error);
+  $("status").className = kind;
+  $("status").hidden = !text;
 }
 
-/** One thing at a time: the buttons wait for the end of `action`. */
+/** One thing at a time: the page waits for the end of `action`. */
 async function busy(action: () => Promise<void>) {
-  const buttons = document.querySelectorAll("button");
-  buttons.forEach((b) => (b.disabled = true));
+  document.body.inert = true;
   try {
     await action();
   } catch (e) {
-    say(e instanceof Error ? e.message : String(e), true);
+    say(e instanceof Error ? e.message : String(e), "error");
+    scrollTo({ top: 0 });
   } finally {
-    buttons.forEach((b) => (b.disabled = false));
+    document.body.inert = false;
   }
 }
 
-async function open(target: string) {
-  address.value = target;
-  say("Getting the app from the computer. The first time, it may take a minute.");
+async function open(target: string, name = "the app") {
+  say(`Opening ${name}… The first time may take a minute.`, "busy");
+  scrollTo({ top: 0 });
   await api.openApp(target); // then the app starts again, with the other one
 }
 
@@ -45,28 +48,42 @@ $("scan").onclick = () =>
 
 $("form").onsubmit = (e) => {
   e.preventDefault();
+  address.blur(); // the keyboard hides the message
   busy(() => open(address.value));
 };
 
-api.home().then(({ recent, link }) => {
+$("clear").onclick = () =>
+  busy(async () => {
+    await api.clearRecent();
+    $("recent").hidden = true;
+  });
+
+function row(app: App) {
+  const text = document.createElement("span");
+  const where = document.createElement("small");
+  where.textContent = app.address.split("/")[0];
+  text.append(app.name, where);
+  const button = document.createElement("button");
+  button.className = "row";
+  button.append(text, document.querySelector(".chevron")!.cloneNode(true));
+  button.onclick = () => busy(() => open(app.address, app.name));
+  const item = document.createElement("li");
+  item.append(button);
+  return item;
+}
+
+api.home().then(({ recent, link, versions }) => {
+  $("versions").textContent = versions;
+  $("recent").hidden = recent.length === 0;
+  $("apps").append(...recent.map(row));
   if (link) {
     address.value = link;
+    $<HTMLDetailsElement>("manual").open = true;
     const host = link.split(":")[0];
     say(
       host === "127.0.0.1" // `go --usb`
-        ? "Open the app of the computer at the end of the cable?"
-        : `Open the app of ${host}? Only if it is your computer.`,
+        ? "Press Connect to open the app of the computer at the end of the cable."
+        : `Press Connect to open the app of ${host}, if it is your computer.`,
     );
   }
-  $("recent").hidden = recent.length === 0;
-  for (const app of recent) {
-    const button = document.createElement("button");
-    const where = document.createElement("small");
-    where.textContent = app.address.split(":")[0];
-    button.append(app.name, where);
-    button.onclick = () => busy(() => open(app.address));
-    const item = document.createElement("li");
-    item.append(button);
-    $("apps").append(item);
-  }
-}, (e) => say(String(e), true));
+}, (e) => say(String(e), "error"));

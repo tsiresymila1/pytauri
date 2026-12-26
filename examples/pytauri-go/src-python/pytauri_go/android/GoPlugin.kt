@@ -2,9 +2,6 @@ package pytauri.go
 
 import android.content.Intent
 import android.os.Build
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import pytauri.Call
 import pytauri.Command
 import pytauri.Plugin
@@ -21,19 +18,11 @@ class GoPlugin : Plugin() {
 
   /** The text of the QR code that the user scans; null if they gave up. */
   @Command
-  fun scan(): String? = waitFor { result ->
-    onMain {
-      val options = GmsBarcodeScannerOptions.Builder()
-        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-        .enableAutoZoom()
-        .build()
-      GmsBarcodeScanning.getClient(activity, options).startScan()
-        .addOnSuccessListener { result.complete(it.rawValue) }
-        .addOnCanceledListener { result.complete(null) }
-        .addOnFailureListener {
-          result.completeExceptionally(PluginException("The scanner is not available: ${it.message}"))
-        }
+  fun scan(): String? {
+    if (!requestPermissions("android.permission.CAMERA")) {
+      throw PluginException("Allow the camera in the settings of PyTauri Go, or enter the address.")
     }
+    return startForResult(Intent(activity, ScannerActivity::class.java)).data?.getStringExtra("text")
   }
 
   /** The address the app was opened with (`pytauri-go://...`), once. */

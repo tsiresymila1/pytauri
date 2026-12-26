@@ -1,6 +1,8 @@
 """The page of PyTauri Go: scan a code, or open an app again."""
 
 import asyncio
+import platform
+from importlib.metadata import version
 
 from pydantic import BaseModel
 from pytauri_wheel import Commands, InvokeException, run
@@ -25,6 +27,8 @@ class Home(BaseModel):
     recent: list[App]
     link: str | None
     """The address of the link that opened PyTauri Go: the user confirms it."""
+    versions: str
+    """What an app gets here."""
 
 
 @commands.command()
@@ -35,7 +39,19 @@ async def home() -> Home:
         link = client.parse(link) if link else None
     except client.GoError:
         link = None
-    return Home(recent=[App(**r) for r in client.recent()], link=link)
+    versions = (
+        f"PyTauri Go {version('pytauri-go')} · "
+        f"pytauri-next-wheel {version('pytauri-next-wheel')} · "
+        f"Python {platform.python_version()}"
+    )
+    recent = [App(**r) for r in client.recent()]
+    return Home(recent=recent, link=link, versions=versions)
+
+
+@commands.command()
+async def clear_recent() -> None:
+    """Forget the apps opened before."""
+    client.RECENT.unlink(missing_ok=True)
 
 
 @commands.command()
