@@ -4,7 +4,7 @@ outline: [2, 3]
 
 # pytauri_wheel.notifications
 
-Notifications, on Android and on computers.
+Notifications, on phones and on computers.
 
 ```toml
 # app.toml
@@ -110,11 +110,11 @@ Show a notification. Returns its identifier, `None` if the user refuses them.
 | `title` | `str` | the first line. |
 | `body` | `str` | the text. |
 | `id` | Optional[int] | replace this notification, instead of adding one. |
-| `channel` | `str` | a category, that the user can turn off in the settings of Android. |
+| `channel` | `str` | a category, that the user can turn off in the settings; a group on iOS. |
 | `important` | `bool` | with a sound, over the screen. Fixed at the first use of a channel. |
 | `actions` | Optional[Mapping[str, str]] | up to 3 buttons: name -> label. They open the app. |
 | `data` | `Any` | a JSON value, for [opened](/reference/python/pytauri_wheel.notifications#pytauri_wheel-notifications-opened). |
 | `image` | Optional[Union[str, PathLike[str]]] | a picture file. |
-| `progress` | Optional[float] | a bar, from 0 to 1. |
-| `ongoing` | `bool` | the user cannot swipe it away. |
-| `at` | Optional[datetime] | later, to the nearest minutes, even if the app is closed; not after a reboot. |
+| `progress` | Optional[float] | a bar, from 0 to 1 (Android). |
+| `ongoing` | `bool` | the user cannot swipe it away (Android). |
+| `at` | Optional[datetime] | later, to the nearest minutes, even if the app is closed; on Android, not after a reboot. |

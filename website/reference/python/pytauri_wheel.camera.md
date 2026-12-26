@@ -4,11 +4,12 @@ outline: [2, 3]
 
 # pytauri_wheel.camera
 
-Pictures and videos, taken with the camera app of the phone: no permission is needed.
+Pictures and videos, taken by the user with the camera of the phone.
 
 ```toml
 # app.toml
 [plugins.camera]
+reason = "To add a picture to your report."  # iOS asks for a permission, and shows it
 ```
 
 ```python

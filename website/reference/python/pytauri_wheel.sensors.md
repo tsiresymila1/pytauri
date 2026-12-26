@@ -27,7 +27,7 @@ Kind
 ```
 
 m/s², m/s², rad/s, lux, µT, hPa, cm. The last ones of `light`, `pressure` and `proximity`
-have one value; the others x, y and z.
+have one value; the others x, y and z. An iPhone does not give `light`.
 
 ## available <Badge type="info" text="function" /> <Badge type="info" text="async" /> {#pytauri_wheel-sensors-available}
 

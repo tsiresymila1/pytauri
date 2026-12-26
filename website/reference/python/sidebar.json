@@ -198,6 +198,10 @@
         "link": "/reference/python/pytauri_wheel.location"
       },
       {
+        "text": "pytauri_wheel.mobile",
+        "link": "/reference/python/pytauri_wheel.mobile"
+      },
+      {
         "text": "pytauri_wheel.notifications",
         "link": "/reference/python/pytauri_wheel.notifications"
       },

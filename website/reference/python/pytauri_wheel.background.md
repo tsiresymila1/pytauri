@@ -37,6 +37,11 @@ send it messages with `send()`, that it reads with `messages()`. A service shows
 notification as long as it runs. Android chooses when a periodic task runs, at most every
 15 minutes, to save the battery.
 
+On iOS they run in the app. A service goes on some seconds after the user leaves it, then iOS
+suspends it; it only lasts with `service_type = "location"`, while it reads the
+[location](/reference/python/pytauri_wheel.location), or `service_type = "mediaPlayback"`, while it plays. iOS
+chooses when a periodic task runs, often at night; one that is late runs when the app opens.
+
 On a computer they run in the app, as long as it is open.
 
 ## BackgroundService <Badge type="info" text="class" /> {#pytauri_wheel-background-backgroundservice}

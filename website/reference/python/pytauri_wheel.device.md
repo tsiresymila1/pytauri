@@ -21,7 +21,7 @@ await device.share(path=report)
 ```
 
 What a device does not have raises
-[AndroidPluginError](/reference/python/pytauri_wheel.android#pytauri_wheel-android-androidpluginerror) on Android. On a computer, the
+[MobilePluginError](/reference/python/pytauri_wheel.mobile#pytauri_wheel-mobile-mobilepluginerror) on a phone. On a computer, the
 functions that only make sense on a phone do nothing, but `share()`, which raises
 `NotImplementedError`.
 
@@ -67,7 +67,7 @@ model: str
 system: str
 ```
 
-`Android`, `Darwin`, `Windows` or `Linux`.
+`Android`, `iOS`, `Darwin`, `Windows` or `Linux`.
 
 ### version <Badge type="info" text="attribute" /> {#pytauri_wheel-device-deviceinfo-version}
 
@@ -89,7 +89,7 @@ Like `fr-FR`.
 async def battery() -> Optional[BatteryState]
 ```
 
-The battery; `None` on a computer.
+The battery; `None` on a computer, and in the iOS simulator.
 
 ## info <Badge type="info" text="function" /> <Badge type="info" text="async" /> {#pytauri_wheel-device-info}
 
@@ -142,4 +142,4 @@ Turn the flashlight on or off.
 async def vibrate(milliseconds: int = 50) -> None
 ```
 
-Vibrate.
+Vibrate; an iPhone only has a short and a long vibration.
