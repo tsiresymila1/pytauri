@@ -11,21 +11,15 @@ from datetime import datetime
 from pathlib import Path
 
 from anyio import sleep, to_thread
-from anyio.from_thread import start_blocking_portal
 from pydantic import BaseModel, Field
-from pytauri import AppHandle, Commands, Emitter
-from pytauri.ipc import InvokeException
 from pytauri_utils.sql import Sql
 from pytauri_utils.store import Store
-from pytauri_wheel.lib import builder_factory, context_factory, plugins
+from pytauri_wheel import AppHandle, Commands, Emitter, InvokeException, run
 
-# the directory of `app.toml`, `capabilities/`, `icons/` and the built `frontend/`
-APP_DIR = Path(__file__).parent.absolute()
 DB = "sqlite:notes.db"
 """In the app data directory, e.g. `~/Library/Application Support/<identifier>/`."""
 
-# `experimental_gen_ts`: records the types for the TypeScript client (`pytauri-next gen-ts`)
-commands = Commands(experimental_gen_ts=True)
+commands = Commands()  # next to app.toml, with the `[plugins.*]` enabled there
 sql = Sql()
 sql.install(commands)  # `sql:*` commands, also usable from the frontend
 store = Store()
@@ -128,15 +122,4 @@ async def stats(app_handle: AppHandle) -> None:
 
 def main() -> int:
     """Run the app."""
-    # commands and background tasks run on this asyncio event loop (in its own thread)
-    with start_blocking_portal("asyncio") as portal:
-        app = builder_factory().build(
-            context=context_factory(APP_DIR),
-            invoke_handler=commands.generate_handler(portal),
-            plugins=plugins(APP_DIR),  # the `[plugins.*]` of `app.toml`
-        )
-        background = portal.start_task_soon(stats, app.handle())
-        try:
-            return app.run_return()
-        finally:
-            background.cancel()
+    return run(commands, background=[stats])

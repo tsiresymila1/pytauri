@@ -12,7 +12,9 @@ tested on a Pixel 6 with Android 17, from a Mac.
 
 On the phone, open this link and accept the installation:
 
-**[Download PyTauri Go 0.1.0](https://github.com/tsiresymila1/pytauri/releases/download/demo/pytauri-go/v0.1.0/PyTauri.Go_0.1.0_aarch64.apk)** (APK, 21 MB)
+**[Download PyTauri Go 0.1.1](https://github.com/tsiresymila1/pytauri/releases/download/demo/pytauri-go/v0.1.1/PyTauri.Go_0.1.1_aarch64.apk)** (APK, 21 MB)
+
+Already installed? The new version replaces it, and keeps your list of apps.
 
 It is not on Google Play, so Android asks if your browser may install apps: say yes.
 

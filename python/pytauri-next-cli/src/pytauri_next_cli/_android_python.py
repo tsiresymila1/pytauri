@@ -390,13 +390,14 @@ def install(
         ]
         if not missing:
             print(result.stderr, file=sys.stderr, end="")
+            _check_exists(result.stderr, abi.system)
             raise AndroidError(
                 f"could not install the dependencies for {abi.system} (see above). Wheels "
                 "of many packages are on https://pypi.flet.dev: add it to `index-urls` in "
                 f"[tool.pytauri-next.{abi.side}]"
             )
         if pins is None:  # the versions wanted, whatever their wheels
-            pins = _resolve(requirements, python, platform, uv_env)
+            pins = _resolve(requirements, python, platform, uv_env, abi.system)
         # the first hint is the package without wheel, the next ones depend on it
         name = next((n for n in missing if n in pins), missing[0])
         tried.add(name)
@@ -415,8 +416,29 @@ def _normal(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+_UNAVAILABLE = re.compile(
+    r"(?:all versions of )?([\w.-]+)(?:\[[^\]]*\])?(?:[=<>!~][^\s]*)? ha(?:s|ve) no wheels with a matching"
+)
+
+
+def _check_exists(error: str, system: str) -> None:
+    """Say it simply when uv found that a package was never built for `system`."""
+    names = {_normal(n) for n in _UNAVAILABLE.findall(" ".join(error.split()))}
+    if names:
+        listed = ", ".join(sorted(names))
+        verb = "does" if len(names) == 1 else "do"
+        raise AndroidError(
+            f"{listed} {verb} not exist for {system}: the app cannot run there with it. "
+            "Import it only on a computer, or replace it"
+        )
+
+
 def _resolve(
-    requirements: list[str], python: str, platform: list[str], env: dict[str, str]
+    requirements: list[str],
+    python: str,
+    platform: list[str],
+    env: dict[str, str],
+    system: str,
 ) -> dict[str, str]:
     """The versions uv chooses when packages may be built from source."""
     result = subprocess.run(
@@ -430,6 +452,7 @@ def _resolve(
     )
     if result.returncode != 0:
         print(result.stderr, file=sys.stderr, end="")
+        _check_exists(result.stderr, system)
         raise AndroidError("could not resolve the dependencies of the app")
     return {_normal(name): version for name, version in _PIN.findall(result.stdout)}
 

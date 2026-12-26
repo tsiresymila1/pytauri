@@ -594,3 +594,17 @@ def test_keystore_properties_escape_what_java_reads(tmp_path: Path) -> None:
     assert r"storeFile=D:\\a\\_temp\\app.keystore" in text
     assert r"password=\ \u00e9\\n" in text
     assert "=p=#!:" in text  # only special before the first `=`
+
+
+def test_a_package_that_does_not_exist_for_android_is_named() -> None:
+    error = """error: No solution found when resolving dependencies
+  cause: Because all versions of ifcopenshell have no wheels with a matching platform
+  tag (e.g., `android_24_arm64_v8a`) and you require ifcopenshell, we can conclude"""
+    with pytest.raises(
+        android.AndroidError, match="^ifcopenshell does not exist for Android"
+    ):
+        _android_python._check_exists(error, "Android")
+    pinned = "Because torch==2.9.0 has no wheels with a matching Python ABI tag"
+    with pytest.raises(android.AndroidError, match="^torch does not exist"):
+        _android_python._check_exists(pinned, "Android")
+    _android_python._check_exists("Because a==1 depends on b", "Android")

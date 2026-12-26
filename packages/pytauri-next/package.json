@@ -1,6 +1,6 @@
 {
   "name": "pytauri-next",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Frontend API of pytauri-next apps: call Python, events, windows and the built-in plugins",
   "license": "Apache-2.0",
   "repository": "github:tsiresymila1/pytauri",
@@ -90,6 +90,10 @@
     "./process": {
       "types": "./dist/process.d.ts",
       "import": "./dist/process.js"
+    },
+    "./screen": {
+      "types": "./dist/screen.d.ts",
+      "import": "./dist/screen.js"
     },
     "./updater": {
       "types": "./dist/updater.d.ts",

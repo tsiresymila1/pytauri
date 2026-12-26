@@ -1,10 +1,10 @@
 [project]
 name = "pytauri-go"
-version = "0.1.0"
+version = "0.1.1"
 description = "Try your PyTauri apps on a phone: scan the QR code of `pytauri-next go`"
 requires-python = ">=3.10"
 dependencies = [
-    "pytauri-next-wheel >= 0.9.20",  # brings pytauri-next
+    "pytauri-next-wheel >= 0.9.22",  # brings pytauri-next
     "pydantic >= 2",
     "anyio >= 4",
 ]

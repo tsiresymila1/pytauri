@@ -53,6 +53,7 @@ Each needs its table at the end of `app.toml`.
 |---|---|---|
 | `[plugins.notification]` | `notifications` | title and text only |
 | `[plugins.background]` | `background` | runs while the app is open |
+| none | `screen` (wheel 0.9.22): `set_bars("#rrggbb" \| None)`, `set_fullscreen(on)`, `set_orientation("auto" \| "portrait" \| "landscape")`. From the page: `setBars()` (its background), `setFullscreen`, `setOrientation` of `pytauri-next/screen` (npm 0.4.0) | `set_fullscreen` only |
 | `[plugins.device]` | `device` | `battery()` is `None`, `vibrate()`... do nothing, `share()` raises `NotImplementedError` |
 | `[plugins.sensors]` | `sensors` | `available()` is `[]`, `watch()` raises |
 | `[plugins.location]` | `location` | raises `AndroidPluginError` |

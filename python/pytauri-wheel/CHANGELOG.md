@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.9.22]
+
+### Added
+
+- **`pytauri_wheel.screen`**, and `pytauri-next/screen` for the page (npm 0.4.0): the color of the bars of Android, fullscreen and orientation, while the app runs. Nothing to enable.
+
+### Fixed
+
+- **Android**: `camera` works in an app that declares the permission of the camera.
+
 ## [0.9.21]
 
 ### Fixed

@@ -472,6 +472,7 @@ def _merge(target: Any, patch: Any) -> Any:
 
 # --- the app: `Commands` and `run` ---------------------------------------------
 
+from pytauri_wheel import screen  # noqa: E402
 from pytauri_wheel.mobile import IS_ANDROID, IS_IOS, IS_MOBILE  # noqa: E402
 
 _logger = logging.getLogger(__name__)
@@ -600,6 +601,8 @@ def run(  # noqa: C901, PLR0915
 
         running: set[Future[Any]] = set()
         handler = commands._async_invoke_handler  # pyright: ignore[reportPrivateUsage]
+        built_in = _built_in_commands()
+        built_in_handler = built_in._async_invoke_handler  # pyright: ignore[reportPrivateUsage]
 
         config = load_app_config(commands.app_dir) or {}
         allowed = _command_rules(config)
@@ -619,7 +622,8 @@ def run(  # noqa: C901, PLR0915
             if denied:
                 invoke.reject(denied)
                 return
-            task = portal.start_task_soon(handler, invoke)
+            ours = invoke.command in built_in and invoke.command not in commands
+            task = portal.start_task_soon(built_in_handler if ours else handler, invoke)
             running.add(task)
             task.add_done_callback(running.discard)
 
@@ -706,6 +710,25 @@ def run(  # noqa: C901, PLR0915
                 "the event loop did not stop in time: tasks or commands that ignore "
                 "cancellation were abandoned"
             )
+
+
+def _built_in_commands() -> _PyCommands:
+    """What `pytauri-next/screen` calls; not in the TypeScript client of the app."""
+    built_in = _PyCommands()
+
+    @built_in.command("screen:set_bars")
+    async def set_bars(body: Optional[str]) -> None:
+        await screen.set_bars(body)
+
+    @built_in.command("screen:set_fullscreen")
+    async def set_fullscreen(body: bool) -> None:
+        await screen.set_fullscreen(body)
+
+    @built_in.command("screen:set_orientation")
+    async def set_orientation(body: screen.Orientation) -> None:
+        await screen.set_orientation(body)
+
+    return built_in
 
 
 def _uptime_ms() -> int:

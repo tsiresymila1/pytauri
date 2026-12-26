@@ -94,6 +94,40 @@ camera hole and the bars, in CSS:
 }
 ```
 
+### While the app runs
+
+The settings above are those of the start. To change them later, from the page:
+
+```ts
+import { setBars, setFullscreen, setOrientation } from "pytauri-next/screen";
+
+document.documentElement.dataset.theme = "dark";
+await setBars();                    // the bars take the background of the page
+await setBars("#17191c");           // or a color; `null`: the one of the start
+
+await setFullscreen(true);          // hide the bars; the screen stays on
+await setOrientation("landscape");  // or "portrait", or "auto"
+```
+
+or from Python:
+
+```python
+from pytauri_wheel import screen
+
+await screen.set_bars("#17191c")  # `None`: the color of the start
+await screen.set_fullscreen(True)
+await screen.set_orientation("landscape")
+```
+
+There is nothing to add to `app.toml`. If your app has its own button for the dark theme, call `setBars()` after each
+change: Android only knows the theme of the phone.
+
+On a computer, `setFullscreen` works too, and the two others do nothing. On an iPhone, none of them does anything yet.
+
+::: tip Versions
+pytauri-next-wheel 0.9.22, and `pytauri-next` 0.4.0 for the page.
+:::
+
 ## The Back button
 
 It goes to the previous page if there is one, else to the home screen; your app stays ready. With a page that has several

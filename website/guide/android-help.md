@@ -56,6 +56,15 @@ Free some GB. The folder `.cache/pytauri-android` of your home folder can be del
 
 It is normal: it downloads several hundred MB. The next ones take less than a minute.
 
+**`... does not exist for Android`**
+
+A package of your app was never made for phones. Replace it, or keep it for the computer in `pyproject.toml`, and import it
+only there:
+
+```toml
+dependencies = ["ifcopenshell >= 0.8 ; sys_platform != 'android'"]
+```
+
 ## The app does not install
 
 **`... is installed, signed with another key`**
@@ -76,6 +85,10 @@ Turn on **Install via USB** in Developer options, and accept on the phone.
 **A dialog says that it stopped because of an error**
 
 Python failed. Run `uv run pytauri-next android dev`: the terminal shows the error, with the file and the line.
+
+**My dark theme leaves the bars white**
+
+The bars follow the theme of the phone. With a button of your own, [call `setBars()`](android-customize.md#while-the-app-runs).
 
 **The page is white**
 

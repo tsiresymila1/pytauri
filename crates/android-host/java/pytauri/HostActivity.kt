@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -15,6 +16,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 import pytauri.host.TauriActivity
@@ -29,6 +31,9 @@ abstract class HostActivity : TauriActivity() {
 
   /** The page also goes under the bars, and leaves room itself (`env(safe-area-inset-top)`). */
   protected open val edgeToEdge = false
+
+  /** Set by `setBars`, instead of `backgroundColor`. */
+  private var barsColor: String? = null
 
   private val requests = AtomicInteger()
   private var webView: WebView? = null
@@ -71,6 +76,38 @@ abstract class HostActivity : TauriActivity() {
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     showBars()
+  }
+
+  /** Paint the bars, `#rrggbb`; null: `backgroundColor` again. On the main thread. */
+  fun setBars(color: String?) {
+    barsColor = color
+    showBars()
+  }
+
+  /** The whole screen for the page, which stays on. On the main thread. */
+  fun setFullscreen(on: Boolean) {
+    val keepOn = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    if (on) window.addFlags(keepOn) else window.clearFlags(keepOn)
+    val bars = WindowCompat.getInsetsController(window, window.decorView)
+    bars.systemBarsBehavior =
+      if (on) WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+    if (on) bars.hide(WindowInsetsCompat.Type.systemBars())
+    else bars.show(WindowInsetsCompat.Type.systemBars())
+    ViewCompat.requestApplyInsets(findViewById(android.R.id.content))
+  }
+
+  private val isFullscreen
+    get() = WindowCompat.getInsetsController(window, window.decorView).systemBarsBehavior ==
+      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+  /** Android shows the bars again with a dialog, or when the user comes back. */
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus && isFullscreen) {
+      WindowCompat.getInsetsController(window, window.decorView)
+        .hide(WindowInsetsCompat.Type.systemBars())
+    }
   }
 
   override fun onResume() {
@@ -117,14 +154,17 @@ abstract class HostActivity : TauriActivity() {
   private fun showBars() {
     val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     val system = if (night == Configuration.UI_MODE_NIGHT_YES) Color.BLACK else Color.WHITE
-    val color = backgroundColor?.let(Color::parseColor) ?: system
+    val color = (barsColor ?: backgroundColor)?.let(Color::parseColor) ?: system
     window.decorView.setBackgroundColor(color)
     val bars = WindowCompat.getInsetsController(window, window.decorView)
     bars.isAppearanceLightStatusBars = ColorUtils.calculateLuminance(color) > 0.5
     bars.isAppearanceLightNavigationBars = bars.isAppearanceLightStatusBars
-    if (edgeToEdge) return
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+      if (edgeToEdge || isFullscreen) { // the page leaves room itself
+        view.setPadding(0, 0, 0, 0)
+        return@setOnApplyWindowInsetsListener insets
+      }
       val room = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or
           WindowInsetsCompat.Type.displayCutout() or

@@ -15,15 +15,17 @@ class MainActivity : HostActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    WindowCompat.getInsetsController(window, window.decorView).systemBarsBehavior =
+      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
   }
 
   // Android shows the bars again with a dialog, or when the user comes back
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    if (!hasFocus) return
-    WindowCompat.getInsetsController(window, window.decorView).apply {
-      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      hide(WindowInsetsCompat.Type.systemBars())
+    val bars = WindowCompat.getInsetsController(window, window.decorView)
+    // not after `screen.set_fullscreen(False)`
+    if (hasFocus && bars.systemBarsBehavior == WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE) {
+      bars.hide(WindowInsetsCompat.Type.systemBars())
     }
   }
 }

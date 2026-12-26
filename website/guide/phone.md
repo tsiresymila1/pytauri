@@ -49,6 +49,7 @@ reason = "To show the shops around you."
 | --- | --- | --- | --- |
 | [Notifications](android-notifications.md) | `[plugins.notification]` | `notifications` | title and text |
 | [Work when the app is closed](android-background.md) | `[plugins.background]` | `background` | while the app is open |
+| [Color of the bars, fullscreen, orientation](android-customize.md#while-the-app-runs) | nothing | `screen` | fullscreen only |
 | [Vibration, battery, network, flashlight, sharing](android-hardware.md#device) | `[plugins.device]` | `device` | does nothing; sharing is an error |
 | [Camera](android-hardware.md#camera) | `[plugins.camera]` | `camera` | an error |
 | [GPS](android-hardware.md#location) | `[plugins.location]` | `location` | an error |

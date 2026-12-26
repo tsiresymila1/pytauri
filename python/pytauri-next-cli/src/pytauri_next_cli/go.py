@@ -299,12 +299,15 @@ class GoPhone:
         packages = [str(p) for p in phone.get("packages", [])]
         key, site = self.site(str(phone.get("machine")), packages)
         config = android.app_config(self.app_dir)
+        options = _android_python.settings(self.root)
         session = {
             "seq": seq,
             "site": key,
             "name": str(config.get("productName", self.root.name)),
             "color": android.bars_color(config),
-            "edge_to_edge": _android_python.settings(self.root).edge_to_edge,
+            "edge_to_edge": options.edge_to_edge,
+            "fullscreen": options.fullscreen,
+            "orientation": options.orientation,
         }
         files = {"session.json": json.dumps(session).encode()}
         for name, content in android.dev_files(self._package_dir, self._env).items():
@@ -356,9 +359,11 @@ class GoPhone:
                         pytauri_src=None,
                     )
                 except android.AndroidError as e:
+                    if "not exist" in str(e):
+                        raise
                     raise android.AndroidError(
-                        f"{e}\nPyTauri Go has {', '.join(pins) or 'no pytauri'}: "
-                        "is it up to date?"
+                        f"{e}\nThe details are in the terminal. PyTauri Go has "
+                        f"{', '.join(pins) or 'no pytauri'}: is it up to date?"
                     ) from e
             if added is None:
                 raise android.AndroidError(

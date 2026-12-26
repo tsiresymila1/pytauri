@@ -1,0 +1,2 @@
+name = "pytauri-screen"
+class = "pytauri.screen.ScreenPlugin"

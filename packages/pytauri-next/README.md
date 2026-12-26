@@ -16,6 +16,7 @@ await listen<{ time: string }>("tick", (e) => console.log(e.payload.time));
 |---|---|
 | `pytauri-next` | `pyInvoke`, `pyInvokeBinary` (a `bytes` answer as a `Uint8Array`), `Channel`, `invoke`, `listen`, `once`, `emit`, `emitTo` |
 | `pytauri-next/<module>` | `core`, `event`, `app`, `window`, `webview`, `webviewWindow`, `path`, `menu`, `tray`, `image`, `dpi` |
+| `pytauri-next/screen` | on a phone: `setBars` (the color of the system bars), `setFullscreen`, `setOrientation` |
 | `pytauri-next/<plugin>` | the built-in plugins: `dialog`, `notification`, `fs`, `opener`, `clipboard-manager`, `http`, `shell`, `os`, `process`, `updater`, `autostart`, `deep-link`, `global-shortcut`, `window-state`, `positioner`, `upload`, `websocket` |
 
 The versions of the plugin APIs match the plugins built into `pytauri-next-wheel`.
