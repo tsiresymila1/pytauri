@@ -43,6 +43,20 @@ export function repeated(map: THREE.Texture) {
   return map;
 }
 
+/** One tile of a floor, 60 cm wide, with its joints: drawn here, the file has the colour. */
+function floorTiles(): Photo {
+  const side = 512;
+  const joint = 3; // points: 3.5 mm
+  const canvas = Object.assign(document.createElement("canvas"), { width: side, height: side });
+  const pen = canvas.getContext("2d")!;
+  pen.fillStyle = "#9d9c98";
+  pen.fillRect(0, 0, side, side);
+  pen.fillStyle = "#fff";
+  pen.fillRect(joint / 2, joint / 2, side - joint, side - joint);
+  const map = repeated(new THREE.CanvasTexture(canvas));
+  return { map, metres: 0.6, strength: 1, neutral: new THREE.Color(1, 1, 1) };
+}
+
 /** `onPart`: called with how much is loaded, from 0 to 1. */
 export async function loadAssets(onPart: (part: number) => void) {
   let loaded = 0;
@@ -112,6 +126,7 @@ export async function loadAssets(onPart: (part: number) => void) {
     concrete: concretePhoto,
     plaster: plasterPhoto,
     tiles: tilesPhoto,
+    ceramic: floorTiles(),
     brick: brickPhoto,
     stone: stonePhoto,
     marble: marblePhoto,

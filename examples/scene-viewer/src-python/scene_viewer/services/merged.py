@@ -33,6 +33,7 @@ LOOKS = {
     "paving": r"stonework|pavement|paving|pav[ée]|dallage",
     "stone": r"\bstone|pierre",
     "parquet": r"parquet",
+    "ceramic": r"carrel|ceramic|c[ée]ramique|porcelain|^tiles - ",
     "wood": r"wood|oak|larch|timber|pine|bois|ch[eê]ne|m[eé]l[eè]ze",
     "plaster": r"ceiling|plafond|plaster|gypsum|render|stucco|enduit|pl[aâ]tre",
     "tiles": r"(?<!tex)tile|tuile",

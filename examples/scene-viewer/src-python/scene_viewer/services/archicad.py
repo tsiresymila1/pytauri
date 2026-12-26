@@ -22,7 +22,10 @@ from scene_viewer.services import notes, sides
 PORTS = range(19723, 19744)  # one for each ArchiCAD that runs
 QUICK = 0.4  # seconds, to know whether somebody is there
 SLOW = 900  # seconds: a large building takes minutes to export
-SIDES = ("reference", "opposite", "side")  # of a wall, as in `sides.Wall`
+SIDES = {  # as in `sides.Sided`
+    "Wall": ("reference", "opposite", "side"),
+    "Slab": ("top", "bottom", "side"),
+}
 LONGEST = 40  # letters
 SCALE = 100  # of the plans: texts have the size they have on paper
 NOBODY = "ArchiCAD is not running: open your project in it, then try again"
@@ -50,9 +53,9 @@ def fetch(folder: Path) -> Path:
     # what is written on the plans is not in the file: it names the rooms
     with contextlib.suppress(SceneError, LookupError, TypeError):
         notes.write(file, _texts(port))
-    # nor the colours of walls whose sides differ
+    # nor the colours of walls and slabs whose sides differ
     with contextlib.suppress(SceneError, LookupError, TypeError):
-        sides.write(file, _walls(port))
+        sides.write(file, _sided(port))
     return file
 
 
@@ -81,37 +84,45 @@ def _texts(port: int) -> list[notes.Note]:
     return found
 
 
-def _walls(port: int) -> list[sides.Wall]:
-    listed = _tapir(port, "GetElementsByType", {"elementType": "Wall"})["elements"]
-    if not listed:
-        return []
-    told = _tapir(port, "GetDetailsOfElements", {"elements": listed}, SLOW)
+def _sided(port: int) -> list[sides.Sided]:
     found = []
-    for item, one in zip(listed, told["detailsOfElements"], strict=True):
-        details = one.get("details") or {}
-        given = [details.get(f"{s}Material") or {} for s in SIDES]
-        # one that is not overridden comes from the structure of the wall: the file has it
-        if not all(g.get("overridden") for g in given) or details.get("arcAngle"):
+    for kind, names in SIDES.items():
+        listed = _tapir(port, "GetElementsByType", {"elementType": kind})["elements"]
+        if not listed:
             continue
-        ids = [g["attributeId"]["guid"] for g in given]
-        if len(set(ids)) > 1:
-            found.append((item["elementId"]["guid"], details, ids))
+        told = _tapir(port, "GetDetailsOfElements", {"elements": listed}, SLOW)
+        for item, one in zip(listed, told["detailsOfElements"], strict=True):
+            details = one.get("details") or {}
+            given = [details.get(f"{name}Material") or {} for name in names]
+            # one that is not overridden comes from the structure: the file has it
+            if not all(g.get("overridden") for g in given) or details.get("arcAngle"):
+                continue
+            ids = [g["attributeId"]["guid"] for g in given]
+            if len(set(ids)) > 1:
+                found.append((item["elementId"]["guid"], details, ids))
     if not found:
         return []
-    wanted = [
-        {"attributeId": {"guid": i}} for i in {i for _, _, ids in found for i in ids}
-    ]
-    known = _tapir(port, "GetSurfaces", {"attributeIds": wanted})["surfaces"]
+    wanted = {i for _, _, ids in found for i in ids}
+    asked = {"attributeIds": [{"attributeId": {"guid": i}} for i in wanted]}
+    known = _tapir(port, "GetSurfaces", asked)["surfaces"]
     paints = {s["attributeId"]["guid"]: _paint(s) for s in known}
     return [
-        sides.Wall(
+        sides.Sided(
             guid=ifcopenshell.guid.compress(UUID(guid).hex),
-            start=(details["begCoordinate"]["x"], details["begCoordinate"]["y"]),
-            end=(details["endCoordinate"]["x"], details["endCoordinate"]["y"]),
+            line=_line(details),
             paints=(paints[ids[0]], paints[ids[1]], paints[ids[2]]),
         )
         for guid, details, ids in found
     ]
+
+
+def _line(
+    wall: dict[str, Any],
+) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    if "begCoordinate" not in wall:
+        return None  # a slab
+    start, end = wall["begCoordinate"], wall["endCoordinate"]
+    return (start["x"], start["y"]), (end["x"], end["y"])
 
 
 def _paint(surface: dict[str, Any]) -> sides.Paint:

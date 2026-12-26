@@ -83,7 +83,7 @@ def _doors(bodies: Sequence[Body]) -> list[Issue]:
         if door.element.kind != "Door":
             continue
         floor, top = _free(door, around)
-        if top - floor < LOW_DOOR:
+        if round(top - floor, 2) < LOW_DOOR:
             what = f"{top - floor:.2f} m free"
             if (buried := floor - door.low[2]) > 0.02:
                 what += f", its foot is {buried:.2f} m under the floor"

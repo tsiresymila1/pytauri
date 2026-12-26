@@ -100,13 +100,13 @@ def _surfaces(
     model: Any,
     shape: Any,
     element: Element,
-    wall: sides.Wall | None,
+    sided: sides.Sided | None,
     vertices: NDArray,
     faces: NDArray,
 ) -> list[tuple[Surface, NDArray]]:
     """What is seen of an element, and which of its faces have it."""
-    if wall and (which := sides.of(wall, vertices, faces)) is not None:
-        return [(p.surface, which == i) for i, p in enumerate(wall.paints)]
+    if sided and (which := sides.of(sided, vertices, faces)) is not None:
+        return [(p.surface, which == i) for i, p in enumerate(sided.paints)]
     materials = np.array(shape.geometry.material_ids)
     found = []
     for i in np.unique(materials):

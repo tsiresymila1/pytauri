@@ -13,8 +13,8 @@ DARK, PALE, END = (
 )
 
 
-def wall(start: tuple, end: tuple) -> sides.Wall:
-    return sides.Wall(guid="w", start=start, end=end, paints=(DARK, PALE, END))
+def wall(start: tuple, end: tuple) -> sides.Sided:
+    return sides.Sided(guid="w", line=(start, end), paints=(DARK, PALE, END))
 
 
 @pytest.mark.parametrize(
@@ -28,9 +28,20 @@ def test_each_side_has_its_paint(y: float, outside: int) -> None:
         found = sides.of(wall(*ends), np.array(box.vertices), faces)
         assert found is not None
         across = box.face_normals[:, 1].round()
-        assert (found[across == outside] == sides.REFERENCE).all()
-        assert (found[across == -outside] == sides.OPPOSITE).all()
+        assert (found[across == outside] == sides.FIRST).all()
+        assert (found[across == -outside] == sides.SECOND).all()
         assert (found[across == 0] == sides.END).all()
+
+
+def test_a_slab_has_tiles_over_it_and_a_ceiling_under_it() -> None:
+    box = trimesh.creation.box(bounds=[(0, 0, 0), (4, 4, 0.2)])
+    slab = sides.Sided(guid="s", paints=(DARK, PALE, END))
+    found = sides.of(slab, np.array(box.vertices), np.array(box.faces))
+    assert found is not None
+    up = box.face_normals[:, 2].round()
+    assert (found[up == 1] == sides.FIRST).all()
+    assert (found[up == -1] == sides.SECOND).all()
+    assert (found[up == 0] == sides.END).all()
 
 
 def test_a_line_in_the_middle_says_nothing() -> None:

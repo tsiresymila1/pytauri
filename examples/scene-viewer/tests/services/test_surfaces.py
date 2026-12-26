@@ -21,6 +21,8 @@ from scene_viewer.services.merged import Surface, joinery
         ("Wood - Pine Grained Horizontal", "wood"),
         ("Carpet - 03", "fabric"),
         ("Clay tiles", "tiles"),
+        ("Tiles - White Matte 15x15", "ceramic"),
+        ("Carrelage - Blanc 60x60", "ceramic"),
         ("Lime plaster", "plaster"),
     ],
 )
