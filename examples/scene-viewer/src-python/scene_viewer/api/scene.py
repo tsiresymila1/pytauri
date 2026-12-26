@@ -1,5 +1,6 @@
 """Scenes: open a model file, the sample house or the demo city, as a .glb the page loads."""
 
+import contextlib
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -42,6 +43,16 @@ def scene_open(body: OpenIn, app_handle: AppHandle) -> convert.SceneInfo:
 
 @commands.command()
 def scene_sample(app_handle: AppHandle) -> convert.SceneInfo:
+    return convert.to_glb(SAMPLE, _cache_dir(app_handle))
+
+
+@commands.command()
+def scene_last(app_handle: AppHandle) -> convert.SceneInfo:
+    """What was open the last time; the first time, the sample house."""
+    path = project.last(data_dir(app_handle))
+    if path is not None and path != SAMPLE:
+        with contextlib.suppress(SceneError):
+            return apart.to_glb(path, _cache_dir(app_handle))
     return convert.to_glb(SAMPLE, _cache_dir(app_handle))
 
 

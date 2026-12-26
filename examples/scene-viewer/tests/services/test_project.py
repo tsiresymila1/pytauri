@@ -66,3 +66,15 @@ def test_other_files_are_not_projects(tmp_path: Path) -> None:
 def test_old_projects_have_one_size() -> None:
     old = {"kind": "tree", "position": (0, 0, 0), "turn": 0, "size": 1.2}
     assert PlacedObject.model_validate(old).size == (1.2, 1.2, 1.2)
+
+
+def test_the_last_building_is_opened_again(tmp_path: Path) -> None:
+    data, house = tmp_path / "data", tmp_path / "été.ifc"
+    assert project.last(data) is None
+    house.touch()
+    project.remember(data, str(house))
+    assert project.last(data) == house
+    assert project.last(data) is None  # not shown since: it may be what stops the app
+    project.remember(data, str(house))
+    house.unlink()
+    assert project.last(data) is None

@@ -20,6 +20,7 @@ type Wanted = {
   fps?: number;
   width?: number;
   height?: number;
+  quick?: boolean;
 };
 
 const WAIST = 1; // metres: what is lower than this under a table is not a way
@@ -36,6 +37,7 @@ export const visiting = (app: App) => ({
     fps = 60,
     width = 1920,
     height = 1080,
+    quick,
     ...how
   }: Wanted) => {
     const { viewer } = app;
@@ -67,11 +69,11 @@ export const visiting = (app: App) => ({
     const begun = performance.now();
     try {
       const flight = { seconds: visit.seconds, seek, blurred: true };
-      await exportVideo(viewer, flight, { fps, size: { width, height } }, (done, total) => {
+      await exportVideo(viewer, flight, { fps, size: { width, height }, quick }, (done, total) => {
         const left = ((performance.now() - begun) / done) * (total - done);
         const part = Math.round((100 * done) / total);
         status(
-          `Making the film: ${part} %, ${minutes(left)} left. It jumps here, not in the film.`,
+          `Making the film: ${part} %, ${minutes(left)} left. It is slow here, not in the film.`,
         );
       });
     } finally {
@@ -130,7 +132,7 @@ function play({ viewer }: App, visit: Visit, seek: (time: number) => void, leave
 const minutes = (ms: number) =>
   ms > 90_000 ? `${Math.round(ms / 60_000)} min` : `${Math.ceil(ms / 1000)} s`;
 
-function plan(app: App, doors: Set<number>, { rooms, start, around = 8, speed = 1 }: Wanted) {
+function plan(app: App, doors: Set<number>, { rooms, start, around = 11.5, speed = 1 }: Wanted) {
   const { building, viewer } = app;
   if (!building?.rooms.length) throw new Error("no rooms are known here; use `save_film`");
   const level = (name: string) => building.storeys.findIndex((s) => s.name === name);

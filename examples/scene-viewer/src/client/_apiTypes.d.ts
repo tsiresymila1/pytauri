@@ -114,6 +114,8 @@ export type RootModelListLine = Line[];
 export type Id6 = string;
 export type Fps = number;
 export type Path7 = string;
+export type Film = string | null;
+export type Path8 = string;
 export type Source2 = string;
 export type Kind3 = string;
 /**
@@ -165,7 +167,7 @@ export type Views = View[];
 export type Kind4 = string;
 export type Strength = number;
 export type Ground = string;
-export type Path8 = string;
+export type Path9 = string;
 export type Source3 = string;
 export type Source4 = string;
 
@@ -178,6 +180,10 @@ export interface Commands {
     output: SceneInfo;
   };
   scene_sample: {
+    input: void | undefined;
+    output: SceneInfo;
+  };
+  scene_last: {
     input: void | undefined;
     output: SceneInfo;
   };
@@ -279,6 +285,10 @@ export interface Commands {
   };
   film_keep: {
     input: KeepIn;
+    output: RootModelStr;
+  };
+  film_show: {
+    input: FilmIn;
     output: RootModelStr;
   };
   photo_save: {
@@ -501,12 +511,17 @@ export interface ExportIn {
 }
 export interface KeepIn {
   path: Path7;
+  film?: Film;
+  [k: string]: unknown;
+}
+export interface FilmIn {
+  path: Path8;
   [k: string]: unknown;
 }
 export interface SaveAsIn {
   source: Source2;
   project: Project;
-  path: Path8;
+  path: Path9;
   [k: string]: unknown;
 }
 export interface Project {

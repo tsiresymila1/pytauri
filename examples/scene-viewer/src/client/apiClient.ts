@@ -23,6 +23,16 @@ export async function sceneSample(
     return await pyInvoke("scene_sample", body, options);
 }
 
+/**
+ * What was open the last time; the first time, the sample house.
+ */
+export async function sceneLast(
+    body: Commands["scene_last"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["scene_last"]["output"]> {
+    return await pyInvoke("scene_last", body, options);
+}
+
 export async function sceneDemo(
     body: Commands["scene_demo"]["input"],
     options?: InvokeOptions
@@ -221,6 +231,16 @@ export async function filmKeep(
     options?: InvokeOptions
 ): Promise<Commands["film_keep"]["output"]> {
     return await pyInvoke("film_keep", body, options);
+}
+
+/**
+ * The page only reads its cache: a film that was kept elsewhere is linked there.
+ */
+export async function filmShow(
+    body: Commands["film_show"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["film_show"]["output"]> {
+    return await pyInvoke("film_show", body, options);
 }
 
 /**

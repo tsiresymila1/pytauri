@@ -22,12 +22,13 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 - **Record** what you do, or make a **film** from a line of viewpoints, each with its hour;
   **photos** up to 4K
 - **Film a visit**: ask the agent. In by the entrance, through the doors, up the stairs, and a
-  look around each room
+  look around each room. `quick` makes it some times faster, and the film is in the chat
 - **Find, select, hide** by storey and kind; read the properties written in the file
 - **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
 - **Cuts and floor plans**, with the cut walls filled, and **distances**
 
-The file of the building never changes. What you do is kept for each building and can be
+The app opens on the building that you had the last time. Its file never changes. What you do is
+kept for each building and can be
 undone. *Save as* writes a `.scene` file with the building inside, to open elsewhere.
 Areas and volumes stay those of the file, also for the elements that you resize.
 

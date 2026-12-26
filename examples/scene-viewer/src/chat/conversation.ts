@@ -5,6 +5,7 @@ import { icon } from "../ui/icons";
 import { copyText, markdown } from "../ui/markdown";
 import { chipOf } from "./files";
 import { enlarge } from "./lightbox";
+import { filmOf } from "./film";
 import { subjectOf, wordsOf } from "./tools";
 
 export type Said = {
@@ -30,6 +31,7 @@ export type Entry =
   | { kind: "theirs" | "think" | "error"; text: string }
   | Tool;
 
+const FILMS = ["film_visit", "save_film", "record"]; // tools that make one, at `path`
 const NEAR = 60; // pixels from the end: then the view follows
 
 export class Conversation {
@@ -37,6 +39,8 @@ export class Conversation {
   private readonly place: HTMLElement;
   private readonly nodes = new Map<Entry, HTMLElement>();
   private readonly changed = new Set<Entry>();
+  /** Made once: a film that plays goes on when its row is drawn again. */
+  private readonly films = new Map<string, HTMLElement>();
   private readonly notice = h("p", { className: "notice", role: "status" });
   private follows = true;
   private frame = 0;
@@ -55,6 +59,7 @@ export class Conversation {
   open(entries: Entry[]) {
     this.entries = [];
     this.nodes.clear();
+    this.films.clear();
     this.changed.clear();
     this.place.replaceChildren();
     for (const entry of entries) this.add(entry);
@@ -197,6 +202,12 @@ export class Conversation {
     if (text) more.push(h("pre", {}, text));
     const details = h("details", { className: `tool ${state}` }, row, ...more);
     if (!more.length) details.classList.add("plain");
+    const film = state === "done" && FILMS.includes(name) && given?.path;
+    if (typeof film === "string") {
+      const shown = this.films.get(film) ?? filmOf(film, () => this.follows && this.draw());
+      this.films.set(film, shown);
+      return h("div", { className: "used" }, details, shown);
+    }
     if (!images.length) return details;
     const all = images.map((src, i) => {
       const image = h("img", { src, alt: `${wordsOf(name, true)} ${subject}` });

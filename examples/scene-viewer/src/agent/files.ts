@@ -5,7 +5,14 @@ import { exportVideo } from "../scene/videoExport";
 import { toPage, type Triple } from "./units";
 
 type View = { from: Triple; to: Triple; hour?: number; seconds?: number };
-type Film = { path: string; views: View[]; fps?: number; width?: number; height?: number };
+type Film = {
+  path: string;
+  views: View[];
+  fps?: number;
+  width?: number;
+  height?: number;
+  quick?: boolean;
+};
 
 export type Openers = {
   file(path: string): Promise<void>;
@@ -35,7 +42,7 @@ export const files = (app: App, open: Openers) => ({
   save_project: ({ path }: { path: string }) => app.project.saveAs(path),
 
   /** A flight through these views, in order. */
-  save_film: async ({ path, views, fps = 30, width = 1920, height = 1080 }: Film) => {
+  save_film: async ({ path, views, fps = 30, width = 1920, height = 1080, quick }: Film) => {
     if (views.length < 2) throw new Error("a film needs two views or more");
     const { path: flight } = app.film;
     const hour = app.sun.hour;
@@ -48,7 +55,7 @@ export const files = (app: App, open: Openers) => ({
       })),
     );
     app.film.refresh();
-    await exportVideo(app.viewer, flight, { fps, size: { width, height } }, () => {});
+    await exportVideo(app.viewer, flight, { fps, size: { width, height }, quick }, () => {});
     return api.filmKeep({ path });
   },
 });

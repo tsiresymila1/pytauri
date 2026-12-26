@@ -8,7 +8,7 @@ const AHEAD = 1.5; // metres: where one looks while walking
 const OUTSIDE = 45; // squares walked before the entrance: 4.5 m
 const MARGIN = 6; // metres around the building
 const NEAR = 1.5; // metres from the middle of a room, when a table is there
-const LOOK = 1.5; // metres walked before the middle of a room, and after, while looking around
+const LOOK = 2; // metres walked before the middle of a room, and after, while looking around
 const ROUND = 7; // points of 10 cm: a corner is cut over this
 const TURNING = 0.7; // seconds to go back
 const TURN = 0.8; // radians per second, at a corner
@@ -18,7 +18,7 @@ const ENTRANCE = /entr[ayé]|entrance|hall|foyer|lobby|vestibule|porch|v[ée]ran
 const SIDES = 3; // squares kept from the walls when a corner is cut
 const FULL = 2 * Math.PI;
 const HEAD = 0.7; // radians per second: a head that turns, on average
-const STARE = 0.7; // seconds on each thing
+const STARE = 0.5; // seconds on each thing
 const USUAL = 8; // seconds for a room with one door, at this pace
 
 export type Stop = { name: string; storey: string; area: number; outside: boolean; at: Spot };
@@ -245,7 +245,7 @@ export class Visit {
     const out = around(go - come);
     const [side, size] = [out < 0 ? -1 : 1, Math.abs(out)];
     const usual =
-      size > 2.1 ? [-0.8, 0.65, 1.85] : size > 0.8 ? [-0.9, size / 2 - 0.1, size + 0.6] : [-1, 1];
+      size > 2.1 ? [-0.6, 0.7, 1.85] : size > 0.8 ? [-0.6, size / 2, size + 0.4] : [-0.8, 0.8];
     const found = usual.map((about): Glance => {
       const sights = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45].map((more) => {
         const angle = side * (about + more);

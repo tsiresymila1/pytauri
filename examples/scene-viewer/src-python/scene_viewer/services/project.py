@@ -3,6 +3,7 @@
 Kept by itself for each building, or saved as a `.scene` file that also has the building.
 """
 
+import contextlib
 import hashlib
 import json
 import zipfile
@@ -16,6 +17,7 @@ from scene_viewer.errors import SceneError
 SUFFIX = ".scene"
 MOST = 4 << 30  # bytes: a `.scene` that says it is larger is not one of ours
 CONTENT = "project.json"
+LAST = "last.txt"  # the building that was open, for the next time
 
 Point = tuple[float, float, float]
 Size = Annotated[
@@ -95,6 +97,24 @@ def save(folder: Path, source: str, project: Project) -> None:
         draft.replace(file)
     except OSError as e:
         raise SceneError(f"cannot save the project: {e.strerror}") from None
+
+
+def remember(data: Path, source: str) -> None:
+    """It is what the app opens the next time."""
+    with contextlib.suppress(OSError):  # not worth an error
+        data.mkdir(parents=True, exist_ok=True)
+        (data / LAST).write_text(source, "utf-8")
+
+
+def last(data: Path) -> Path | None:
+    """The building that was open, if it is still there. It is forgotten until it is shown
+    again: one that the app cannot open does not come back each time."""
+    try:
+        path = Path((data / LAST).read_text("utf-8"))
+        (data / LAST).unlink()
+    except (OSError, ValueError):
+        return None
+    return path if path.is_file() else None
 
 
 def save_as(path: Path, source: Path, project: Project) -> Path:

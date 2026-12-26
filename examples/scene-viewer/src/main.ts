@@ -138,7 +138,7 @@ async function start() {
     city: async () => show(await api.sceneDemo()),
   });
   splash.step("Reading the building in Python…", 0.7);
-  await house();
+  await show(await api.sceneLast());
   splash.step("Drawing it…", 0.95);
   await viewer.drawn();
   splash.leave();

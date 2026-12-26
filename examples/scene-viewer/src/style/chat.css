@@ -277,6 +277,21 @@ figcaption {
 .pictures button:active {
   transform: scale(0.99);
 }
+.film button {
+  position: relative;
+  cursor: pointer;
+}
+.film svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  box-sizing: content-box;
+  padding: 13px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+}
+.pictures video,
 .pictures img {
   display: block;
   width: 100%;

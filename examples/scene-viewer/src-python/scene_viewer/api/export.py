@@ -1,5 +1,6 @@
 """Photos and videos: the page renders each picture, Python writes it, or makes an MP4."""
 
+import hashlib
 import os
 import shutil
 import time
@@ -24,6 +25,11 @@ class ExportIn(BaseModel):
 
 class KeepIn(BaseModel):
     path: str  # where to put the film
+    film: str | None = None  # one that was kept already; the last one otherwise
+
+
+class FilmIn(BaseModel):
+    path: str
 
 
 def _films(app_handle: AppHandle) -> Path:
@@ -80,14 +86,39 @@ def export_finish() -> str:
 
 @commands.command()
 def film_keep(body: KeepIn, app_handle: AppHandle) -> str:
-    folder = _films(app_handle)
-    take = max(folder.glob("*.mp4"), default=None)
+    if body.film:
+        take = _film(body.film)
+    else:
+        take = max(_films(app_handle).glob("*.mp4"), default=None)
     if take is None:
         raise InvokeException("there is no film to keep")
     try:
         return shutil.copyfile(take, Path(body.path).with_suffix(".mp4")).as_posix()
     except OSError as e:
         raise InvokeException(f"cannot save the film: {e.strerror}") from None
+
+
+@commands.command()
+def film_show(body: FilmIn, app_handle: AppHandle) -> str:
+    """The page only reads its cache: a film that was kept elsewhere is linked there."""
+    film = _film(body.path)
+    if film is None:
+        raise InvokeException("this film was moved")
+    key = f"{film.resolve()}|{film.stat().st_mtime_ns}"
+    folder = _films(app_handle).with_name("shown")
+    linked = folder / f"{hashlib.sha1(key.encode()).hexdigest()[:16]}.mp4"
+    if not linked.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            linked.hardlink_to(film.resolve())
+        except OSError:  # on another disk
+            shutil.copyfile(film, linked)
+    return str(linked)
+
+
+def _film(path: str) -> Path | None:
+    film = Path(path)
+    return film if film.suffix.lower() == ".mp4" and film.is_file() else None
 
 
 @commands.command()

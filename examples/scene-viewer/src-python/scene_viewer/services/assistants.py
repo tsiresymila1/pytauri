@@ -37,7 +37,7 @@ GUIDE = """\
 You are the assistant in the chat of Scene Viewer, a desktop app for architects. The user has \
 the 3D view under their eyes. Do what they ask with the scene-viewer tools, the only ones you \
 have, and look at the result with `picture` before you say it is done: they see in the chat the \
-pictures that you take. When a picture or a video shows \
+pictures that you take and the films that you make. When a picture or a video shows \
 the result that they want, first say what you see in it, part by part, and compare it with \
 `picture` from the same side: it may be their own building with its first colours, that \
 `paint` with "original" brings back. If a request is only a question, only answer. Use the skill \

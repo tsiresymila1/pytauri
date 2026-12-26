@@ -10,7 +10,8 @@ type Flight = {
   /** Moves while a picture is taken, as with a real camera: a turn looks smooth. */
   readonly blurred?: boolean;
 };
-type Video = { fps: number; size: Size };
+/** `quick`: the light does not bounce, as in the view while it moves. */
+type Video = { fps: number; size: Size; quick?: boolean };
 
 const SHUTTER = 0.5; // of the time of a frame, it is open
 const PICTURES = 5; // averaged for each frame: the light bounces in films too
@@ -20,7 +21,7 @@ const FAST = 3; // the same over 30 frames per second: the eye averages them too
 export async function exportVideo(
   viewer: Viewer,
   flight: Flight,
-  { fps, size }: Video,
+  { fps, size, quick }: Video,
   onProgress: (done: number, total: number) => void,
 ): Promise<string> {
   const total = Math.max(2, Math.round(flight.seconds * fps));
@@ -35,7 +36,7 @@ export async function exportVideo(
       viewer.environment.weather.step(1 / fps);
       viewer.life.step(1 / fps);
       if (viewer.life.moving) viewer.environment.refreshShadows();
-      const pictures = fps > 30 ? FAST : PICTURES;
+      const pictures = quick ? 0 : fps > 30 ? FAST : PICTURES;
       const frame = capture(viewer, copies[i % 2], "image/jpeg", pictures, (part) => {
         if (flight.blurred) flight.seek(time + (part * SHUTTER) / fps);
       });

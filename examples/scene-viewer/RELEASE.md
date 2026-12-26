@@ -1,7 +1,7 @@
 # Releasing Scene Viewer
 
 1. Set the version in `pyproject.toml` and `src-python/scene_viewer/app.toml`.
-2. `git tag demo/scene-viewer/v0.4.0 && git push fork demo/scene-viewer/v0.4.0`: the workflow
+2. `git tag demo/scene-viewer/v0.4.1 && git push fork demo/scene-viewer/v0.4.1`: the workflow
    builds and tests on Linux and Windows, and makes a draft with the notes below.
 3. On a Mac: `uv run pytauri-next build --smoke e2e/drive.py`, then add the `.dmg` to the draft.
 4. Check, and publish. Never as "latest".
@@ -9,6 +9,17 @@
 ## Release notes
 
 A viewer and a workshop for architects, made with Python and WebGPU.
+
+**New in 0.4.1**
+
+- **Visits**: ask the agent to film a visit. The camera walks in by the entrance, through the
+  doors and up the stairs, and looks around each room as a person does. It also plays at once in
+  the window. The way is found by itself, whatever the building
+- The **films** that the agent makes are in the chat, and can be made some times faster
+- The app opens on the building that you had the last time
+- Fixed: with two windows open, the agent of the chat could work in the other one
+- Fixed: a film was spoiled when the window changed its size while it was made
+- Pictures of the chat open centred, in their full size
 
 **New in 0.4**
 

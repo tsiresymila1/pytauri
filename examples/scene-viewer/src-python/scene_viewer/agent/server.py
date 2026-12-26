@@ -573,12 +573,23 @@ def save_film(
     fps: int = 30,
     width: int = 1920,
     height: int = 1080,
+    quick: Annotated[
+        bool, Field(description="some times faster to make, with a simpler light")
+    ] = False,
 ) -> str:
     """Make a film that flies through views, in order, in straight lines: it goes through
     walls. To visit the inside, use `film_visit`. The sun goes from the hour of one to
     the hour of the next; people and cars that have a way move. It takes a few minutes."""
     sent = [v.model_dump(mode="json", by_alias=True, exclude_none=True) for v in views]
-    return ask("save_film", path=path, views=sent, fps=fps, width=width, height=height)
+    return ask(
+        "save_film",
+        path=path,
+        views=sent,
+        fps=fps,
+        width=width,
+        height=height,
+        quick=quick,
+    )
 
 
 @server.tool()
@@ -596,20 +607,25 @@ def film_visit(
     ] = None,
     around: Annotated[
         float,
-        Field(ge=2, le=30, description="seconds to look around a room, 270 degrees"),
-    ] = 6,
-    speed: Annotated[float, Field(ge=0.3, le=3, description="metres per second")] = 1.4,
+        Field(ge=2, le=30, description="seconds to look around a room with one door"),
+    ] = 11.5,
+    speed: Annotated[float, Field(ge=0.3, le=3, description="metres per second")] = 1,
     lens: Annotated[float, Field(ge=12, le=50, description="mm")] = 20,
     fps: Annotated[int, Field(ge=10, le=60)] = 60,
     width: Annotated[int, Field(ge=320, le=3840)] = 1920,
     height: Annotated[int, Field(ge=180, le=2160)] = 1080,
+    quick: Annotated[
+        bool, Field(description="some times faster to make, with a simpler light")
+    ] = False,
 ) -> dict[str, Any]:
     """Film a visit on foot, as a person does it: in by the entrance, through the doors, up
-    the stairs, and a look around each room: at the
-    furniture, the windows, the far end. The way is found by itself, never through a wall;
-    the doors on it are open; stairs and corridors are only walked through. Ask first without `path`: it plays at once in the window, at its real
-    speed, and tells the length, the order of the rooms and those that no door nor stair leads
-    to. Say it to the user when some are missing. A visit of several minutes takes long to film: fewer `rooms` make it shorter."""
+    the stairs, and a look around each room: at the furniture, the windows, the far end. The
+    way is found by itself, never through a wall; the doors on it are open; stairs and
+    corridors are only walked through. Ask first without `path`: it plays at once in the
+    window, at its real speed, and tells the length, the order of the rooms and those that no
+    door nor stair leads to. Say it to the user when some are missing. A visit of several
+    minutes takes long to film: propose `quick`, or fewer `rooms`.
+    The user sees the film in the chat."""
     return ask(
         "film_visit",
         path=path,
@@ -621,6 +637,7 @@ def film_visit(
         fps=fps,
         width=width,
         height=height,
+        quick=quick,
     )
 
 

@@ -133,7 +133,7 @@ async def main() -> None:  # noqa: PLR0915 - one after the other
         {"from": [-20, -20, 6], "to": [0, 0, 2], "seconds": 1},
     ]
     film = {"fps": 10, "width": 640, "height": 360}
-    await call("save_film", path=str(TMP / "a.mp4"), views=views, **film)
+    await call("save_film", path=str(TMP / "a.mp4"), views=views, quick=True, **film)
     visit = await call("film_visit", start=[7.5, -4, 0])
     seen = [r["name"] for r in visit["rooms"]]
     check("all the rooms, up the stairs", len(seen) == 6 and not visit["not_reached"])

@@ -38,6 +38,8 @@ def project_save_as(body: SaveAsIn) -> str:
 
 @commands.command()
 def project_load(body: ProjectOf, app_handle: AppHandle) -> Project:
+    if body.source:
+        project.remember(data_dir(app_handle), body.source)
     try:
         return project.load(_folder(app_handle), body.source)
     except SceneError as e:
