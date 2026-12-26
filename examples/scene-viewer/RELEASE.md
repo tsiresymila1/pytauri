@@ -1,7 +1,7 @@
 # Releasing Scene Viewer
 
 1. Set the version in `pyproject.toml` and `src-python/scene_viewer/app.toml`.
-2. `git tag demo/scene-viewer/v0.4.1 && git push fork demo/scene-viewer/v0.4.1`: the workflow
+2. `git tag demo/scene-viewer/v0.5.0 && git push fork demo/scene-viewer/v0.5.0`: the workflow
    builds and tests on Linux and Windows, and makes a draft with the notes below.
 3. On a Mac: `uv run pytauri-next build --smoke e2e/drive.py`, then add the `.dmg` to the draft.
 4. Check, and publish. Never as "latest".
@@ -9,6 +9,20 @@
 ## Release notes
 
 A viewer and a workshop for architects, made with Python and WebGPU.
+
+**New in 0.5**
+
+- **Realistic pictures**: *Render* gives the view to the [Blender](https://www.blender.org) of
+  your computer (free, 4.2 or later), with its sun, lamps, street and passers-by, and shows the
+  picture that it makes. The agent can do it too. Tried on a Mac only so far
+- **What to check**: the *Schedule* starts with a list: doors that are too low or too narrow,
+  elements that are there twice, floors of glass, rooms without a name, a door or a window. A
+  click shows each one. Shapes are measured, no building code is applied
+- **ArchiCAD**: walls and slabs keep a colour on each side, tiles over a floor and a white
+  ceiling under it
+- Floor tiles and lawns are drawn as such
+- Fixed: facades were too dark, with pale marks, when the land is a slab
+- Fixed: the app wrote a file in itself, which broke its signature on a Mac
 
 **New in 0.4.1**
 

@@ -1,6 +1,6 @@
 # App config, shipped inside the Python package.
 productName = "Scene Viewer"
-version = "0.4.1"
+version = "0.5.0"
 identifier = "com.example.scene-viewer"
 
 [build]
