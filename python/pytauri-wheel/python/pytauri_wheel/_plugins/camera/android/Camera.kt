@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import java.io.File
@@ -17,6 +18,13 @@ class CameraPlugin : Plugin() {
   /** Whether a picture (or a video) was written to `path`; false if the user gave up. */
   @Command
   fun capture(call: Call): Boolean {
+    // not needed, unless another plugin declares it: then Android wants it granted
+    val camera = "android.permission.CAMERA"
+    val declared = context.packageManager
+      .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions
+    if (declared?.contains(camera) == true && !requestPermissions(camera)) {
+      throw PluginException("the camera is not allowed")
+    }
     val file = File(call.string("path"))
     val shared = File(context.cacheDir, "shared").apply { mkdirs() }
       .resolve("${System.nanoTime()}.${file.extension}")
