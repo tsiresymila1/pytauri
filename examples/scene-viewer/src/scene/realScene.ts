@@ -16,6 +16,10 @@ const LAND = 1500; // metres
 const LAWN = 0x6b7d3c;
 const SAND = 0xd9c09a;
 
+/** Metres. Two faces in the same place shade each other: Blender draws them black. Those of each
+ * element come out a little, never as much as those of its neighbours. */
+const apart = (element: number) => ((element * 37) % 23) * 1e-4;
+
 type Size = { width: number; height: number };
 type Drawn = { kind: string; height: number; original: THREE.Material };
 type Made = { material: THREE.MeshStandardMaterial; metres: number | null };
@@ -79,17 +83,20 @@ class Plain {
       const { index, attributes } = mesh.geometry;
       const count = index ? index.count : attributes.position.count;
       const corners: number[] = [];
+      const out: number[] = []; // of each triangle
       for (let i = 0; i < count; i += 3) {
         const at = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
         const element = elementOf(mesh, at[0]);
-        if (element === null || states.isShown(element)) corners.push(...at);
+        if (element !== null && !states.isShown(element)) continue;
+        corners.push(...at);
+        out.push(element === null ? 0 : apart(element));
       }
       if (!corners.length) continue;
       const { finish, original } = mesh.userData;
       const made = await this.material(
         finish ? { finish } : { original: original ?? mesh.material },
       );
-      this.add(mesh, corners, mesh.matrixWorld, made);
+      this.add(mesh, corners, mesh.matrixWorld, made, out);
     }
   }
 
@@ -170,6 +177,7 @@ class Plain {
     corners: number[],
     place: THREE.Matrix4,
     { material, metres }: Made,
+    out: number[] = [],
   ) {
     const { position, normal, uv } = mesh.geometry.attributes;
     const turn = new THREE.Matrix3().getNormalMatrix(place);
@@ -180,6 +188,7 @@ class Plain {
       three.forEach((v, k) => v.fromBufferAttribute(position, corners[i + k]).applyMatrix4(place));
       flat.subVectors(three[1], three[0]).cross(side.subVectors(three[2], three[0])).normalize();
       three.forEach((v, k) => {
+        v.addScaledVector(flat, out[i / 3] ?? 0);
         points.push(v.x, v.y, v.z);
         if (normal)
           n.fromBufferAttribute(normal, corners[i + k])
