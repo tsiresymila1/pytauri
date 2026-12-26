@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "pytauri-next": "^0.3.1",
+    "pytauri-next": "^0.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

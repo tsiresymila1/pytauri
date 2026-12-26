@@ -6,6 +6,7 @@ import {
   requestPermission,
   sendNotification,
 } from "pytauri-next/notification";
+import { setBars } from "pytauri-next/screen";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
 import type { Note } from "./client/_apiTypes";
@@ -46,6 +47,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    void setBars(); // on a phone: the bars of the system take the color of the page
   }, [theme]);
 
   async function toggleTheme() {
