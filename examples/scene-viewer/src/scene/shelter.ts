@@ -1,13 +1,23 @@
 // What is under a roof: the height of the highest thing over each point of the ground, seen
 // from above. Rain and snow stop there, and less light of the sky comes in below.
 import * as THREE from "three/webgpu";
-import { float, ivec2, positionWorld, smoothstep, textureLoad, uniform, vec2 } from "three/tsl";
+import {
+  float,
+  ivec2,
+  normalWorldGeometry,
+  positionWorld,
+  smoothstep,
+  textureLoad,
+  uniform,
+  vec2,
+} from "three/tsl";
 import type { Triangles } from "./triangles";
 
 const SIDE = 384; // points along each side
 const MARGIN = 2; // metres around the building
 const NOTHING = -1e4;
 const DEEP = 3; // metres from the edge of the roof to where it is dark
+const LAND = 1; // metres over the ground: what is lower is no roof, the land may be a slab
 const INSIDE = 0.34; // the light of the sky that reaches the middle of a room
 
 export class Shelter {
@@ -28,12 +38,12 @@ export class Shelter {
   }
 
   /** Look at the building from above again: something was hidden, or moved. */
-  update(triangles: Triangles, box: THREE.Box3) {
+  update(triangles: Triangles, box: THREE.Box3, ground: number) {
     this.corner.value.set(box.min.x - MARGIN, box.min.z - MARGIN);
     this.size.value.set(box.max.x - box.min.x, box.max.z - box.min.z).addScalar(2 * MARGIN);
     this.clear();
     triangles.each((a, b, c) => this.draw(a, b, c));
-    this.spread();
+    this.spread(ground + LAND);
     this.map.needsUpdate = true;
   }
 
@@ -45,7 +55,9 @@ export class Shelter {
 
   /** For the shaders: how much of the light of the sky comes to this point. */
   readonly sky = () => {
-    const { inside, height, seen } = this.look(positionWorld);
+    // in front of the face: a wall is not under its own top
+    const before = this.size.x.max(this.size.y).mul(1.5 / SIDE);
+    const { inside, height, seen } = this.look(positionWorld.add(normalWorldGeometry.mul(before)));
     const under = smoothstep(-0.15, -0.6, positionWorld.y.sub(height)).mul(inside);
     return float(1).sub(under.mul(seen.oneMinus()).mul(1 - INSIDE));
   };
@@ -98,21 +110,21 @@ export class Shelter {
   }
 
   /** From the edge of a roof to its middle, less and less sky. */
-  private spread() {
-    const far = this.distances();
+  private spread(lowest: number) {
+    const far = this.distances(lowest);
     const deep = (DEEP * SIDE) / Math.max(this.size.value.x, this.size.value.y);
     for (let i = 0; i < far.length; i++) this.data[i * 4 + 1] = Math.max(0, 1 - far[i] / deep);
   }
 
   /** How many points to the nearest one without a roof: two passes over the grid. */
-  private distances() {
+  private distances(lowest: number) {
     const far = new Float32Array(SIDE * SIDE);
     const near = (i: number, j: number) =>
       i < 0 || j < 0 || i >= SIDE || j >= SIDE ? 0 : far[j * SIDE + i];
     const pass = (i: number, j: number, way: number) => {
       const at = j * SIDE + i;
       const beside = Math.min(near(i - way, j), near(i, j - way)) + 1;
-      far[at] = this.data[at * 4] === NOTHING ? 0 : Math.min(far[at], beside);
+      far[at] = this.data[at * 4] < lowest ? 0 : Math.min(far[at], beside);
     };
     far.fill(1e6);
     for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) pass(i, j, 1);

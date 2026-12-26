@@ -191,7 +191,7 @@ export class Viewer {
   /** Elements were hidden, shown or moved: the rain comes in elsewhere. */
   rebuilt() {
     this.sorted = null;
-    this.environment.shelter.update(this.triangles, this.box);
+    this.environment.shelter.update(this.triangles, this.box, this.ground);
     this.redrawAll();
   }
 

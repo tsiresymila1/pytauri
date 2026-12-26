@@ -12,13 +12,17 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from uuid import UUID
+
+import ifcopenshell.guid
 
 from scene_viewer.errors import SceneError
-from scene_viewer.services import notes
+from scene_viewer.services import notes, sides
 
 PORTS = range(19723, 19744)  # one for each ArchiCAD that runs
 QUICK = 0.4  # seconds, to know whether somebody is there
 SLOW = 900  # seconds: a large building takes minutes to export
+SIDES = ("reference", "opposite", "side")  # of a wall, as in `sides.Wall`
 LONGEST = 40  # letters
 SCALE = 100  # of the plans: texts have the size they have on paper
 NOBODY = "ArchiCAD is not running: open your project in it, then try again"
@@ -46,6 +50,9 @@ def fetch(folder: Path) -> Path:
     # what is written on the plans is not in the file: it names the rooms
     with contextlib.suppress(SceneError, LookupError, TypeError):
         notes.write(file, _texts(port))
+    # nor the colours of walls whose sides differ
+    with contextlib.suppress(SceneError, LookupError, TypeError):
+        sides.write(file, _walls(port))
     return file
 
 
@@ -72,6 +79,49 @@ def _texts(port: int) -> list[notes.Note]:
         floor = levels[item["floorIndex"]]
         found.append(notes.Note(text=text, floor=floor, x=x, y=y))
     return found
+
+
+def _walls(port: int) -> list[sides.Wall]:
+    listed = _tapir(port, "GetElementsByType", {"elementType": "Wall"})["elements"]
+    if not listed:
+        return []
+    told = _tapir(port, "GetDetailsOfElements", {"elements": listed}, SLOW)
+    found = []
+    for item, one in zip(listed, told["detailsOfElements"], strict=True):
+        details = one.get("details") or {}
+        given = [details.get(f"{s}Material") or {} for s in SIDES]
+        # one that is not overridden comes from the structure of the wall: the file has it
+        if not all(g.get("overridden") for g in given) or details.get("arcAngle"):
+            continue
+        ids = [g["attributeId"]["guid"] for g in given]
+        if len(set(ids)) > 1:
+            found.append((item["elementId"]["guid"], details, ids))
+    if not found:
+        return []
+    wanted = [
+        {"attributeId": {"guid": i}} for i in {i for _, _, ids in found for i in ids}
+    ]
+    known = _tapir(port, "GetSurfaces", {"attributeIds": wanted})["surfaces"]
+    paints = {s["attributeId"]["guid"]: _paint(s) for s in known}
+    return [
+        sides.Wall(
+            guid=ifcopenshell.guid.compress(UUID(guid).hex),
+            start=(details["begCoordinate"]["x"], details["begCoordinate"]["y"]),
+            end=(details["endCoordinate"]["x"], details["endCoordinate"]["y"]),
+            paints=(paints[ids[0]], paints[ids[1]], paints[ids[2]]),
+        )
+        for guid, details, ids in found
+    ]
+
+
+def _paint(surface: dict[str, Any]) -> sides.Paint:
+    """With the colour that ArchiCAD writes in its IFC files."""
+    color, part = surface["surfaceColor"], surface["diffuseReflection"] / 100
+    return sides.Paint(
+        name=surface["name"],
+        color=tuple(round(color[c] * part, 3) for c in ("red", "green", "blue")),
+        alpha=1 - surface["transparency"] / 100,
+    )
 
 
 def _find() -> int:

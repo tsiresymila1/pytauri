@@ -10,7 +10,15 @@ import numpy as np
 import trimesh
 from numpy.typing import NDArray
 
-from scene_viewer.services import checks, enclosed, ifc_data, notes, quantities, solids
+from scene_viewer.services import (
+    checks,
+    enclosed,
+    ifc_data,
+    notes,
+    quantities,
+    sides,
+    solids,
+)
 from scene_viewer.services.building import Building, Element, Room, Storey
 from scene_viewer.services.merged import Merged, Surface, joinery
 
@@ -25,6 +33,7 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
     places: list[checks.Place] = []
     seen: list[checks.Body] = []
     merged = Merged()
+    painted = sides.read(path)
     bodies: list[enclosed.Solid] = []
     openings: list[NDArray] = []
     for shape in _shapes(model):
@@ -46,18 +55,12 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
             continue
         element = _element(len(elements), entity, kind, vertices, faces)
         elements.append(element)
-        materials = np.array(shape.geometry.material_ids)
-        surfaces = []
-        for i in np.unique(materials):
-            style = shape.geometry.materials[int(i)] if i >= 0 else None
-            named = ifc_data.name_of_style(model, style.name) if style else None
-            triangles = vertices[faces[materials == i]] @ Z_UP_TO_Y_UP.T
-            surface = _surface(style, named, element)
-            if kind in ("Window", "Door"):
-                surface = joinery(surface)
-            merged.add(surface, triangles, element.id)
-            surfaces.append(surface)
-        glass = all(s.look == "glass" for s in surfaces)
+        surfaces = _surfaces(
+            model, shape, element, painted.get(shape.guid), vertices, faces
+        )
+        for surface, own in surfaces:
+            merged.add(surface, vertices[faces[own]] @ Z_UP_TO_Y_UP.T, element.id)
+        glass = all(s.look == "glass" for s, _ in surfaces)
         seen.append(checks.Body(element, vertices, faces, glass))
 
     if not places:
@@ -91,6 +94,29 @@ def _shapes(model: Any) -> list[Any]:
     # several cores finish in any order: elements must keep their number from one time to
     # the next, since the .glb in the cache holds those numbers
     return sorted(done, key=lambda shape: shape.id)
+
+
+def _surfaces(
+    model: Any,
+    shape: Any,
+    element: Element,
+    wall: sides.Wall | None,
+    vertices: NDArray,
+    faces: NDArray,
+) -> list[tuple[Surface, NDArray]]:
+    """What is seen of an element, and which of its faces have it."""
+    if wall and (which := sides.of(wall, vertices, faces)) is not None:
+        return [(p.surface, which == i) for i, p in enumerate(wall.paints)]
+    materials = np.array(shape.geometry.material_ids)
+    found = []
+    for i in np.unique(materials):
+        style = shape.geometry.materials[int(i)] if i >= 0 else None
+        named = ifc_data.name_of_style(model, style.name) if style else None
+        surface = _surface(style, named, element)
+        if element.kind in ("Window", "Door"):
+            surface = joinery(surface)
+        found.append((surface, materials == i))
+    return found
 
 
 def _element(
