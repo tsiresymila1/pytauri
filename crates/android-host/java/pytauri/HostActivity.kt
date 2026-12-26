@@ -67,6 +67,12 @@ abstract class HostActivity : TauriActivity() {
     this.webView = webView
   }
 
+  /** Dark mode on or off while the app is open: the page follows by itself, not the bars. */
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    showBars()
+  }
+
   override fun onResume() {
     super.onResume()
     Bridge.onResume()

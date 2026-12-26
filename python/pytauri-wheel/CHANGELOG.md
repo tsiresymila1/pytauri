@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.9.21]
+
+### Fixed
+
+- **Android**: the bars of the system follow the dark mode when it changes while the app is open.
+
 ## [0.9.20]
 
 ### Added

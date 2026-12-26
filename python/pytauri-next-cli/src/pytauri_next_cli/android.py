@@ -1026,6 +1026,7 @@ class Device:
             "pytauri:V",
             "Tauri/Console:V",
             "AndroidRuntime:E",
+            "libc:F",  # a crash in native code
             "*:S",
         )
 

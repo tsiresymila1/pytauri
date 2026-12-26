@@ -6,7 +6,7 @@ macOS layout (`<productName>.app`):
 Contents/
   Info.plist
   MacOS/<productName>      # the Python executable itself, so macOS ties it to the bundle
-  lib/libpython3.X.dylib   # python-build-standalone, found via @executable_path/../lib
+  lib/libpython3.X.dylib   # only if the executable (python-build-standalone) needs it
   lib/python3.X/site-packages/
     <the app wheel and its dependencies>
     sitecustomize.py       # starts the app when the executable runs without arguments
@@ -62,7 +62,9 @@ _STDLIB_IGNORE = shutil.ignore_patterns(
     "tcl*",
     "tk*",
     "itcl*",
-    "thread2*",
+    "libtcl*",
+    "libtk*",
+    "thread[0-9]*",
     "pkgconfig",
     "_tkinter*",
 )
@@ -145,10 +147,29 @@ def _prune(site_packages: Path) -> None:
             path.unlink()
 
 
+_LIBPYTHON = re.compile(rb"libpython3[\w.]*\.(?:so|dylib)")
+
+
+def _drop_libpython(lib: Path, exe: Path) -> None:
+    """Remove `libpython`, a second copy of Python, when nothing is linked to it.
+
+    The executable of python-build-standalone has Python in it, or needs this library:
+    it depends on the version and on the system.
+    """
+    ours = [p for p in lib.glob("libpython3*") if not p.is_dir()]
+    users = [exe, *lib.rglob("*.so*"), *lib.rglob("*.dylib")]
+    for path in users:
+        if path not in ours and path.is_file() and _LIBPYTHON.search(path.read_bytes()):
+            return
+    for path in ours:
+        path.unlink()
+
+
 def _slim(contents: Path, exe: Path, pyver: str, signing: _MacSigning) -> None:
     """macOS: bytecode only, zipped standard library, stripped and re-signed binaries."""
     lib = contents / "lib"
     _compile_and_zip(exe, lib / pyver, lib / f"{pyver.replace('.', '')}.zip")
+    _drop_libpython(lib, exe)
     machos = [exe, *lib.rglob("*.so"), *lib.rglob("*.dylib")]
     machos = [m for m in machos if m.is_file() and not m.is_symlink()]
     # stripping invalidates signatures: each binary is re-signed below
@@ -647,6 +668,7 @@ def _linux_tree(
     _install(exe, wheel, root / "lib" / pyver / "site-packages", entry)
     lib = root / "lib"
     _compile_and_zip(exe, lib / pyver, lib / f"{pyver.replace('.', '')}.zip")
+    _drop_libpython(lib, exe)
     if shutil.which("strip"):
         binaries = [
             exe,

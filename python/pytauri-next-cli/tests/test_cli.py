@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from pytauri_next_cli._gents import events_client, events_schema
 from pytauri_next_cli.bundle import (
+    _drop_libpython,  # pyright: ignore[reportPrivateUsage]
     _prune,  # pyright: ignore[reportPrivateUsage]
     sitecustomize_source,
 )
@@ -273,6 +274,21 @@ def test_prune_site_packages(tmp_path: Path) -> None:
         "pkg/__init__.py",
         "pkg/core.so",
     ]
+
+
+def test_drop_libpython(tmp_path: Path) -> None:
+    exe = tmp_path / "app"
+    lib = tmp_path / "lib"
+    module = lib / "python3.14" / "site-packages" / "x.so"
+    module.parent.mkdir(parents=True)
+    for users, kept in [((b"", b""), False), ((b"/", b""), True), ((b"", b"/"), True)]:
+        for name in ("libpython3.14.so.1.0", "libpython3.so"):
+            (lib / name).write_bytes(b"\0libpython3.14.so.1.0\0")  # its own name
+        for path, user in zip((exe, module), users):
+            path.write_bytes(b"\x7fELF" + (user and b"../lib/libpython3.14.so.1.0"))
+        _drop_libpython(lib, exe)
+        assert (lib / "libpython3.14.so.1.0").is_file() is kept
+        assert (lib / "libpython3.so").is_file() is kept
 
 
 def test_new_fastapi(tmp_path: Path) -> None:

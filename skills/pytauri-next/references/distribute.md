@@ -25,7 +25,7 @@ uv run pytauri-next bundle               # bundles again from the last wheel
 | Windows | `app,nsis,msi` | `app/My App/My App.exe`, `nsis/*-setup.exe`, `msi/*.msi` | NSIS (`winget install NSIS.NSIS`), WiX 6 for msi |
 
 - Bundles embed a trimmed Python (bytecode only, zipped stdlib): users install nothing.
-  A new project is ~45 MB installed (~16 MB `.dmg`).
+  A new project is ~49 MB installed on macOS (~19 MB `.dmg`).
 - A machine builds only its own OS's bundles (no cross-compiling): use CI.
 - Linux: build on the oldest distro to support; the runtime needs glibc ≥ 2.35
   (Ubuntu 22.04+).
