@@ -273,3 +273,30 @@ export async function projectSave(
 ): Promise<Commands["project_save"]["output"]> {
     return await pyInvoke("project_save", body, options);
 }
+
+/**
+ * The scene is the body, raw: see `realistic.parts`. Returns a data: URL, a JPEG.
+ */
+export async function realisticPicture(
+    body: Commands["realistic_picture"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["realistic_picture"]["output"]> {
+    return await pyInvoke("realistic_picture", body, options);
+}
+
+/**
+ * How much of the picture is made, from 0 to 1.
+ */
+export async function realisticDone(
+    body: Commands["realistic_done"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["realistic_done"]["output"]> {
+    return await pyInvoke("realistic_done", body, options);
+}
+
+export async function realisticStop(
+    body: Commands["realistic_stop"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["realistic_stop"]["output"]> {
+    return await pyInvoke("realistic_stop", body, options);
+}

@@ -10,7 +10,7 @@ import numpy as np
 import trimesh
 from numpy.typing import NDArray
 
-from scene_viewer.services import enclosed, ifc_data, notes, quantities, solids
+from scene_viewer.services import checks, enclosed, ifc_data, notes, quantities, solids
 from scene_viewer.services.building import Building, Element, Room, Storey
 from scene_viewer.services.merged import Merged, Surface, joinery
 
@@ -22,7 +22,8 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
     model = ifc_data.open_ifc(path)
     storeys = ifc_data.storeys(model)
     elements: list[Element] = []
-    rooms: list[Room] = []
+    places: list[checks.Place] = []
+    seen: list[checks.Body] = []
     merged = Merged()
     bodies: list[enclosed.Solid] = []
     openings: list[NDArray] = []
@@ -40,12 +41,13 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
             part = "Stair" if ifc_data.of_a_stair(entity) else kind
             bodies.append(enclosed.Solid(part, vertices, faces))
         if kind == "Space":
-            rooms.append(_room(entity, vertices, faces))
+            places += _room(entity, vertices, faces)
         if kind in NOT_DRAWN or not len(faces):
             continue
         element = _element(len(elements), entity, kind, vertices, faces)
         elements.append(element)
         materials = np.array(shape.geometry.material_ids)
+        surfaces = []
         for i in np.unique(materials):
             style = shape.geometry.materials[int(i)] if i >= 0 else None
             named = ifc_data.name_of_style(model, style.name) if style else None
@@ -54,11 +56,14 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
             if kind in ("Window", "Door"):
                 surface = joinery(surface)
             merged.add(surface, triangles, element.id)
+            surfaces.append(surface)
+        glass = all(s.look == "glass" for s in surfaces)
+        seen.append(checks.Body(element, vertices, faces, glass))
 
-    if not rooms:
-        rooms = _enclosed(bodies, openings, storeys, notes.read(path))
+    if not places:
+        places = _enclosed(bodies, openings, storeys, notes.read(path))
     order = {s.name: i for i, s in enumerate(storeys)}
-    rooms.sort(key=lambda r: (order.get(r.storey, 99), r.name))
+    places.sort(key=lambda p: (order.get(p.room.storey, 99), p.room.name))
     project = next(
         iter(model.by_type("IfcBuilding") or model.by_type("IfcProject")), None
     )
@@ -67,8 +72,9 @@ def load(path: Path) -> tuple[trimesh.Scene, Building]:
         name=name,
         storeys=storeys,
         elements=elements,
-        rooms=rooms,
+        rooms=[p.room for p in places],
         site=ifc_data.site(model),
+        issues=checks.find(seen, places, storeys),
     )
 
 
@@ -105,15 +111,18 @@ def _element(
     )
 
 
-def _room(entity: Any, vertices: NDArray, faces: NDArray) -> Room:
+def _room(entity: Any, vertices: NDArray, faces: NDArray) -> list[checks.Place]:
     height = float(np.ptp(vertices[:, 2]))
     space = enclosed.space_of(enclosed.Solid("Space", vertices, faces), height)
-    return Room(
+    if space is None:  # it has no floor
+        return []
+    room = Room(
         name=ifc_data.label(entity),
         storey=ifc_data.storey_of(entity),
         area=quantities.area("Space", vertices, faces),
-        **(_measures(space) | {"height": height} if space else {"height": height}),
+        **(_measures(space) | {"height": height}),
     )
+    return [checks.Place(room, space.shape)]
 
 
 def _measures(space: enclosed.Space) -> dict[str, Any]:
@@ -132,7 +141,7 @@ def _enclosed(
     openings: list[NDArray],
     storeys: list[Storey],
     labels: list[notes.Note],
-) -> list[Room]:
+) -> list[checks.Place]:
     """The file does not list its rooms: those between the walls."""
     floors = [(s.name, s.elevation) for s in storeys]
     written = [
@@ -141,22 +150,22 @@ def _enclosed(
         for i, (_, floor) in enumerate(floors)
         if abs(floor - n.floor) < enclosed.SAME_LEVEL
     ]
-    rooms: list[Room] = []
+    places: list[checks.Place] = []
     for space in enclosed.spaces(solids, openings, floors, written):
         nameless = sum(
-            r.storey == space.storey and r.name[:5] == "Room " for r in rooms
+            room.storey == space.storey and room.name[:5] == "Room "
+            for room, _ in places
         )
-        rooms.append(
-            Room(
-                name=space.name or f"Room {nameless + 1}",
-                storey=space.storey,
-                area=space.area,
-                outside=space.outside,
-                measured=True,
-                **_measures(space),
-            )
+        room = Room(
+            name=space.name or f"Room {nameless + 1}",
+            storey=space.storey,
+            area=space.area,
+            outside=space.outside,
+            measured=True,
+            **_measures(space),
         )
-    return rooms
+        places.append(checks.Place(room, space.shape))
+    return places
 
 
 def _surface(style: Any, named: str | None, element: Element) -> Surface:

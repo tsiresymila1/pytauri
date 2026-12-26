@@ -41,6 +41,12 @@ export type Name4 = string;
 export type Latitude = number;
 export type Longitude = number;
 export type North = number;
+export type Problem = string;
+export type What = string;
+export type Storey3 = string;
+export type Guids = string[];
+export type At1 = [unknown, unknown, unknown] | null;
+export type Issues = Issue[];
 export type Id1 = string;
 export type Error = string | null;
 export type RootModelNoneType = null;
@@ -170,6 +176,7 @@ export type Ground = string;
 export type Path9 = string;
 export type Source3 = string;
 export type Source4 = string;
+export type RootModelFloat = number;
 
 /**
  * Commands Input and Output Schemas
@@ -307,6 +314,18 @@ export interface Commands {
     input: ProjectIn;
     output: RootModelNoneType;
   };
+  realistic_picture: {
+    input: ArrayBuffer;
+    output: RootModelStr;
+  };
+  realistic_done: {
+    input: void | undefined;
+    output: RootModelFloat;
+  };
+  realistic_stop: {
+    input: void | undefined;
+    output: RootModelNoneType;
+  };
 }
 export interface OpenIn {
   path: Path;
@@ -328,6 +347,7 @@ export interface Building {
   elements: Elements;
   rooms: Rooms;
   site: Site | null;
+  issues?: Issues;
   [k: string]: unknown;
 }
 export interface Storey {
@@ -365,6 +385,17 @@ export interface Site {
   latitude: Latitude;
   longitude: Longitude;
   north: North;
+  [k: string]: unknown;
+}
+/**
+ * Something to look at: see `checks`.
+ */
+export interface Issue {
+  problem: Problem;
+  what: What;
+  storey: Storey3;
+  guids?: Guids;
+  at?: At1;
   [k: string]: unknown;
 }
 export interface Reply {

@@ -2,6 +2,7 @@
 import type { App } from "../app";
 import * as api from "../client/apiClient";
 import { exportVideo } from "../scene/videoExport";
+import { status } from "../ui/dom";
 import { toPage, type Triple } from "./units";
 
 type View = { from: Triple; to: Triple; hour?: number; seconds?: number };
@@ -13,6 +14,8 @@ type Film = {
   height?: number;
   quick?: boolean;
 };
+
+type Render = { path?: string; width?: number; height?: number; samples?: number };
 
 export type Openers = {
   file(path: string): Promise<void>;
@@ -36,6 +39,18 @@ export const files = (app: App, open: Openers) => ({
 
   save_photo: ({ path, width, height }: { path: string; width?: number; height?: number }) =>
     app.photo.take(path, width && height ? { width, height } : undefined),
+
+  /** By Blender. Returns the picture too: the agent looks at it. */
+  render: async ({ path, width = 1920, height = 1080, samples }: Render) => {
+    const picture = await app.realistic.make({ width, height }, samples);
+    const [, jpeg] = picture.split(",");
+    if (path) {
+      const bytes = Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0));
+      await api.photoSave(bytes.buffer, { headers: { "x-path": encodeURIComponent(path) } });
+    }
+    status("");
+    return { jpeg };
+  },
 
   save_board: ({ path }: { path: string }) => app.board.make(path),
 

@@ -80,15 +80,20 @@ export class Objects {
     this.light();
   }
 
-  /** Lamps were moved or changed. Looking for the walls takes time: only when needed. */
-  light() {
-    const lamps = this.items.flatMap((item): Lamp[] => {
+  /** What gives light: the lamps, and those of the street. */
+  get lamps(): Lamp[] {
+    return this.items.flatMap((item): Lamp[] => {
       const { kind, position, power, warmth } = item;
       if (isLamp(kind)) return [{ position, power, warmth, spot: kind === "lamp:spot" }];
       if (kind !== STREET.kind) return [];
       const top = position.clone().setY(position.y + STREET.height * item.size.y);
       return [{ position: top, power: STREET.power, warmth: STREET.warmth, spot: false }];
     });
+  }
+
+  /** Lamps were moved or changed. Looking for the walls takes time: only when needed. */
+  light() {
+    const { lamps } = this;
     const { triangles, environment } = this.viewer;
     const same = JSON.stringify(lamps);
     if (same === this.lit.lamps && triangles === this.lit.triangles) return;
@@ -172,7 +177,7 @@ export class Objects {
       mesh.removeFromParent();
       mesh.dispose();
     }
-    drawn.meshes = drawn.parts.map(({ geometry, material }) => {
+    drawn.meshes = drawn.parts.map(({ geometry, material, userData }) => {
       const room = Math.max(8, own.length * 2);
       const mesh = new THREE.InstancedMesh(geometry, material, room);
       if (walks(kind))
@@ -182,7 +187,8 @@ export class Objects {
         );
       mesh.castShadow = mesh.receiveShadow = !isLamp(kind);
       mesh.frustumCulled = false;
-      mesh.userData.kind = kind;
+      const height = drawn.box.max.y;
+      Object.assign(mesh.userData, { kind, height, original: userData.original });
       this.viewer.extras.add(mesh);
       return mesh;
     });
@@ -196,8 +202,10 @@ export class Objects {
       geometry.computeBoundingBox();
       box.union(geometry.boundingBox!);
     }
-    for (const part of copy ? [] : parts)
+    for (const part of copy ? [] : parts) {
+      part.userData.original = part.material;
       part.material = this.dress(kind, box.max.y, part.material as THREE.MeshStandardMaterial);
+    }
     const drawn = { meshes: [], box, parts };
     this.ready.set(kind, drawn);
     return drawn;

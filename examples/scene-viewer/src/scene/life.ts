@@ -19,6 +19,38 @@ const PACE: Record<string, number> = { car: 8, child: 1.1 }; // metres per secon
 const STRIDE = 4.4; // radians per metre walked
 const CLOSED = 1; // metres: a way that ends this near its start is a loop
 
+/** The same as `Life.walking`, without a graphics card: the body in the middle of its step.
+ * `height`: of the model, in metres. */
+export function posed(body: THREE.BufferGeometry, height: number, phase: number, amount: number) {
+  const { smoothstep } = THREE.MathUtils;
+  const falling = (v: number, high: number, low: number) => 1 - smoothstep(v, low, high);
+  const scale = height / 1.78;
+  const own = body.clone();
+  const { position } = own.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const p = new THREE.Vector3().fromBufferAttribute(position, i).divideScalar(scale);
+    const side = p.x > 0 ? 1 : -1;
+    const swing = Math.sin(phase) * side * 0.46 * amount;
+    const lift = Math.max(0, -Math.cos(phase) * side) * 0.95 * amount;
+    const leg = falling(p.y, 0.94, 0.8);
+    const far = smoothstep(Math.abs(p.x), 0.17, 0.2);
+    const hand = p.y > 0.72 ? far : 0;
+    const arm = far * falling(p.y, 1.42, 1.3) * (1 - leg);
+    // each weight is read on the body that still stands, before any joint bends
+    for (const [y, angle] of [
+      [0.5, lift * falling(p.y, 0.54, 0.44)],
+      [0.92, swing * leg * (1 - hand)],
+      [1.37, swing * -0.85 * Math.max(arm, hand)],
+    ]) {
+      const [dy, dz, s, c] = [p.y - y, p.z, Math.sin(angle), Math.cos(angle)];
+      p.setY(dy * c + dz * s + y).setZ(dz * c - dy * s);
+    }
+    p.multiplyScalar(scale);
+    position.setXYZ(i, p.x, p.y + Math.cos(phase * 2) * 0.018 * amount, p.z);
+  }
+  return own;
+}
+
 /** Four numbers for each object: where it is in its step, how much it walks, its turn. */
 export const GAIT = "gait";
 

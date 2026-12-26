@@ -93,7 +93,9 @@ export class Shaper {
       if (uvs) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
       geometry.translate(-foot.x, -foot.y, -foot.z);
       geometry.computeVertexNormals(); // corners are not shared: the faces stay flat
-      return [new THREE.Mesh(geometry, this.viewer.materialOf(mesh))];
+      const copy = new THREE.Mesh(geometry, this.viewer.materialOf(mesh));
+      copy.userData.original = mesh.userData.original;
+      return [copy];
     });
   }
 

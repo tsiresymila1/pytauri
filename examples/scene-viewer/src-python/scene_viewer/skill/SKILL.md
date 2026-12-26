@@ -48,6 +48,8 @@ An error is an instruction: "the window at 4.35 does not fit in 5.00 m" tells wh
 | make a section | `cut` with `north_of`, then `picture` south with `keep_cut`; `cut` alone at the end |
 | point at something | `select`; `measure` draws a dimension |
 | give the measures of rooms | `describe`: `rooms`, by storey; say when they were `measured` between the walls, and that a balcony is `outside` the total |
+| check a project | `check`, then `check` with the number of each one that matters, to see it |
+| make a realistic picture | `look`, `sky`, `surroundings`, then `render`: it needs Blender |
 | read what the file says | `properties`, `schedule` |
 | move the view of the user | `look`, `walk` |
 | read what they attached in the chat | `read_attachment`: pictures, PDF pages, office files, text |

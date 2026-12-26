@@ -16,6 +16,7 @@ TMP = Path(tempfile.mkdtemp())
 os.environ["SCENE_VIEWER_DATA"] = str(TMP)
 
 from scene_viewer.agent.server import server  # noqa: E402
+from scene_viewer.services import realistic  # noqa: E402
 
 used: set[str] = set()
 wrong: list[str] = []
@@ -52,6 +53,7 @@ async def main() -> None:  # noqa: PLR0915 - one after the other
     await call("open_other", what="house")
     about = await call("describe")
     check("the house has storeys", len(about["storeys"]) == 2)
+    check("nothing is wrong in the house", await call("check") == [])
     walls = await call("elements", kind="Wall")
     wall = walls[0]["guid"]
     check("properties", bool(await call("properties", guid=wall)))
@@ -170,6 +172,12 @@ async def main() -> None:  # noqa: PLR0915 - one after the other
     change = {"path": "storeys/0/height", "value": 3}
     await call("change_building", changes=[change])
     check("a higher shed", (await call("read_design"))["storeys"][0]["height"] == 3)
+    small = {"width": 320, "height": 180, "quality": "draft"}
+    if realistic.find():
+        await call("render", path=str(TMP / "real.jpg"), **small)
+        check("a realistic picture", (TMP / "real.jpg").exists())
+    else:
+        used.add("render")  # no Blender on this computer
     await call("open_file", path=str(TMP / "a.scene"))
     skill = Path(__file__).parents[1] / "src-python/scene_viewer/skill/SKILL.md"
     check("a skill", "Scene Viewer" in str(await call("read_skill", path=str(skill))))

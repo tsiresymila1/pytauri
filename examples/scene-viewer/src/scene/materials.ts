@@ -22,7 +22,7 @@ import type { Section } from "./section";
 
 const SELECTION = 0x2f8cff;
 const CUT = 0x23272e; // the inside of the walls, where they are cut
-const ROUGHNESS: Record<string, number> = {
+export const ROUGHNESS: Record<string, number> = {
   plaster: 0.92,
   concrete: 0.85,
   brick: 0.9,
@@ -39,6 +39,9 @@ const ROUGHNESS: Record<string, number> = {
   slate: 0.6,
   fabric: 1,
 };
+
+/** Most metals are painted. */
+export const METALNESS: Record<string, number> = { metal: 0.2, chrome: 0.9 };
 
 /** For what is not an element of the building: always shown, never blue. */
 export const FREE = { states: { nodes: () => ({ shown: bool(true), selected: float(0) }) } };
@@ -59,7 +62,7 @@ export function realMaterial(
   if (look === "glass") return glass(own, context);
   const photo = photos[look as keyof typeof photos];
   const picture = original.map ? architectsPicture(original.map) : photo && photograph(photo);
-  const metalness = { metal: 0.2, chrome: 0.9 }[look] ?? 0; // most metals are painted
+  const metalness = METALNESS[look] ?? 0;
   const shine = { roughness: ROUGHNESS[look] ?? 0.8, metalness };
   return solid(picture ? picture.mul(own) : own, shine, context);
 }

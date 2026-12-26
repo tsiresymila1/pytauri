@@ -33,6 +33,16 @@ class Room(BaseModel):
     measured: bool = False  # from the walls: the file does not list its rooms
 
 
+class Issue(BaseModel):
+    """Something to look at: see `checks`."""
+
+    problem: str  # the same words for the same problem
+    what: str
+    storey: str
+    guids: list[str] = []
+    at: tuple[float, float, float] | None = None
+
+
 class Site(BaseModel):
     name: str
     latitude: float  # degrees
@@ -46,6 +56,7 @@ class Building(BaseModel):
     elements: list[Element]
     rooms: list[Room]
     site: Site | None
+    issues: list[Issue] = []
 
 
 class PropertyGroup(BaseModel):

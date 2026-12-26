@@ -86,6 +86,11 @@ export class Environment {
     this.place();
   }
 
+  /** Towards the sun. */
+  get towardsSun(): THREE.Vector3 {
+    return this.direction.clone();
+  }
+
   /** `direction`: see `sunDirection`. */
   setSun(direction: THREE.Vector3) {
     this.direction = direction.clone();

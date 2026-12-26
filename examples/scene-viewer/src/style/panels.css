@@ -250,3 +250,16 @@ td {
   border: 0;
   font-weight: 650;
 }
+.checks {
+  margin-bottom: 6px;
+}
+.checks summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.checks button {
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: left;
+  white-space: normal;
+}

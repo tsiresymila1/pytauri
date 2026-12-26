@@ -131,7 +131,7 @@ export class Painter {
       geometry.setAttribute(name, attribute);
     geometry.setIndex(triangles);
     const painted = new THREE.Mesh(geometry, this.material(finish));
-    painted.userData.material = mesh.userData.material;
+    Object.assign(painted.userData, { material: mesh.userData.material, finish });
     painted.castShadow = !painted.material.transparent;
     painted.receiveShadow = true;
     mesh.parent!.add(painted);

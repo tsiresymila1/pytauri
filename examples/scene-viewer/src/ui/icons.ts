@@ -18,6 +18,7 @@ import {
   Rows3,
   Sprout,
   Aperture,
+  Sparkles,
   Armchair,
   Box,
   Camera,
@@ -69,6 +70,7 @@ import {
 
 const ICONS = {
   attach: Paperclip,
+  render: Sparkles,
   done: Check,
   file: File,
   image: Image,

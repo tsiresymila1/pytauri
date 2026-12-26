@@ -10,6 +10,7 @@ const white = uniform(0);
 /** For the shaders: the colour of a solid, or cardboard. */
 export const styled = (albedo: THREE.Node<"vec3">) => mix(albedo, vec3(CARD), white);
 
+export const isWhiteModel = () => white.value > 0;
 export const setWhiteModel = (on: boolean) => void (white.value = Number(on));
 
 export function setLens(camera: THREE.PerspectiveCamera, millimetres: number) {

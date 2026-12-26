@@ -315,24 +315,33 @@ def _ceiling(point: Array, floor: float, solids: Sequence[Solid]) -> float:
             or (point > high[:2]).any()
         ):
             continue
-        a, b, c = (solid.vertices[solid.faces[:, i]] for i in range(3))
-        ab, ac, ap = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2], point - a[:, :2]
-        size = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
-        flat = np.abs(size) > 1e-9
-        size = np.where(flat, size, 1)
-        u = (ap[:, 0] * ac[:, 1] - ap[:, 1] * ac[:, 0]) / size
-        v = (ab[:, 0] * ap[:, 1] - ab[:, 1] * ap[:, 0]) / size
-        hit = flat & (u >= 0) & (v >= 0) & (u + v <= 1)
-        z = a[:, 2] + u * (b - a)[:, 2] + v * (c - a)[:, 2]
-        above = z[hit & (z > floor + CUT)]
+        z = crossings(point, solid.vertices, solid.faces)
+        above = z[z > floor + CUT]
         if len(above):
             best = min(best, float(above.min()))
     return 0.0 if np.isinf(best) else best - floor
 
 
+def crossings(point: Array, vertices: Array, faces: NDArray[np.integer]) -> Array:
+    """At which heights the vertical line at this point goes through the shape."""
+    a, b, c = (vertices[faces[:, i]] for i in range(3))
+    ab, ac, ap = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2], point - a[:, :2]
+    size = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
+    flat = np.abs(size) > 1e-9
+    size = np.where(flat, size, 1)
+    u = (ap[:, 0] * ac[:, 1] - ap[:, 1] * ac[:, 0]) / size
+    v = (ab[:, 0] * ap[:, 1] - ab[:, 1] * ap[:, 0]) / size
+    hit = flat & (u >= 0) & (v >= 0) & (u + v <= 1)
+    return (a[:, 2] + u * (b - a)[:, 2] + v * (c - a)[:, 2])[hit]
+
+
 def _outline(solid: Solid) -> BaseGeometry:
+    return outline(solid.vertices, solid.faces)
+
+
+def outline(vertices: Array, faces: NDArray[np.integer]) -> BaseGeometry:
     """Seen from above."""
-    triangles = shapely.polygons(solid.vertices[solid.faces][:, :, :2])
+    triangles = shapely.polygons(vertices[faces][:, :, :2])
     return shapely.unary_union(triangles[shapely.area(triangles) > 1e-9])
 
 

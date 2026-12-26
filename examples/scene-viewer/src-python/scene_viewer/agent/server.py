@@ -4,11 +4,14 @@ Started by the agent, for example: `claude mcp add scene-viewer -- uv run scene-
 """
 
 import base64
+import io
+import json
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from PIL import Image as Picture
 from pydantic import BaseModel, ConfigDict, Field
 
 from scene_viewer.agent.link import AppError, Link
@@ -132,6 +135,24 @@ def describe() -> dict[str, Any]:
     the plan when there are some; `at` is a point on its floor, `outside` a balcony or a
     terrace. Without rooms at all, the walls do not close: say so, and measure on a plan."""
     return ask("describe")
+
+
+@server.tool(structured_output=False)
+def check(
+    number: Annotated[
+        int | None, Field(ge=0, description="of one in the list: to see it")
+    ] = None,
+) -> list[Any]:
+    """What the architect should look at in the project: doors that are too low or narrow,
+    elements that are there twice, floors of glass, rooms without a name, a door or a
+    window, or too low. Without `number`, the list; with one, a picture: the building is cut
+    over it, seen from above, and what it is about is selected. Only shapes are measured and
+    no building code is applied: say so, and never that all the rest is right. For a project
+    of ArchiCAD, first bring its last state with `open_other`; nothing is changed there."""
+    said = ask("check", number=number)
+    if number is None:
+        return [json.dumps(said, ensure_ascii=False)]
+    return [f"{said['problem']}, {said['storey']}: {said['what']}", _picture()]
 
 
 @server.tool()
@@ -547,6 +568,33 @@ def read_attachment(
 def open_file(path: str) -> str:
     """Open a building: .ifc, .scene, .udatasmith, or a 3D model. An absolute path."""
     return ask("open_file", path=path)
+
+
+@server.tool(structured_output=False)
+def render(
+    path: Annotated[
+        str | None, Field(description="absolute, .jpg: to save it there too")
+    ] = None,
+    width: Annotated[int, Field(ge=320, le=3840)] = 1920,
+    height: Annotated[int, Field(ge=180, le=3840)] = 1080,
+    quality: Literal["draft", "good", "best"] = "good",
+) -> list[Any]:
+    """A realistic picture of the current view, with the light of a real camera, made by the
+    Blender of this computer. It shows what the view shows: first choose the view with
+    `look`, the hour with `sky`, and put a street, plants and lamps with `surroundings`: a
+    building alone on its land does not look real. One minute or more: try with "draft"."""
+    samples = {"draft": 24, "good": 128, "best": 512}[quality]
+    said = ask("render", path=path, width=width, height=height, samples=samples)
+    return [Image(data=_smaller(base64.b64decode(said["jpeg"])), format="jpeg")]
+
+
+def _smaller(jpeg: bytes) -> bytes:
+    """Large enough to be looked at."""
+    with Picture.open(io.BytesIO(jpeg)) as picture:
+        picture.thumbnail((1280, 1280))
+        out = io.BytesIO()
+        picture.save(out, "JPEG", quality=90)
+    return out.getvalue()
 
 
 @server.tool()

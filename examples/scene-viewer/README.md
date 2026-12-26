@@ -24,6 +24,11 @@ A [pytauri-next](https://github.com/tsiresymila1/pytauri) example: a viewer for 
 - **Film a visit**: ask the agent. In by the entrance, through the doors, up the stairs, and a
   look around each room. `quick` makes it some times faster, and the film is in the chat
 - **Find, select, hide** by storey and kind; read the properties written in the file
+- **A list of what to check**, in *Schedule*: doors that are too low, elements that are there
+  twice, floors of glass, rooms without a name, a door or a window. A click shows each one. Only
+  the shapes are measured, no building code is applied, and the file is never changed
+- **Realistic pictures**: *Render* gives the view to the [Blender](https://www.blender.org) of
+  this computer (4.2 or later, free), with its sun, lamps and street, and shows what it makes
 - **Schedule**: count, area and volume of each material, and the rooms, saved as CSV
 - **Cuts and floor plans**, with the cut walls filled, and **distances**
 
@@ -192,6 +197,8 @@ src-python/scene_viewer/
 │   ├── archicad.py         # the project that is open in ArchiCAD
 │   ├── board.py            # the PDF
 │   ├── merged.py           # one mesh per material
+│   ├── checks.py           # what an architect should look at
+│   ├── realistic.py        # pictures by Blender, that runs blender_scene.py
 │   ├── quantities.py       # areas, schedule, CSV
 │   ├── solids.py           # volumes: is a shape closed?
 │   ├── sun.py              # position of the sun

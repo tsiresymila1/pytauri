@@ -1,5 +1,7 @@
 // The parts of the application, and how they answer each other.
-import { type Building, type OpenScene, Selection } from "./building";
+import * as THREE from "three/webgpu";
+import { toPage, type Triple } from "./agent/units";
+import { type Building, type Issue, type OpenScene, Selection } from "./building";
 import { describe, fileName, groundLevel } from "./describe";
 import { Editing } from "./editing";
 import { Painting } from "./painting";
@@ -12,6 +14,7 @@ import { type Hand, ObjectsPanel } from "./panels/objectsPanel";
 import { FilmDock } from "./panels/filmDock";
 import { PosePanel } from "./panels/posePanel";
 import { PhotoPanel } from "./panels/photoPanel";
+import { RenderButton } from "./panels/renderButton";
 import { RecordButton } from "./panels/recordButton";
 import { SchedulePanel } from "./panels/schedulePanel";
 import { SectionPanel } from "./panels/sectionPanel";
@@ -70,6 +73,7 @@ export class App {
   readonly walk: WalkButton;
   readonly presentation = new Presentation();
   readonly photo: PhotoPanel;
+  readonly realistic: RenderButton;
   readonly record: RecordButton;
   readonly board: BoardButton;
   readonly film: FilmDock;
@@ -103,11 +107,13 @@ export class App {
     this.details = new DetailsPanel(this.selection);
     this.tree = new TreePanel(this.visibility, this.selection);
     this.section = new SectionPanel(viewer);
+    this.schedule.onIssue = (issue) => this.lookInto(issue);
     this.sun = new SunPanel(viewer);
     this.path = new CameraPath(viewer, this.sun);
     this.film = new FilmDock(viewer, this.path);
     this.weather = new WeatherPanel(viewer);
     this.photo = new PhotoPanel(viewer);
+    this.realistic = new RenderButton(viewer, this.objects);
     this.record = new RecordButton(viewer);
     this.board = new BoardButton(viewer, () => this.building);
     this.walk = new WalkButton(viewer);
@@ -185,7 +191,7 @@ export class App {
 
   /** What was chosen. In the chat, one chooses to speak about it. */
   private tell() {
-    if (this.tabs.current !== "chat") this.tabs.open("details");
+    if (!["chat", "schedule"].includes(this.tabs.current ?? "")) this.tabs.open("details");
   }
 
   /** The tool in the hand changed. */
@@ -234,6 +240,25 @@ export class App {
     this.film.refresh();
     if (this.shaper.all.size) this.objects.settled(); // otherwise the walls are where they were
     this.layout.update();
+  }
+
+  /** Something to check: selected, seen from above, with what is over it cut away. */
+  lookInto({ guids = [], at, storey }: Issue, slowly = true) {
+    const { building, viewer, section } = this;
+    const found = building!.elements.filter((e) => guids.includes(e.guid));
+    this.deselect();
+    this.selection.set(found.map((e) => e.id));
+    section.uncut();
+    const box = new THREE.Box3();
+    if (found.length) box.copy(boxOf(viewer.model, new Set(found.map((e) => e.id))));
+    else if (at) box.setFromCenterAndSize(toPage(at as Triple), new THREE.Vector3(4, 2.4, 4));
+    else return;
+    const floor = building!.storeys.find((s) => s.name === storey)?.elevation ?? box.min.y;
+    section.set("height", Math.max(box.max.y + 0.05, floor + 1.2));
+    const size = Math.max(6, box.getSize(new THREE.Vector3()).length());
+    const center = box.getCenter(new THREE.Vector3());
+    const from = new THREE.Vector3(0.35, 1, 0.6).normalize().multiplyScalar(size * 1.5);
+    viewer.framing.go(from.add(center), center, slowly);
   }
 
   selectAll() {

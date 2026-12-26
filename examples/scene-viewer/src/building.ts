@@ -3,6 +3,7 @@ import type * as api from "./client/apiClient";
 
 export type OpenScene = Awaited<ReturnType<typeof api.sceneSample>>;
 export type Building = NonNullable<OpenScene["building"]>;
+export type Issue = NonNullable<Building["issues"]>[number];
 export type Element = Building["elements"][number];
 
 const ENCLOSING = ["Wall", "CurtainWall", "Roof", "Window", "Door"];

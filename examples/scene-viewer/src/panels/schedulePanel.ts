@@ -1,12 +1,15 @@
-// The schedule: how much of each thing, and the rooms. Computed and written by Python.
+// The schedule: what to check, how much of each thing, and the rooms. Computed and written by Python.
 import { save } from "pytauri-next/dialog";
 import { revealItemInDir } from "pytauri-next/opener";
-import { type Building, readable } from "../building";
+import { type Building, type Issue, readable } from "../building";
 import * as api from "../client/apiClient";
-import { byId, h, status } from "../ui/dom";
+import { button, byId, h, status } from "../ui/dom";
 
 export class SchedulePanel {
   private building: Building | null = null;
+
+  /** Look at one of the things to check. */
+  onIssue = (_: Issue) => {};
 
   constructor() {
     byId("schedule-export").onclick = () => this.export();
@@ -26,6 +29,8 @@ export class SchedulePanel {
     if (this.building !== building) return;
     const total = building.rooms.reduce((sum, room) => sum + (room.outside ? 0 : room.area), 0);
     content.replaceChildren(
+      ...this.checks(building.issues ?? []),
+      h("h2", {}, "Quantities"),
       h(
         "p",
         { className: "hint" },
@@ -60,6 +65,25 @@ export class SchedulePanel {
           ]
         : []),
     );
+  }
+
+  private checks(issues: Issue[]) {
+    const problems = [...new Set(issues.map((i) => i.problem))];
+    return [
+      h("h2", {}, issues.length ? `To check: ${issues.length}` : "Nothing to check was found"),
+      ...(issues.length
+        ? [h("p", { className: "hint" }, "Click one to see it. No building code is applied.")]
+        : []),
+      ...problems.map((problem) => {
+        const same = issues.filter((i) => i.problem === problem);
+        return h(
+          "details",
+          { className: "checks" },
+          h("summary", {}, `${problem} (${same.length})`),
+          ...same.map((i) => button(`${i.storey}, ${i.what}`, () => this.onIssue(i))),
+        );
+      }),
+    ];
   }
 
   private async export() {

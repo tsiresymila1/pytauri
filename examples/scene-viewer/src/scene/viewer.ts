@@ -50,7 +50,7 @@ export class Viewer {
   ground = 0;
   private sorted: Triangles | null = null;
   private driver: Driver | null = null;
-  private readonly assets: Assets;
+  readonly assets: Assets;
   private readonly renderer: THREE.WebGPURenderer;
   private readonly scene = new THREE.Scene();
   private readonly picture: Picture;
@@ -144,6 +144,10 @@ export class Viewer {
   }
 
   /** In stops, on top of what the eye does by itself: at night it opens. */
+  get exposure() {
+    return this.stops;
+  }
+
   set exposure(stops: number) {
     this.stops = stops;
     this.adapt();

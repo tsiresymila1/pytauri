@@ -59,6 +59,7 @@ export const looking = (app: App) => ({
         fromPage(new THREE.Vector3(max.x, max.y, min.z)),
       ],
       ground: viewer.ground,
+      to_check: building?.issues?.length ?? 0,
       objects: objects.all.length,
       hidden: app.visibility.hidden.size,
       painted: painted(app),
@@ -69,6 +70,15 @@ export const looking = (app: App) => ({
         ground: app.weather.ground,
       },
     };
+  },
+
+  /** What to check in the building; with a number, the view goes there. */
+  check: ({ number }: { number?: number }) => {
+    const issues = (app.building?.issues ?? []).map((issue, i) => ({ number: i, ...issue }));
+    if (number === undefined) return issues;
+    if (!issues[number]) throw new Error(`no such number; there are ${issues.length} to check`);
+    app.lookInto(issues[number], false);
+    return issues[number];
   },
 
   elements: ({ kind, storey, name }: Filter) => {
