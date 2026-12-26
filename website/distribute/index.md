@@ -34,11 +34,12 @@ uv run pytauri-next bundle                # bundles from the last built wheel
 
 The embedded Python is trimmed: bytecode only (no `.py` sources), standard library
 zipped, test suites, `pip` and `tkinter` removed, binaries stripped. Every package of
-`[project.dependencies]` is added: keep them lean. A new project, with Python 3.14:
+`[project.dependencies]` is added: keep them lean. A new project:
 
 | | To download | Installed |
 |---|---|---|
 | macOS | 19 MB (`.dmg`) | 49 MB |
+| Linux | about 21 MB (`.deb`, `.rpm`, AppImage) | |
 | Windows | 19 MB (`.msi`), 24 MB (`.exe`) | |
 | Android | about 21 MB for each processor | |
 
