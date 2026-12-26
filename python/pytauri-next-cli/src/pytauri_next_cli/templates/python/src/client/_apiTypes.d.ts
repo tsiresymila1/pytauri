@@ -7,7 +7,12 @@
 
 export type Name = string;
 export type RootModelStr = string;
+export type Text = string;
+export type Done = boolean;
+export type Tasks = Task[];
 export type RootModelNoneType = null;
+export type System = string;
+export type Python = string;
 
 /**
  * Commands Input and Output Schemas
@@ -17,6 +22,18 @@ export interface Commands {
     input: Person;
     output: RootModelStr;
   };
+  load_tasks: {
+    input: void | undefined;
+    output: TaskList;
+  };
+  save_tasks: {
+    input: TaskList;
+    output: RootModelNoneType;
+  };
+  about: {
+    input: void | undefined;
+    output: About;
+  };
   count: {
     input: import("pytauri-next").Channel<any> | string;
     output: RootModelNoneType;
@@ -24,5 +41,19 @@ export interface Commands {
 }
 export interface Person {
   name: Name;
+  [k: string]: unknown;
+}
+export interface TaskList {
+  tasks?: Tasks;
+  [k: string]: unknown;
+}
+export interface Task {
+  text: Text;
+  done?: Done;
+  [k: string]: unknown;
+}
+export interface About {
+  system: System;
+  python: Python;
   [k: string]: unknown;
 }

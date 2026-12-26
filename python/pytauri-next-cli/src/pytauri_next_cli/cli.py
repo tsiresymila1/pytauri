@@ -1025,7 +1025,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument(
         "--mobile",
         action="store_true",
-        help="a mobile app (Android): Rust src-tauri/ and Python on pytauri only",
+        help=argparse.SUPPRESS,  # accepted, for the older commands: every app runs on phones
     )
     p.add_argument("-y", "--yes", action="store_true", help="use defaults, do not ask")
     p.add_argument(
@@ -1505,7 +1505,6 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
                 template=args.template,
                 identifier=args.identifier,
                 fastapi=args.fastapi,
-                mobile=args.mobile,
                 yes=args.yes,
                 force=args.force,
             )

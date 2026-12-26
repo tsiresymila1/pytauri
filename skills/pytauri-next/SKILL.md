@@ -42,6 +42,8 @@ Existing web frontend: run `uvx pytauri-next-cli init --ci` in it (options
 ```text
 my-app/
 ├── package.json, index.html, vite.config.ts, src/   # the frontend
+│   ├── src/shell.ts         # the pages (`pages`, `onPage`): sidebar on a computer, tabs on a phone
+│   ├── src/style.css        # or index.css / app.css: both shapes, `[data-platform="ios"]`, dark mode
 │   └── src/client/          # GENERATED typed client of the commands: do not edit
 ├── pyproject.toml           # Python project + [tool.pytauri-next]
 └── src-python/my_app/       # the Python package (like src-tauri/)

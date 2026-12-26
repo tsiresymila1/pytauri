@@ -2,16 +2,24 @@ import { useEffect, useState{{ts:, type FormEvent}} } from "react";
 import { Channel, listen } from "pytauri-next";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
-import "./App.css";
+import { onPage, pages } from "./shell";
 
 export default function App() {
+  const [page, setPage] = useState("home");
+  const [time, setTime] = useState("");
   const [name, setName] = useState("");
   const [greeting, setGreeting] = useState("");
+  const [tasks, setTasks] = useState{{ts:<{ text: string; done?: boolean }[]>}}([]);
+  const [text, setText] = useState("");
+  const [about, setAbout] = useState({ system: "", python: "" });
   const [progress, setProgress] = useState(0);
-  const [time, setTime] = useState("");
 
-  // Python -> frontend: events emitted by the `ticker` background task
+  useEffect(() => onPage(setPage), []);
+
   useEffect(() => {
+    api.loadTasks().then((saved) => setTasks(saved.tasks ?? []));
+    api.about().then(setAbout);
+    // Python -> frontend: events emitted by the `ticker` background task
     const unlisten = listen{{ts:<{ time: string }>}}("tick", (e) => setTime(e.payload.time));
     return () => void unlisten.then((stop) => stop());
   }, []);
@@ -22,21 +30,89 @@ export default function App() {
     setGreeting(await api.greet({ name }));
   }
 
+  // show the tasks, and let Python keep them
+  function update(tasks{{ts:: { text: string; done?: boolean }[]}}) {
+    setTasks(tasks);
+    api.saveTasks({ tasks });
+  }
+
+  function add(e{{ts:: FormEvent}}) {
+    e.preventDefault();
+    if (text.trim()) update([...tasks, { text: text.trim(), done: false }]);
+    setText("");
+  }
+
   // Python -> frontend: values streamed by the `count` command
   async function count() {
     await api.count(new Channel{{ts:<number>}}(setProgress));
   }
 
   return (
-    <main className="container">
-      <h1>{{name}}</h1>
-      <p>Python time: {time}</p>
-      <form onSubmit={greet}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter a name..." />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greeting}</p>
-      <button onClick={count}>Count: {progress}</button>
-    </main>
+    <div className="app">
+      <nav>
+        {pages.map((p) => (
+          <a key={p.id} href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined}>
+            <i className={`icon ${p.id}`} />
+            {p.title}
+          </a>
+        ))}
+      </nav>
+
+      {page === "home" && (
+        <main>
+          <h1>{{name}}</h1>
+          <p className="quiet">Python time: {time}</p>
+          <form onSubmit={greet}>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" aria-label="Your name" />
+            <button>Greet</button>
+          </form>
+          <p>{greeting}</p>
+        </main>
+      )}
+
+      {page === "tasks" && (
+        <main>
+          <h1>Tasks</h1>
+          <form onSubmit={add}>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="New task" aria-label="New task" />
+            <button>Add</button>
+          </form>
+          <ul className="list">
+            {tasks.map((task, i) => (
+              <li key={i}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={task.done}
+                    onChange={() => update(tasks.map((t, j) => (j === i ? { ...t, done: !t.done } : t)))}
+                  />
+                  <span>{task.text}</span>
+                </label>
+                <button className="remove" aria-label="Remove" onClick={() => update(tasks.filter((_, j) => j !== i))}>
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </main>
+      )}
+
+      {page === "settings" && (
+        <main>
+          <h1>Settings</h1>
+          <ul className="list">
+            <li>
+              System <span className="quiet">{about.system}</span>
+            </li>
+            <li>
+              Python <span className="quiet">{about.python}</span>
+            </li>
+            <li>
+              Values from Python <button onClick={count}>Count: {progress}</button>
+            </li>
+          </ul>
+        </main>
+      )}
+    </div>
   );
 }

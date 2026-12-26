@@ -1,0 +1,37 @@
+/** What makes the page an app: its pages, its shortcuts, and the look of each system. */
+
+// each one is a tab on a phone, and a line of the sidebar on a computer
+export const pages = [
+  { id: "home", title: "Home" },
+  { id: "tasks", title: "Tasks" },
+  { id: "settings", title: "Settings" },
+];
+
+/** Calls `show` with the page of the address (`#/tasks`), now and when it changes: Back works. */
+export function onPage(show{{ts:: (id: string) => void}}) {
+  const update = () => show(pages.find((p) => location.hash === `#/${p.id}`)?.id ?? "home");
+  update();
+  addEventListener("hashchange", update);
+  return () => removeEventListener("hashchange", update);
+}
+
+// Ctrl+1, Ctrl+2... (Cmd on a Mac): the pages
+addEventListener("keydown", (e) => {
+  const page = pages[Number(e.key) - 1];
+  if (page && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    location.hash = `/${page.id}`;
+  }
+});
+
+// `:root[data-platform="ios"]` in the CSS. An iPad says that it is a Mac, with a touch screen.
+const agent = navigator.userAgent;
+document.documentElement.dataset.platform = /Android/.test(agent)
+  ? "android"
+  : /iPhone|iPad/.test(agent) || (/Mac/.test(agent) && navigator.maxTouchPoints > 1)
+    ? "ios"
+    : /Mac/.test(agent)
+      ? "macos"
+      : /Windows/.test(agent)
+        ? "windows"
+        : "linux";

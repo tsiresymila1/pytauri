@@ -20,6 +20,36 @@ export async function greet(
 }
 
 /**
+ * The tasks saved the last time.
+ */
+export async function loadTasks(
+    body: Commands["load_tasks"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["load_tasks"]["output"]> {
+    return await pyInvoke("load_tasks", body, options);
+}
+
+/**
+ * Keep the tasks for the next time.
+ */
+export async function saveTasks(
+    body: Commands["save_tasks"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["save_tasks"]["output"]> {
+    return await pyInvoke("save_tasks", body, options);
+}
+
+/**
+ * Where the app runs: the same code on a computer and on a phone.
+ */
+export async function about(
+    body: Commands["about"]["input"],
+    options?: InvokeOptions
+): Promise<Commands["about"]["output"]> {
+    return await pyInvoke("about", body, options);
+}
+
+/**
  * `pyInvoke("count", new Channel(onProgress))`: pushes values while running.
  */
 export async function count(

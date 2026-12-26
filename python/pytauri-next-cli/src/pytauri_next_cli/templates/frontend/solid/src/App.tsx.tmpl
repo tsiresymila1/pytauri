@@ -1,14 +1,22 @@
-import { createSignal, onCleanup } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Channel, listen } from "pytauri-next";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
-import "./App.css";
+import { onPage, pages } from "./shell";
 
 export default function App() {
+  const [page, setPage] = createSignal("home");
+  const [time, setTime] = createSignal("");
   const [name, setName] = createSignal("");
   const [greeting, setGreeting] = createSignal("");
+  const [tasks, setTasks] = createSignal{{ts:<{ text: string; done?: boolean }[]>}}([]);
+  const [text, setText] = createSignal("");
+  const [about, setAbout] = createSignal({ system: "", python: "" });
   const [progress, setProgress] = createSignal(0);
-  const [time, setTime] = createSignal("");
+
+  onCleanup(onPage((id) => setPage(id)));
+  api.loadTasks().then((saved) => setTasks(saved.tasks ?? []));
+  api.about().then((info) => setAbout(info));
 
   // Python -> frontend: events emitted by the `ticker` background task
   const unlisten = listen{{ts:<{ time: string }>}}("tick", (e) => setTime(e.payload.time));
@@ -20,21 +28,93 @@ export default function App() {
     setGreeting(await api.greet({ name: name() }));
   }
 
+  // show the tasks, and let Python keep them
+  function update(tasks{{ts:: { text: string; done?: boolean }[]}}) {
+    setTasks(tasks);
+    api.saveTasks({ tasks });
+  }
+
+  function add(e{{ts:: SubmitEvent}}) {
+    e.preventDefault();
+    if (text().trim()) update([...tasks(), { text: text().trim(), done: false }]);
+    setText("");
+  }
+
   // Python -> frontend: values streamed by the `count` command
   async function count() {
     await api.count(new Channel{{ts:<number>}}((n) => setProgress(n)));
   }
 
   return (
-    <main class="container">
-      <h1>{{name}}</h1>
-      <p>Python time: {time()}</p>
-      <form onSubmit={greet}>
-        <input value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="Enter a name..." />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greeting()}</p>
-      <button onClick={count}>Count: {progress()}</button>
-    </main>
+    <div class="app">
+      <nav>
+        <For each={pages}>
+          {(p) => (
+            <a href={`#/${p.id}`} aria-current={page() === p.id ? "page" : undefined}>
+              <i class={`icon ${p.id}`} />
+              {p.title}
+            </a>
+          )}
+        </For>
+      </nav>
+
+      <Show when={page() === "home"}>
+        <main>
+          <h1>{{name}}</h1>
+          <p class="quiet">Python time: {time()}</p>
+          <form onSubmit={greet}>
+            <input value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="Your name" aria-label="Your name" />
+            <button>Greet</button>
+          </form>
+          <p>{greeting()}</p>
+        </main>
+      </Show>
+
+      <Show when={page() === "tasks"}>
+        <main>
+          <h1>Tasks</h1>
+          <form onSubmit={add}>
+            <input value={text()} onInput={(e) => setText(e.currentTarget.value)} placeholder="New task" aria-label="New task" />
+            <button>Add</button>
+          </form>
+          <ul class="list">
+            <For each={tasks()}>
+              {(task, i) => (
+                <li>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={task.done}
+                      onChange={() => update(tasks().map((t, j) => (j === i() ? { ...t, done: !t.done } : t)))}
+                    />
+                    <span>{task.text}</span>
+                  </label>
+                  <button class="remove" aria-label="Remove" onClick={() => update(tasks().filter((_, j) => j !== i()))}>
+                    ✕
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </main>
+      </Show>
+
+      <Show when={page() === "settings"}>
+        <main>
+          <h1>Settings</h1>
+          <ul class="list">
+            <li>
+              System <span class="quiet">{about().system}</span>
+            </li>
+            <li>
+              Python <span class="quiet">{about().python}</span>
+            </li>
+            <li>
+              Values from Python <button onClick={count}>Count: {progress()}</button>
+            </li>
+          </ul>
+        </main>
+      </Show>
+    </div>
   );
 }

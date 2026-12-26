@@ -1,24 +1,47 @@
 <script setup{{ts: lang="ts"}}>
 import { onMounted, onUnmounted, ref } from "vue";
-import { Channel, listen{{ts:, type UnlistenFn}} } from "pytauri-next";
+import { Channel, listen } from "pytauri-next";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
+import { onPage, pages } from "./shell";
 
-const person = ref("");
-const greeting = ref("");
-const progress = ref(0);
+const page = ref("home");
 const time = ref("");
+const name = ref("");
+const greeting = ref("");
+const tasks = ref{{ts:<{ text: string; done?: boolean }[]>}}([]);
+const text = ref("");
+const about = ref({ system: "", python: "" });
+const progress = ref(0);
+
+onUnmounted(onPage((id) => (page.value = id)));
 
 // Python -> frontend: events emitted by the `ticker` background task
-let unlisten{{ts:: UnlistenFn | undefined}};
+const unlisten = listen{{ts:<{ time: string }>}}("tick", (e) => (time.value = e.payload.time));
+onUnmounted(() => unlisten.then((stop) => stop()));
+
 onMounted(async () => {
-  unlisten = await listen{{ts:<{ time: string }>}}("tick", (e) => (time.value = e.payload.time));
+  tasks.value = (await api.loadTasks()).tasks ?? [];
+  about.value = await api.about();
 });
-onUnmounted(() => unlisten?.());
 
 // frontend -> Python: the `greet` command
 async function greet() {
-  greeting.value = await api.greet({ name: person.value });
+  greeting.value = await api.greet({ name: name.value });
+}
+
+// let Python keep the tasks
+const save = () => api.saveTasks({ tasks: tasks.value });
+
+function add() {
+  if (text.value.trim()) tasks.value.push({ text: text.value.trim(), done: false });
+  text.value = "";
+  save();
+}
+
+function remove(index{{ts:: number}}) {
+  tasks.value.splice(index, 1);
+  save();
 }
 
 // Python -> frontend: values streamed by the `count` command
@@ -28,14 +51,48 @@ async function count() {
 </script>
 
 <template>
-  <main class="container">
-    <h1>{{name}}</h1>
-    <p>Python time: {{ time }}</p>
-    <form @submit.prevent="greet">
-      <input v-model="person" placeholder="Enter a name..." />
-      <button type="submit">Greet</button>
-    </form>
-    <p>{{ greeting }}</p>
-    <button @click="count">Count: {{ progress }}</button>
-  </main>
+  <div class="app">
+    <nav>
+      <a v-for="p in pages" :key="p.id" :href="`#/${p.id}`" :aria-current="page === p.id ? 'page' : undefined">
+        <i :class="['icon', p.id]" />
+        {{ p.title }}
+      </a>
+    </nav>
+
+    <main v-if="page === 'home'">
+      <h1>{{name}}</h1>
+      <p class="quiet">Python time: {{ time }}</p>
+      <form @submit.prevent="greet">
+        <input v-model="name" placeholder="Your name" aria-label="Your name" />
+        <button>Greet</button>
+      </form>
+      <p>{{ greeting }}</p>
+    </main>
+
+    <main v-if="page === 'tasks'">
+      <h1>Tasks</h1>
+      <form @submit.prevent="add">
+        <input v-model="text" placeholder="New task" aria-label="New task" />
+        <button>Add</button>
+      </form>
+      <ul class="list">
+        <li v-for="(task, i) in tasks" :key="i">
+          <label>
+            <input v-model="task.done" type="checkbox" @change="save" />
+            <span>{{ task.text }}</span>
+          </label>
+          <button class="remove" aria-label="Remove" @click="remove(i)">✕</button>
+        </li>
+      </ul>
+    </main>
+
+    <main v-if="page === 'settings'">
+      <h1>Settings</h1>
+      <ul class="list">
+        <li>System <span class="quiet">{{ about.system }}</span></li>
+        <li>Python <span class="quiet">{{ about.python }}</span></li>
+        <li>Values from Python <button @click="count">Count: {{ progress }}</button></li>
+      </ul>
+    </main>
+  </div>
 </template>

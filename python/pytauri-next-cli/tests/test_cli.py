@@ -81,6 +81,9 @@ def test_new(tmp_path: Path) -> None:
     assert "<h1>my-app</h1>" in app_tsx
     assert 'listen<{ time: string }>("tick"' in app_tsx
     assert "{{ts:" not in app_tsx
+    # one page for all: its shape is in the CSS that create-vite's page imports
+    assert "@media (max-width: 600px)" in (dest / "src" / "index.css").read_text()
+    assert "export const pages" in (dest / "src" / "shell.ts").read_text()
     package_json = json.loads((dest / "package.json").read_text())
     assert package_json["name"] == "my-app"
     assert package_json["dependencies"]["react"] == "^1"  # kept
@@ -136,6 +139,9 @@ def test_new_javascript_flavor(tmp_path: Path) -> None:
         for ts_only in ("<string>", "<number>", 'lang="ts"', ": SubmitEvent", "!;"):
             assert ts_only not in text, (framework, ts_only)
         assert "api.greet(" in text
+        shell = (dest / "src" / "shell.js").read_text()
+        assert "{{" not in shell
+        assert ": string" not in shell
         # only the generated TypeScript client (Vite compiles it in JavaScript projects too)
         assert {p.name for p in dest.rglob("*.ts")} == {
             "apiClient.ts",
@@ -211,6 +217,8 @@ def test_build_parser() -> None:
     args = build_parser().parse_args(["build", "-b", "app,dmg"])
     assert args.bundles == ["app", "dmg"]
     assert main(["new", "Bad Name", "-y"]) == 1
+    # older commands: every app runs on phones now
+    assert main(["new", "Bad Name", "-y", "--mobile"]) == 1
 
 
 def test_sitecustomize_autorun(tmp_path: Path) -> None:

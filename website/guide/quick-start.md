@@ -70,12 +70,10 @@ uv sync         # .venv with pytauri-next, pytauri-next-wheel and pytauri-next-c
 uv run pytauri-next dev
 ```
 
-This starts the Vite dev server, waits for it, then opens your app window.
+This starts the Vite dev server, waits for it, then opens your app window. The same project runs on a
+[phone](android.md): `uv run pytauri-next android dev`, or [`ios dev`](ios.md) on a Mac.
 
-<figure markdown>
-  ![The scaffolded app](../assets/icon.png)
-  <figcaption>The default app icon. Generate yours with <code>pytauri-next icon my-logo.png</code>.</figcaption>
-</figure>
+![The new app: a sidebar on a computer, tabs at the bottom on an iPhone](/new-app.png)
 
 Now edit and save:
 
@@ -89,9 +87,28 @@ If a reload fails (a syntax error...), the previous code keeps running: fix it a
 again. `pytauri-next dev --cold` restarts the app on every `.py` change instead, which is
 needed when you change `main()` itself. All options: [CLI reference](../reference/cli.md#dev).
 
+## One page, two shapes
+
+The new app looks like an app of the system it runs on, with the same page and the same Python code:
+
+| | Computer | Phone |
+|---|---|---|
+| Pages | a sidebar | tabs at the bottom |
+| Controls | small, for the mouse | 48 px high, for a finger |
+| Changing page | Ctrl+1, Ctrl+2... (Cmd on a Mac) | the Back button of Android |
+
+Both follow the dark mode of the system. Three files of `src/` do it:
+
+- `shell.ts`: the list of the pages. Add yours there, then show it in `App`.
+- `style.css` (or `index.css`, `app.css`: it depends on the template): the colors are at the top, and
+  `@media (max-width: 600px)` is the shape of the phone. A narrow window has it too: try it without a phone.
+- `App.tsx` (`App.vue`, `main.ts`...): what the pages show.
+
+For a detail of one system, write `[data-platform="ios"]` in the CSS (or `android`, `macos`, `windows`, `linux`).
+
 ## What the demo shows
 
-The template demonstrates the three ways Python and the frontend talk to each other:
+The tasks are kept by Python, in a [store](store.md). The template also demonstrates the three ways Python and the frontend talk to each other:
 
 | Direction | Python | Frontend |
 |---|---|---|

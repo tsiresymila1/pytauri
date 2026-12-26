@@ -8,7 +8,9 @@ my-app/
 ├── index.html
 ├── vite.config.ts
 ├── src/                     # the frontend (create-vite template)
-│   └── main.ts / App.tsx / App.vue / ...
+│   ├── main.ts / App.tsx / App.vue / ...
+│   ├── shell.ts             # the pages: a sidebar on a computer, tabs on a phone
+│   └── client/              # generated: the Python commands, typed
 ├── src-android/             # only with `pytauri-next android`: the Android project (commit it)
 ├── target/                  # `pytauri-next build` output: wheels/ and bundle/ (git-ignored)
 ├── pyproject.toml           # Python project + [tool.pytauri-next]

@@ -45,6 +45,15 @@ _TEMPLATE_LABELS = {
     "solid": "Solid",
     "preact": "Preact",
 }
+_STYLES = {
+    "vanilla": "style.css",
+    "react": "index.css",
+    "vue": "style.css",
+    "svelte": "app.css",
+    "solid": "index.css",
+    "preact": "index.css",
+}
+"""The stylesheet that the page of create-vite imports, in `src/`."""
 _JS_DEPENDENCIES = {
     # pyInvoke, Channel, events, windows and the built-in plugins' APIs
     "pytauri-next": "^0.1.0",
@@ -319,26 +328,6 @@ def _add_fastapi(dest: Path, name: str, package: str) -> None:
     init.write_text(text, "utf-8")
 
 
-def _add_mobile(dest: Path, name: str, package: str, identifier: str) -> None:
-    """Make the project a mobile app: Rust `src-tauri/` (mobile entry), Python on `pytauri` only."""
-    _render(
-        _TEMPLATES / "mobile",
-        dest,
-        {"name": name, "package": package, "identifier": identifier, "title": name},
-        flavor="ts",
-    )
-    pyproject = dest / "pyproject.toml"
-    text = pyproject.read_text("utf-8")
-    text, replaced = re.subn(
-        r'    "pytauri-next-wheel .*\n',
-        '    "pytauri-next >= 0.9.8",  # the pytauri API; mobile has no desktop wheel\n',
-        text,
-    )
-    assert replaced == 1
-    text = text.replace("A desktop app built", "A mobile app built")
-    pyproject.write_text(text, "utf-8")
-
-
 def _add_js_dependencies(package_json: Path, name: str | None) -> None:
     data: dict[str, Any] = json.loads(package_json.read_text("utf-8"))
     if name is not None:
@@ -390,7 +379,6 @@ def new(  # noqa: C901, PLR0912
     template: str | None = None,
     identifier: str | None = None,
     fastapi: bool | None = None,
-    mobile: bool = False,
     yes: bool = False,
     force: bool = False,
     create_vite: bool = True,
@@ -470,6 +458,11 @@ def new(  # noqa: C901, PLR0912
     if create_vite:
         dest.parent.mkdir(parents=True, exist_ok=True)
         _create_vite(dest, pm, f"{base}-ts" if flavor == "ts" else base)
+        # the demo of create-vite: our page replaces it
+        for left in ("assets", "components", "lib"):
+            shutil.rmtree(dest / "src" / left, ignore_errors=True)
+        for left in ("App.css", "app.css", "counter.ts", "counter.js"):
+            (dest / "src" / left).unlink(missing_ok=True)
     _python_app(
         dest,
         name=name,
@@ -488,10 +481,11 @@ def new(  # noqa: C901, PLR0912
         {"name": name, "package": package},
         flavor=flavor,
     )
+    # the same look for all: a sidebar on a computer, tabs on a phone
+    _render(_TEMPLATES / "shared" / "src", dest / "src", {}, flavor=flavor)
+    shutil.copyfile(_TEMPLATES / "shared" / "style.css", dest / "src" / _STYLES[base])
     if fastapi:
         _add_fastapi(dest, name, package)
-    if mobile:
-        _add_mobile(dest, name, package, identifier or f"com.{name}.app")
     _add_js_dependencies(dest / "package.json", name)
     if pm.name == "yarn":
         # like create-tauri-app: Plug'n'Play breaks TypeScript's type lookup

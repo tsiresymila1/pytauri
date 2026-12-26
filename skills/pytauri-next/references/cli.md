@@ -6,7 +6,7 @@ project (it finds the `pyproject.toml` with `[tool.pytauri-next]`).
 
 | Command | Synopsis | Notes |
 |---|---|---|
-| `new` | `new [NAME] [DIR] [-t TEMPLATE] [-m npm\|pnpm\|yarn\|bun] [--identifier ID] [--fastapi\|--no-fastapi] [--mobile] [-y] [-f]` | templates `vanilla react vue svelte solid preact` (+`-ts`, default `vanilla-ts`). Asks for missing values unless `-y`. Needs Node. Name: lowercase, digits, `-`, not a stdlib module name. |
+| `new` | `new [NAME] [DIR] [-t TEMPLATE] [-m npm\|pnpm\|yarn\|bun] [--identifier ID] [--fastapi\|--no-fastapi] [-y] [-f]` | templates `vanilla react vue svelte solid preact` (+`-ts`, default `vanilla-ts`). Asks for missing values unless `-y`. Needs Node. Name: lowercase, digits, `-`, not a stdlib module name. |
 | `init` | `init [-A NAME] [-W TITLE] [-D DIST] [-P DEV_URL] [--before-dev-command C] [--before-build-command C] [--identifier ID] [--ci] [-f] [-d DIR]` | add the Python app to an existing frontend; defaults `dist`, `http://localhost:5173`, `<manager> run dev/build`. `--ci` = no questions. |
 | `dev` | `dev [-c CONFIG]... [--cold] [--no-watch] [--no-dev-server-wait] [--debug [PORT]] [-- ARGS]` | hot reload of `.py`; restart on `app.toml`/capabilities; `-c` merges JSON/TOML into `app.toml` for the run. Closing the window ends it. |
 | `build` | `build [-b BUNDLES] [--no-bundle] [--smoke DRIVER]` | beforeBuildCommand → gen-ts first → `target/wheels/` → `target/bundle/`; `--smoke` runs an e2e driver in the macOS `.app`, fails if a check fails |

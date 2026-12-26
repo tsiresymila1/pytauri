@@ -95,7 +95,7 @@ pytauri-next android ...       Android: dev, run, build, keystore, wheel
 pytauri-next ios ...           iPhone, on a Mac: dev, run, build
 ```
 
-`pytauri-next new --fastapi` adds a FastAPI server inside the app; `pytauri-next new --mobile` creates an Android project (see below).
+`pytauri-next new --fastapi` adds a FastAPI server inside the app; a new app has a sidebar on a computer and tabs on a phone, from the same page (Android and iPhone: see below).
 
 ## Testing
 

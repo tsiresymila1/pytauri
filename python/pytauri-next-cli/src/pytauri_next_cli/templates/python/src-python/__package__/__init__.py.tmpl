@@ -1,14 +1,16 @@
-"""{{name}}: a desktop app built with pytauri-next."""
+"""{{name}}: an app for computers and phones, built with pytauri-next."""
 
-import sys
+import platform
 from datetime import datetime
 
 from anyio import sleep
 from pydantic import BaseModel, RootModel
+from pytauri_utils.store import Store
 from pytauri_wheel import AppHandle, Commands, Emitter, JavaScriptChannelId, WebviewWindow, run
 
 # finds app.toml next to this file and adds the commands of its Python plugins
 commands = Commands()
+store = Store()  # a small file in the data folder of the app
 
 
 # --- frontend -> Python: commands --------------------------------------------
@@ -21,8 +23,40 @@ class Person(BaseModel):
 @commands.command()
 async def greet(body: Person) -> str:
     """`pyInvoke("greet", { name })`. Hot reloaded by `pytauri-next dev`: edit and save."""
-    version = f"{sys.version_info.major}.{sys.version_info.minor}"
-    return f"Hello, {body.name}! You've been greeted from Python {version}!"
+    return f"Hello, {body.name}! You've been greeted from Python!"
+
+
+class Task(BaseModel):
+    text: str
+    done: bool = False
+
+
+class TaskList(BaseModel):
+    tasks: list[Task] = []
+
+
+@commands.command()
+async def load_tasks(app_handle: AppHandle) -> TaskList:
+    """The tasks saved the last time."""
+    return TaskList(tasks=store.get(app_handle, "tasks.json", "tasks") or [])
+
+
+@commands.command()
+async def save_tasks(body: TaskList, app_handle: AppHandle) -> None:
+    """Keep the tasks for the next time."""
+    store.set(app_handle, "tasks.json", "tasks", body.model_dump()["tasks"])
+
+
+class About(BaseModel):
+    system: str
+    python: str
+
+
+@commands.command()
+async def about() -> About:
+    """Where the app runs: the same code on a computer and on a phone."""
+    system = platform.system().replace("Darwin", "macOS")
+    return About(system=system, python=platform.python_version())
 
 
 # --- Python -> frontend: streaming through a channel -------------------------

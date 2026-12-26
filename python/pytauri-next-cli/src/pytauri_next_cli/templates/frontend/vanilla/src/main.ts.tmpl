@@ -1,22 +1,53 @@
 import { Channel, listen } from "pytauri-next";
 // the typed client generated from the Python commands (`pytauri-next gen-ts`)
 import * as api from "./client/apiClient";
+import { onPage, pages } from "./shell";
 import "./style.css";
 
 document.querySelector{{ts:<HTMLDivElement>}}("#app"){{ts:!}}.innerHTML = `
-  <main class="container">
-    <h1>{{name}}</h1>
-    <p>Python time: <span id="time"></span></p>
-    <form id="greet-form">
-      <input id="greet-input" placeholder="Enter a name..." />
-      <button type="submit">Greet</button>
-    </form>
-    <p id="greeting"></p>
-    <button id="count">Count: 0</button>
-  </main>
+  <div class="app">
+    <nav>
+      ${pages.map((p) => `<a href="#/${p.id}"><i class="icon ${p.id}"></i>${p.title}</a>`).join("")}
+    </nav>
+
+    <main id="home">
+      <h1>{{name}}</h1>
+      <p class="quiet">Python time: <span id="time"></span></p>
+      <form id="greet-form">
+        <input id="greet-input" placeholder="Your name" aria-label="Your name" />
+        <button>Greet</button>
+      </form>
+      <p id="greeting"></p>
+    </main>
+
+    <main id="tasks">
+      <h1>Tasks</h1>
+      <form id="task-form">
+        <input id="task-input" placeholder="New task" aria-label="New task" />
+        <button>Add</button>
+      </form>
+      <ul id="task-list" class="list"></ul>
+    </main>
+
+    <main id="settings">
+      <h1>Settings</h1>
+      <ul class="list">
+        <li>System <span id="system" class="quiet"></span></li>
+        <li>Python <span id="python" class="quiet"></span></li>
+        <li>Values from Python <button id="count">Count: 0</button></li>
+      </ul>
+    </main>
+  </div>
 `;
 
 const $ = {{ts:<T extends HTMLElement>}}(selector{{ts:: string}}) => document.querySelector{{ts:<T>}}(selector){{ts:!}};
+
+onPage((id) => {
+  for (const p of pages) {
+    $(`#${p.id}`).hidden = p.id !== id;
+    $(`nav a[href="#/${p.id}"]`).setAttribute("aria-current", p.id === id ? "page" : "false");
+  }
+});
 
 // Python -> frontend: events emitted by the `ticker` background task
 listen{{ts:<{ time: string }>}}("tick", (e) => ($("#time").textContent = e.payload.time));
@@ -27,6 +58,51 @@ ${{ts:<HTMLFormElement>}}("#greet-form").addEventListener("submit", async (e) =>
   const name = ${{ts:<HTMLInputElement>}}("#greet-input").value;
   $("#greeting").textContent = await api.greet({ name });
 });
+
+// the tasks: shown here, kept by Python
+const { tasks = [] } = await api.loadTasks();
+
+function showTasks() {
+  $("#task-list").replaceChildren(
+    ...tasks.map((task, i) => {
+      const line = document.createElement("li");
+      line.innerHTML = `
+        <label><input type="checkbox" /><span></span></label>
+        <button class="remove" aria-label="Remove">✕</button>`;
+      const done = line.querySelector("input"){{ts:!}};
+      done.checked = task.done ?? false;
+      done.onchange = () => {
+        task.done = done.checked;
+        api.saveTasks({ tasks });
+      };
+      line.querySelector("span"){{ts:!}}.textContent = task.text;
+      line.querySelector("button"){{ts:!}}.onclick = () => {
+        tasks.splice(i, 1);
+        update();
+      };
+      return line;
+    }),
+  );
+}
+
+function update() {
+  showTasks();
+  api.saveTasks({ tasks });
+}
+
+showTasks();
+
+$("#task-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = ${{ts:<HTMLInputElement>}}("#task-input");
+  if (input.value.trim()) tasks.push({ text: input.value.trim(), done: false });
+  input.value = "";
+  update();
+});
+
+const { system, python } = await api.about();
+$("#system").textContent = system;
+$("#python").textContent = python;
 
 // Python -> frontend: values streamed by the `count` command
 $("#count").addEventListener("click", async () => {
