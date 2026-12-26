@@ -176,7 +176,7 @@ python main.py
 
 `pytauri-next dev` runs `build.beforeDevCommand`, points the app to `build.devUrl` and hot reloads your Python code: see [`pytauri-next dev`](../../reference/cli.md#dev).
 
-Without the CLI, pass the config to merge into `app.toml` with the `tauri_config` argument of [`pytauri_wheel.lib.context_factory(tauri_config)`](/reference/python/pytauri_wheel.lib#pytauri_wheel-lib-context_factory(tauri_config)), as the `DEV_SERVER` variable does in the example above.
+Without the CLI, pass the config to merge into `app.toml` with the `tauri_config` argument of [`pytauri_wheel.lib.context_factory(tauri_config)`](/reference/python/pytauri_wheel.lib#pytauri_wheel-lib-context_factory), as the `DEV_SERVER` variable does in the example above.
 
 ## Plugins
 

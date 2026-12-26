@@ -162,11 +162,10 @@ const advanced: DefaultTheme.SidebarItem[] = [
 
 export default defineConfig({
   title: "PyTauri Next",
-  description: "Build small, fast desktop apps with Python and Tauri 2.",
+  description: "Build apps for macOS, Windows, Linux, Android and iPhone in Python.",
   cleanUrls: true,
   srcExclude: ["public/**", "scripts/**"],
   lastUpdated: true,
-  ignoreDeadLinks: [/^\/reference\/python\//],
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: "/assets/logo.svg" }],
     ["meta", { name: "theme-color", content: "#3776ab" }],

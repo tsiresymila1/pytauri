@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
+import type { Platform } from "./scene";
 
 const CREATE = "uvx pytauri-next-cli new my-app";
 
@@ -24,142 +25,46 @@ const plugins = [
   ["Global shortcut", "/guide/plugins"], ["Autostart", "/guide/plugins"], ["Deep link", "/guide/plugins"],
   ["HTTP", "/guide/plugins"], ["Window state", "/guide/plugins"], ["Single instance", "/guide/plugins"],
   ["Store", "/guide/store"], ["SQLite", "/guide/sql"], ["Keyring", "/reference/python/pytauri_utils.keyring"],
-  ["Logging", "/reference/python/pytauri_utils.log"],
+  ["Logging", "/reference/python/pytauri_utils.log"], ["Camera", "/guide/android-hardware#camera"],
+  ["Location", "/guide/android-hardware#location"], ["Sensors", "/guide/android-hardware#sensors"],
+  ["Fingerprint, Face ID", "/guide/android-hardware#fingerprint"], ["Background work", "/guide/android-background"],
 ];
 const frameworks = ["Vanilla", "React", "Vue", "Svelte", "Solid", "Preact"];
 
-// ---------------------------------------------------------------- orbits
-// Our logo is two interlocking rings: a blue (Python) and a yellow comet orbit the
-// wordmark on two crossed ellipses, and their trails draw the rings.
-// Perf: orbit points precomputed per resize, rings and glows pre-rendered, no
-// shadowBlur, paused when the hero is off-screen or the tab is hidden.
+// ---------------------------------------------------------------- hero, in 3D (scene.ts)
 const canvas = ref<HTMLCanvasElement>();
-let stop = () => {};
+const state = ref<"waiting" | "ready" | "no3d">("waiting");
+const platforms: { id: Platform; name: string; link: string }[] = [
+  { id: "macos", name: "macOS", link: "/distribute/macos" },
+  { id: "windows", name: "Windows", link: "/distribute/windows" },
+  { id: "linux", name: "Linux", link: "/distribute/linux" },
+  { id: "android", name: "Android", link: "/guide/android" },
+  { id: "ios", name: "iPhone", link: "/guide/ios" },
+];
+let hero: Awaited<ReturnType<typeof import("./scene").mount>> | undefined;
+let gone = false;
 
-onMounted(() => {
-  const c = canvas.value!;
-  const ctx = c.getContext("2d", { alpha: true })!;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const N = 240; // points per orbit
-  const TRAIL = 36; // trail segments (3/4 of a turn)
-  const comets = [
-    { rgb: "90,159,212", phase: 0, tilt: -0.22, dx: -0.06, pts: new Float32Array(N * 2), sprite: null as HTMLCanvasElement | null },
-    { rgb: "255,212,59", phase: N / 2, tilt: 0.22, dx: 0.06, pts: new Float32Array(N * 2), sprite: null as HTMLCanvasElement | null },
-  ];
-  const dust = Array.from({ length: 40 }, () => ({
-    a: Math.random() * Math.PI * 2, r: 0.6 + Math.random() * 0.8,
-    s: 0.00015 + Math.random() * 0.0003, size: Math.random() * 1.4 + 0.4,
-  }));
-  let w = 0, h = 0, rx = 0, ry = 0;
-  const rings = document.createElement("canvas");
-
-  const glowSprite = (rgb: string) => {
-    const g = document.createElement("canvas");
-    g.width = g.height = 64;
-    const x = g.getContext("2d")!;
-    const grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.18, `rgba(${rgb},0.9)`);
-    grad.addColorStop(1, `rgba(${rgb},0)`);
-    x.fillStyle = grad;
-    x.fillRect(0, 0, 64, 64);
-    return g;
-  };
-  for (const k of comets) k.sprite = glowSprite(k.rgb);
-
-  const resize = () => {
-    const dpr = Math.min(devicePixelRatio, 1.5);
-    w = c.clientWidth; h = c.clientHeight;
-    c.width = rings.width = Math.round(w * dpr);
-    c.height = rings.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    rx = Math.min(w * 0.36, 440); ry = Math.min(h * 0.34, 120);
-    const r = rings.getContext("2d")!;
-    r.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const k of comets) {
-      const cos = Math.cos(k.tilt), sin = Math.sin(k.tilt), cx = w / 2 + w * k.dx, cy = h / 2;
-      for (let n = 0; n < N; n++) {
-        const a = (n / N) * Math.PI * 2, x = Math.cos(a) * rx, y = Math.sin(a) * ry;
-        k.pts[n * 2] = cx + x * cos - y * sin;
-        k.pts[n * 2 + 1] = cy + x * sin + y * cos;
-      }
-      r.beginPath();
-      for (let n = 0; n <= N; n++) r.lineTo(k.pts[(n % N) * 2], k.pts[(n % N) * 2 + 1]);
-      r.strokeStyle = `rgba(${k.rgb},0.08)`;
-      r.lineWidth = 1;
-      r.stroke();
-    }
-  };
-  resize();
-
-  let raf = 0, running = false, visible = true;
-  const frame = (t: number) => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(rings, 0, 0, w, h);
-
-    ctx.fillStyle = "rgba(200,215,235,0.3)";
-    for (const d of dust) {
-      const a = d.a + t * d.s;
-      ctx.fillRect(w / 2 + Math.cos(a) * rx * d.r, h / 2 + Math.sin(a) * ry * d.r, d.size, d.size);
-    }
-
-    const head = (t * 0.0009 * N) / (Math.PI * 2);
-    ctx.lineCap = "round";
-    for (const k of comets) {
-      const at = (n: number) => (((Math.floor(n) % N) + N) % N) * 2;
-      const h0 = head + k.phase, step = (N * 0.75) / TRAIL;
-      // two passes: a wide faint glow, then the bright core (cheap fake bloom)
-      for (const [width, alpha] of [[9, 0.22], [2.4, 1]]) {
-        for (let n = 0; n < TRAIL; n++) {
-          const f = 1 - n / TRAIL, p1 = at(h0 - n * step), p2 = at(h0 - (n + 1) * step);
-          ctx.beginPath();
-          ctx.moveTo(k.pts[p1], k.pts[p1 + 1]);
-          ctx.lineTo(k.pts[p2], k.pts[p2 + 1]);
-          ctx.strokeStyle = `rgba(${k.rgb},${alpha * f * f})`;
-          ctx.lineWidth = width * (0.4 + f);
-          ctx.stroke();
-        }
-      }
-      const p = at(h0);
-      ctx.drawImage(k.sprite!, k.pts[p] - 26, k.pts[p + 1] - 26, 52, 52);
-    }
-    if (running) raf = requestAnimationFrame(frame);
-  };
-
-  const update = () => {
-    const should = visible && !document.hidden && !reduce;
-    if (should && !running) { running = true; raf = requestAnimationFrame(frame); }
-    if (!should && running) { running = false; cancelAnimationFrame(raf); }
-  };
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; update(); });
-  io.observe(c);
-  let resizeTimer = 0;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { resize(); if (!running) frame(performance.now()); }, 150); };
-  addEventListener("resize", onResize, { passive: true });
-  document.addEventListener("visibilitychange", update);
-  frame(performance.now()); // first (or reduced-motion) still frame
-  update();
-  stop = () => {
-    running = false; cancelAnimationFrame(raf); io.disconnect();
-    removeEventListener("resize", onResize);
-    document.removeEventListener("visibilitychange", update);
-  };
+onMounted(async () => {
+  try {
+    const { mount } = await import("./scene"); // three.js: not in the way of the page
+    const mounted = await mount(canvas.value!, () => (state.value = "ready"));
+    if (gone) mounted.stop();
+    else hero = mounted;
+  } catch {
+    state.value = "no3d"; // no WebGL: a picture
+  }
 });
-onBeforeUnmount(() => stop());
+onBeforeUnmount(() => { gone = true; hero?.stop(); });
 </script>
 
 <template>
   <div class="pt-home">
     <!-- hero -->
     <section class="hero">
-      <div class="stage">
-        <canvas ref="canvas" class="bolts" aria-hidden="true" />
-        <h1 class="wordmark" aria-label="PyTauri Next">PYTAURI</h1>
-      </div>
-      <h2 class="headline">The fastest way to build<br />desktop apps with Python.</h2>
+      <h1 class="headline">Build apps for every screen,<br />in Python.</h1>
       <p class="sub">
-        A tiny native webview, any web frontend, and your app logic in plain async Python.
-        Hot reload in dev, installers for macOS, Linux and Windows. No Electron, no Rust.
+        Write the logic in Python and the page with any web framework. The same project runs on
+        computers and phones, each with its own look. No Rust to install.
       </p>
       <button class="cmd" @click="copy(CREATE)" :aria-label="`Copy: ${CREATE}`">
         <span class="dollar">$</span> {{ CREATE }}
@@ -169,6 +74,15 @@ onBeforeUnmount(() => stop());
         <a class="btn metal" :href="withBase('/guide/quick-start')">Documentation</a>
         <a class="btn dark" :href="withBase('/reference/python/pytauri')">API Reference</a>
       </div>
+      <div class="stage" :class="state">
+        <canvas v-show="state !== 'no3d'" ref="canvas" role="img"
+          aria-label="The same app on a laptop, with a sidebar, and on an Android phone and an iPhone, with tabs" />
+        <img v-if="state === 'no3d'" :src="withBase('/new-app.png')" alt="The same app on a computer and on an iPhone" />
+      </div>
+      <nav class="platforms" aria-label="Guides by platform" @pointerleave="hero?.show(null)">
+        <a v-for="p in platforms" :key="p.id" :href="withBase(p.link)"
+          @pointerenter="hero?.show(p.id)" @focus="hero?.show(p.id)" @blur="hero?.show(null)">{{ p.name }}</a>
+      </nav>
     </section>
 
     <!-- how it works -->
@@ -222,7 +136,7 @@ onBeforeUnmount(() => stop());
         background. Its source is an example of the repository.
       </p>
       <div class="actions">
-        <a class="btn metal" href="https://github.com/tsiresymila1/pytauri/releases/latest">Download the app</a>
+        <a class="btn metal" href="https://github.com/tsiresymila1/pytauri/releases/tag/demo/video-downloader/v0.3.0">Download the app</a>
         <a class="btn dark" href="https://github.com/tsiresymila1/pytauri/tree/main/examples/video-downloader">Read the code</a>
       </div>
     </section>
@@ -257,6 +171,8 @@ onBeforeUnmount(() => stop());
         <a :href="withBase('/guide/quick-start')">Quick Start</a>
         <a :href="withBase('/guide/commands')">Commands</a>
         <a :href="withBase('/guide/plugins')">Plugins</a>
+        <a :href="withBase('/guide/android')">Android</a>
+        <a :href="withBase('/guide/ios')">iPhone and iPad</a>
         <a :href="withBase('/distribute/')">Distribute</a>
       </div>
       <div>
@@ -269,8 +185,8 @@ onBeforeUnmount(() => stop());
       <div>
         <h3>For agents</h3>
         <a :href="withBase('/guide/ai-agents')">Agent skill</a>
-        <a href="/skills/pytauri-next/SKILL.md">SKILL.md</a>
-        <a href="/llms.txt">llms.txt</a>
+        <a href="/skills/pytauri-next/SKILL.md" target="_self">SKILL.md</a>
+        <a href="/llms.txt" target="_self">llms.txt</a>
       </div>
       <div>
         <h3>Community</h3>
@@ -294,19 +210,19 @@ onBeforeUnmount(() => stop());
 section { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 
 /* hero */
-.hero { text-align: center; padding-top: 48px; padding-bottom: 96px; }
-.stage { position: relative; height: 340px; display: grid; place-items: center; contain: layout style; }
-.stage::before { content: ""; position: absolute; inset: 15% 20%; z-index: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 45% 50%, rgba(90,159,212,.16), transparent 60%), radial-gradient(ellipse at 60% 50%, rgba(255,212,59,.08), transparent 65%); }
-.bolts { z-index: 0; position: absolute; inset: 0 calc(50% - 50vw); width: 100vw; height: 100%; pointer-events: none; }
-.wordmark {
-  position: relative; z-index: 1; margin: 0; font-size: clamp(64px, 14vw, 184px); line-height: 1;
-  font-weight: 900; font-style: italic; letter-spacing: -0.04em;
-  background: linear-gradient(180deg, #ffffff 0%, #cfd6e0 45%, #8b94a3 55%, #e8ecf2 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.headline { margin: 8px 0 0; border: 0; padding: 0; font-size: clamp(30px, 4.6vw, 54px); line-height: 1.08; font-weight: 600; letter-spacing: -0.035em; color: var(--fg); }
-.sub { max-width: 560px; margin: 20px auto 32px; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.hero { text-align: center; padding-top: 32px; padding-bottom: 72px; }
+.headline { margin: 0; border: 0; padding: 0; font-size: clamp(34px, 5vw, 62px); line-height: 1.04; font-weight: 650; letter-spacing: -0.04em; color: var(--fg); text-wrap: balance; }
+.stage { position: relative; height: clamp(250px, min(44vw, 100svh - 490px), 560px); margin-top: 4px; }
+.stage canvas { position: absolute; inset: 0 auto auto 50%; width: min(100vw, 1440px); height: 100%; transform: translateX(-50%); opacity: 0; transition: opacity .4s; }
+.stage.ready canvas { opacity: 1; }
+.stage img { height: 100%; margin: 0 auto; object-fit: contain; }
+.platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+@media (max-width: 640px) { .platforms { gap: 0; margin: 0 -16px; } }
+.platforms a { padding: 10px 18px; border-radius: 999px; color: var(--muted); font-size: 16px; font-weight: 500; text-decoration: none; transition: color .15s, background .15s; }
+.platforms a:hover, .platforms a:focus-visible { color: var(--fg); background: #171c27; }
+@media (max-width: 640px) { .pt-home .cmd { min-width: 0; max-width: 100%; font-size: 13px; } .pt-home .copy { padding-left: 8px; } .platforms a { padding: 12px 9px; font-size: 14.5px; } }
+.cmd { white-space: nowrap; }
+.sub { max-width: 600px; margin: 18px auto 24px; color: var(--muted); font-size: 16px; line-height: 1.6; }
 
 .cmd {
   display: inline-flex; align-items: center; gap: 10px; min-width: 320px;

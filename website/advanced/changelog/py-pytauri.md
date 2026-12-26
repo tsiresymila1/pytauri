@@ -351,8 +351,6 @@
 ## [0.1.0-beta.0]
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
-[0.9.1]: https://github.com/tsiresymila1/pytauri/releases/tag/py/pytauri-next/v0.9.1
-[0.9.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.9.0
 [0.8.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.8.0
 [0.7.2]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.7.2
 [0.7.1]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri/v0.7.1

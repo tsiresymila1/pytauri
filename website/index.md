@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Build desktop apps with Python
+title: Build desktop and mobile apps with Python
 sidebar: false
 aside: false
 footer: false

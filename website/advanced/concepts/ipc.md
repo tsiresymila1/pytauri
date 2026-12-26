@@ -383,6 +383,6 @@ Compared to commands, events have no strong type support, their payloads are alw
 
 See:
 
-- [`pytauri.Listener--examples`](/reference/python/pytauri#pytauri-listener--examples)
-- [`pytauri.Emitter--examples`](/reference/python/pytauri#pytauri-emitter--examples)
+- [`pytauri.Listener`](/reference/python/pytauri#pytauri-listener), with examples
+- [`pytauri.Emitter`](/reference/python/pytauri#pytauri-emitter), with examples
 

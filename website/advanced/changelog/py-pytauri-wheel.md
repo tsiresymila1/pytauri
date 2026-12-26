@@ -298,7 +298,6 @@ the first release
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
 [0.9.1]: https://github.com/tsiresymila1/pytauri/releases/tag/py/pytauri-next-wheel/v0.9.1
-[0.9.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.9.0
 [0.8.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.8.0
 [0.7.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.7.0
 [0.6.0]: https://github.com/pytauri/pytauri/releases/tag/py/pytauri-wheel/v0.6.0

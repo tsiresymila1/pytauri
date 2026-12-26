@@ -97,7 +97,7 @@ We use `Google` style to write python docstrings, please refer to:
 
 - [mkdocstrings-python's documentation](https://mkdocstrings.github.io/python/usage/docstrings/google/)
 - [Napoleon's documentation](https://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_google.html)
-- [Griffe's documentation](https://mkdocstrings.github.io/griffe/docstrings/)
+- [Griffe's documentation](https://mkdocstrings.github.io/griffe/reference/docstrings/)
 :::
 
 ### Rust

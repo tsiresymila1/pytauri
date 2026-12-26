@@ -28,7 +28,7 @@
 
 /* home: full-bleed custom page, dark navbar over it */
 .VPPage:has(.pt-home) { padding: 0 !important; }
-.VPContent:has(.pt-home) { padding-top: var(--vp-nav-height) !important; }
+@media (min-width: 960px) { .VPContent:has(.pt-home) { padding-top: var(--vp-nav-height) !important; } }  /* below, the navbar takes its place */
 html:has(.pt-home) .VPNav, html:has(.pt-home) .VPNavBar { background: #07080b !important; }
 html:has(.pt-home) .VPNavBar .divider-line { background: transparent; }
 html:has(.pt-home) .VPNavBar .title, html:has(.pt-home) .VPNavBarMenuLink { color: #e6eaf0; }

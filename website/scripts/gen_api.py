@@ -39,7 +39,7 @@ def anchor(path: str) -> str:
 def walk(module: griffe.Module) -> list[griffe.Module]:
     found = [module]
     for name, member in sorted(module.modules.items()):
-        if name.startswith("_") or name == "ffi" or member.is_alias:
+        if name.startswith("_") or member.is_alias:
             continue
         found += walk(member)
     return found
@@ -288,10 +288,19 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.md"):
         old.unlink()
-    for module in modules:
-        (OUT / f"{module.path}.md").write_text(render_module(module, names), "utf-8")
-    # sidebar data for .vitepress/config.ts
-    tree = [{"text": r.path, "items": [{"text": m.path, "link": f"/reference/python/{m.path}"} for m in walk(r)]} for r in roots]  # type: ignore[arg-type]
+    pages = {m.path: render_module(m, names) for m in modules}
+    anchors = {path: set(re.findall(r"\{#([^}]+)\}", text)) for path, text in pages.items()}
+
+    def existing(m: re.Match[str]) -> str:  # a link to nothing is only its text
+        label, page, section = m.groups()
+        found = page in pages and (not section or section in anchors[page])
+        return m.group(0) if found else label
+
+    for path, text in pages.items():
+        text = re.sub(r"\[([^\]]+)\]\(/reference/python/([\w.]+)(?:#([^)]+))?\)", existing, text)
+        (OUT / f"{path}.md").write_text(text, "utf-8")
+    # sidebar data for .vitepress/config.ts; the raw bindings (`ffi`) are only linked to
+    tree = [{"text": r.path, "items": [{"text": m.path, "link": f"/reference/python/{m.path}"} for m in walk(r) if ".ffi" not in m.path]} for r in roots]  # type: ignore[arg-type]
     (OUT / "sidebar.json").write_text(json.dumps(tree, indent=2), "utf-8")
     print(f"{len(modules)} modules -> {OUT}", file=sys.stderr)
     return 0

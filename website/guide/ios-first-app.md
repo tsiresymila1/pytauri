@@ -85,7 +85,7 @@ without losing where you were. It is the [same as on Android](android-dev.md):
 
 An error? The screen turns red, and says which line. Fix it and save.
 
-The tutorial [Your First Android App](android-first-app.md#3-write-the-python-code) makes a real app, step by step. Its
+The tutorial [Your First Android App](android-first-app.md#_3-write-the-python-code) makes a real app, step by step. Its
 Python code and its page work here **without any change**: use `ios dev` where it says `android dev`.
 
 ## Which iPhone?

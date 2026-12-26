@@ -228,7 +228,7 @@ Channel(ffi_channel: _FFIChannel, /)
 
 **Bases:** `Generic[_ModelTypeVar]`
 
-This class is a wrapper around [`pytauri.ffi.ipc.Channel`](/reference/python/pytauri#pytauri-ffi-ipc-channel).
+This class is a wrapper around [`pytauri.ffi.ipc.Channel`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-channel).
 
 It adds the following methods:
 
@@ -244,7 +244,7 @@ See [JavaScriptChannelId][pytauri.ipc.JavaScriptChannelId--examples]
 def id() -> int
 ```
 
-See [`pytauri.ffi.ipc.Channel.id`](/reference/python/pytauri#pytauri-ffi-ipc-channel-id).
+See [`pytauri.ffi.ipc.Channel.id`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-channel-id).
 
 ### send <Badge type="info" text="method" /> {#pytauri_wheel-channel-send}
 
@@ -252,7 +252,7 @@ See [`pytauri.ffi.ipc.Channel.id`](/reference/python/pytauri#pytauri-ffi-ipc-cha
 def send(data: _InvokeResponseBody, /) -> None
 ```
 
-See [`pytauri.ffi.ipc.Channel.send`](/reference/python/pytauri#pytauri-ffi-ipc-channel-send).
+See [`pytauri.ffi.ipc.Channel.send`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-channel-send).
 
 ### send_model <Badge type="info" text="method" /> {#pytauri_wheel-channel-send_model}
 
@@ -431,11 +431,11 @@ class JavaScriptChannelId
 
 **Bases:** `RootModel[_FFIJavaScriptChannelIdAnno]`, `Generic[_ModelTypeVar]`
 
-This class is a wrapper around [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid).
+This class is a wrapper around [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid).
 
 You can use this class as model field in pydantic model directly, or use it as model directly.
 
-> [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid) can't be used directly in pydantic model.
+> [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid) can't be used directly in pydantic model.
 
 **Examples**
 
@@ -488,7 +488,7 @@ async def my_command(body: JavaScriptChannelId) -> bytes: ...
 def from_str(value: str, /) -> Self
 ```
 
-See [`pytauri.ffi.ipc.JavaScriptChannelId.from_str`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid-from_str).
+See [`pytauri.ffi.ipc.JavaScriptChannelId.from_str`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid-from_str).
 
 ### channel_on <Badge type="info" text="method" /> {#pytauri_wheel-javascriptchannelid-channel_on}
 
@@ -496,7 +496,7 @@ See [`pytauri.ffi.ipc.JavaScriptChannelId.from_str`](/reference/python/pytauri#p
 def channel_on(webview: Webview, /) -> Channel[_ModelTypeVar]
 ```
 
-See [`pytauri.ffi.ipc.JavaScriptChannelId.channel_on`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid-channel_on).
+See [`pytauri.ffi.ipc.JavaScriptChannelId.channel_on`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid-channel_on).
 
 ## Listener <Badge type="info" text="class" /> {#pytauri_wheel-listener}
 
@@ -643,8 +643,8 @@ Retrieves the managed state for the type `T`.
 
 **Raises**
 
-- `Exception`: Panics if the state for the type `T` has not been previously [managed](/reference/python/pytauri#pytauri-ffi-lib-manager).
-Use [try_state](/reference/python/pytauri#pytauri-ffi-lib-manager-try_state) for a non-panicking version.
+- `Exception`: Panics if the state for the type `T` has not been previously [managed](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-manager).
+Use [try_state](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-manager-try_state) for a non-panicking version.
 
 ### try_state <Badge type="info" text="method" /> <Badge type="info" text="staticmethod" /> {#pytauri_wheel-manager-try_state}
 

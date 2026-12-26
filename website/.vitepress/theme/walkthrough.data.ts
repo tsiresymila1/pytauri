@@ -58,6 +58,15 @@ export function Greet() {
 [pytauri-next] reloaded my_app  ← you saved __init__.py`,
   },
   {
+    tab: "Phone",
+    file: "zsh",
+    lang: "shellsession",
+    code: `$ uv run pytauri-next android dev
+[pytauri-next] started com.my-app.app on emulator-5554
+$ uv run pytauri-next ios dev      # on a Mac
+[pytauri-next] started com.my-app.app on iPhone 17`,
+  },
+  {
     tab: "Build",
     file: "zsh",
     lang: "shellsession",

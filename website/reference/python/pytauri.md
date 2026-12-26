@@ -1027,7 +1027,7 @@ class Leave
 DragDropEventType
 ```
 
-See [DragDropEvent](/reference/python/pytauri#pytauri-ffi-dragdropevent) for details.
+See [DragDropEvent](/reference/python/pytauri.ffi#pytauri-ffi-dragdropevent) for details.
 
 ## Emitter <Badge type="info" text="class" /> {#pytauri-emitter}
 
@@ -1220,7 +1220,7 @@ webview window label.
 EventTargetType
 ```
 
-See [EventTarget](/reference/python/pytauri#pytauri-ffi-eventtarget) for details.
+See [EventTarget](/reference/python/pytauri.ffi#pytauri-ffi-eventtarget) for details.
 
 ## ExitRequestApi <Badge type="info" text="class" /> {#pytauri-exitrequestapi}
 
@@ -1419,8 +1419,8 @@ Retrieves the managed state for the type `T`.
 
 **Raises**
 
-- `Exception`: Panics if the state for the type `T` has not been previously [managed](/reference/python/pytauri#pytauri-ffi-lib-manager).
-Use [try_state](/reference/python/pytauri#pytauri-ffi-lib-manager-try_state) for a non-panicking version.
+- `Exception`: Panics if the state for the type `T` has not been previously [managed](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-manager).
+Use [try_state](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-manager-try_state) for a non-panicking version.
 
 ### try_state <Badge type="info" text="method" /> <Badge type="info" text="staticmethod" /> {#pytauri-manager-try_state}
 
@@ -1495,7 +1495,7 @@ class Logical
 [tauri::Position::Logical](https://docs.rs/tauri/latest/tauri/enum.Position.html#variant.Logical)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1505,7 +1505,7 @@ See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-
 PositionType = TypeAliasType('PositionType', Union[Position.Physical, Position.Logical])
 ```
 
-See [Position](/reference/python/pytauri#pytauri-ffi-position) for details.
+See [Position](/reference/python/pytauri.ffi#pytauri-ffi-position) for details.
 
 ## Rect <Badge type="info" text="class" /> {#pytauri-rect}
 
@@ -1638,7 +1638,7 @@ class MenuEvent
 [tauri::RunEvent::MenuEvent](https://docs.rs/tauri/latest/tauri/enum.RunEvent.html#variant.MenuEvent)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1653,7 +1653,7 @@ class TrayIconEvent
 [tauri::RunEvent::TrayIconEvent](https://docs.rs/tauri/latest/tauri/enum.RunEvent.html#variant.TrayIconEvent)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1663,7 +1663,7 @@ See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-
 RunEventType
 ```
 
-See [RunEvent](/reference/python/pytauri#pytauri-ffi-runevent) for details.
+See [RunEvent](/reference/python/pytauri.ffi#pytauri-ffi-runevent) for details.
 
 ## Size <Badge type="info" text="class" /> {#pytauri-size}
 
@@ -1684,7 +1684,7 @@ class Physical
 [tauri::Size::Physical](https://docs.rs/tauri/latest/tauri/enum.Size.html#variant.Physical)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1699,7 +1699,7 @@ class Logical
 [tauri::Size::Logical](https://docs.rs/tauri/latest/tauri/enum.Size.html#variant.Logical)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1709,7 +1709,7 @@ See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-
 SizeType = TypeAliasType('SizeType', Union[Size.Physical, Size.Logical])
 ```
 
-See [Size](/reference/python/pytauri#pytauri-ffi-size) for details.
+See [Size](/reference/python/pytauri.ffi#pytauri-ffi-size) for details.
 
 ## State <Badge type="info" text="class" /> {#pytauri-state}
 
@@ -1717,7 +1717,7 @@ See [Size](/reference/python/pytauri#pytauri-ffi-size) for details.
 class State
 ```
 
-A marker for state in [ArgumentsType](/reference/python/pytauri#pytauri-ffi-ipc-argumentstype).
+A marker for state in [ArgumentsType](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-argumentstype).
 
 **Examples**
 
@@ -1749,7 +1749,7 @@ class Theme
 [tauri::Theme](https://docs.rs/tauri/latest/tauri/enum.Theme.html)
 
 ::: warning
-See [`pytauri.ffi.menu.NativeIcon`](/reference/python/pytauri#pytauri-ffi-menu-nativeicon).
+See [`pytauri.ffi.menu.NativeIcon`](/reference/python/pytauri.ffi.menu#pytauri-ffi-menu-nativeicon).
 :::
 
 
@@ -1814,7 +1814,7 @@ class DragDrop
 [tauri::WebviewEvent::DragDrop](https://docs.rs/tauri/latest/tauri/enum.WebviewEvent.html#variant.DragDrop)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1824,7 +1824,7 @@ See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-
 WebviewEventType
 ```
 
-See [WebviewEvent](/reference/python/pytauri#pytauri-ffi-webviewevent) for details.
+See [WebviewEvent](/reference/python/pytauri.ffi#pytauri-ffi-webviewevent) for details.
 
 ## WebviewUrl <Badge type="info" text="class" /> {#pytauri-webviewurl}
 
@@ -1845,7 +1845,7 @@ class External
 [tauri::WebviewUrl::External](https://docs.rs/tauri/latest/tauri/enum.WebviewUrl.html#variant.External)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1860,7 +1860,7 @@ class App
 [tauri::WebviewUrl::App](https://docs.rs/tauri/latest/tauri/enum.WebviewUrl.html#variant.App)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1875,7 +1875,7 @@ class CustomProtocol
 [tauri::WebviewUrl::CustomProtocol](https://docs.rs/tauri/latest/tauri/enum.WebviewUrl.html#variant.CustomProtocol)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1885,7 +1885,7 @@ See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-
 WebviewUrlType
 ```
 
-See [WebviewUrl](/reference/python/pytauri#pytauri-ffi-webviewurl) for details.
+See [WebviewUrl](/reference/python/pytauri.ffi#pytauri-ffi-webviewurl) for details.
 
 ## WindowEvent <Badge type="info" text="class" /> {#pytauri-windowevent}
 
@@ -1906,7 +1906,7 @@ class Resized
 [tauri::WindowEvent::Resized](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.Resized)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1921,7 +1921,7 @@ class Moved
 [tauri::WindowEvent::Moved](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.Moved)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1958,7 +1958,7 @@ class Focused
 [tauri::WindowEvent::Focused](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.Focused)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -1993,7 +1993,7 @@ class DragDrop
 [tauri::WindowEvent::DragDrop](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.DragDrop)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -2008,7 +2008,7 @@ class ThemeChanged
 [tauri::WindowEvent::ThemeChanged](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.ThemeChanged)
 
 ::: warning
-See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-lib-position-physical).
+See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri.ffi.lib#pytauri-ffi-lib-position-physical).
 :::
 
 
@@ -2018,7 +2018,7 @@ See [`pytauri.ffi.lib.Position.Physical`](/reference/python/pytauri#pytauri-ffi-
 WindowEventType
 ```
 
-See [WindowEvent](/reference/python/pytauri#pytauri-ffi-windowevent) for details.
+See [WindowEvent](/reference/python/pytauri.ffi#pytauri-ffi-windowevent) for details.
 
 ## builder_factory <Badge type="info" text="function" /> {#pytauri-builder_factory}
 

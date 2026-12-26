@@ -85,7 +85,6 @@
 ## [0.1.0-beta.0]
 
 [unreleased]: https://github.com/pytauri/pytauri/tree/HEAD
-[0.5.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.5.0
 [0.4.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.4.0
 [0.3.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.3.0
 [0.2.0]: https://github.com/pytauri/pytauri/releases/tag/rs/pyo3-utils/v0.2.0

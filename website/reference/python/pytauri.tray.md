@@ -17,7 +17,7 @@ class MouseButton
 [tauri::tray::MouseButton](https://docs.rs/tauri/latest/tauri/tray/enum.MouseButton.html)
 
 ::: warning
-See [`pytauri.ffi.menu.NativeIcon`](/reference/python/pytauri#pytauri-ffi-menu-nativeicon).
+See [`pytauri.ffi.menu.NativeIcon`](/reference/python/pytauri.ffi.menu#pytauri-ffi-menu-nativeicon).
 :::
 
 
@@ -50,7 +50,7 @@ class MouseButtonState
 [tauri::tray::MouseButtonState](https://docs.rs/tauri/latest/tauri/tray/enum.MouseButtonState.html)
 
 ::: warning
-See [`pytauri.ffi.menu.NativeIcon`](/reference/python/pytauri#pytauri-ffi-menu-nativeicon).
+See [`pytauri.ffi.menu.NativeIcon`](/reference/python/pytauri.ffi.menu#pytauri-ffi-menu-nativeicon).
 :::
 
 
@@ -92,7 +92,7 @@ def app_handle() -> AppHandle
 def on_menu_event(handler: Callable[[AppHandle, MenuEvent], None], /) -> None
 ```
 
-This is an alias for [`pytauri.ffi.AppHandle.on_menu_event`](/reference/python/pytauri#pytauri-ffi-apphandle-on_menu_event).
+This is an alias for [`pytauri.ffi.AppHandle.on_menu_event`](/reference/python/pytauri.ffi#pytauri-ffi-apphandle-on_menu_event).
 
 ### on_tray_icon_event <Badge type="info" text="method" /> {#pytauri-tray-trayicon-on_tray_icon_event}
 
@@ -329,7 +329,7 @@ rect: Rect
 TrayIconEventType
 ```
 
-See [TrayIconEvent](/reference/python/pytauri#pytauri-ffi-tray-trayiconevent) for details.
+See [TrayIconEvent](/reference/python/pytauri.ffi.tray#pytauri-ffi-tray-trayiconevent) for details.
 
 ## TrayIconId <Badge type="info" text="attribute" /> {#pytauri-tray-trayiconid}
 

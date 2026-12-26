@@ -16,7 +16,7 @@ class ArgumentsType
 
 The bound arguments of a command.
 
-Each key is optional, depending on the keys of the bound [ResolvedArgumentsType](/reference/python/pytauri#pytauri-ffi-ipc-resolvedargumentstype).
+Each key is optional, depending on the keys of the bound [ResolvedArgumentsType](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-resolvedargumentstype).
 
 You can use it like `**kwargs`, for example `command(**arguments)`.
 
@@ -28,7 +28,7 @@ Channel(ffi_channel: _FFIChannel, /)
 
 **Bases:** `Generic[_ModelTypeVar]`
 
-This class is a wrapper around [`pytauri.ffi.ipc.Channel`](/reference/python/pytauri#pytauri-ffi-ipc-channel).
+This class is a wrapper around [`pytauri.ffi.ipc.Channel`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-channel).
 
 It adds the following methods:
 
@@ -44,7 +44,7 @@ See [JavaScriptChannelId][pytauri.ipc.JavaScriptChannelId--examples]
 def id() -> int
 ```
 
-See [`pytauri.ffi.ipc.Channel.id`](/reference/python/pytauri#pytauri-ffi-ipc-channel-id).
+See [`pytauri.ffi.ipc.Channel.id`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-channel-id).
 
 ### send <Badge type="info" text="method" /> {#pytauri-ipc-channel-send}
 
@@ -52,7 +52,7 @@ See [`pytauri.ffi.ipc.Channel.id`](/reference/python/pytauri#pytauri-ffi-ipc-cha
 def send(data: _InvokeResponseBody, /) -> None
 ```
 
-See [`pytauri.ffi.ipc.Channel.send`](/reference/python/pytauri#pytauri-ffi-ipc-channel-send).
+See [`pytauri.ffi.ipc.Channel.send`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-channel-send).
 
 ### send_model <Badge type="info" text="method" /> {#pytauri-ipc-channel-send_model}
 
@@ -325,7 +325,7 @@ Consumes this `Invoke` and binds parameters.
 If the frontend illegally calls the IPC,
 this method will automatically reject this `Invoke` and return `None`.
 
-The return value [InvokeResolver.arguments](/reference/python/pytauri#pytauri-ffi-ipc-invokeresolver-arguments)
+The return value [InvokeResolver.arguments](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-invokeresolver-arguments)
 is not the same object as the input `parameters`.
 
 ### resolve <Badge type="info" text="method" /> {#pytauri-ipc-invoke-resolve}
@@ -420,11 +420,11 @@ class JavaScriptChannelId
 
 **Bases:** `RootModel[_FFIJavaScriptChannelIdAnno]`, `Generic[_ModelTypeVar]`
 
-This class is a wrapper around [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid).
+This class is a wrapper around [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid).
 
 You can use this class as model field in pydantic model directly, or use it as model directly.
 
-> [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid) can't be used directly in pydantic model.
+> [`pytauri.ffi.ipc.JavaScriptChannelId`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid) can't be used directly in pydantic model.
 
 **Examples**
 
@@ -477,7 +477,7 @@ async def my_command(body: JavaScriptChannelId) -> bytes: ...
 def from_str(value: str, /) -> Self
 ```
 
-See [`pytauri.ffi.ipc.JavaScriptChannelId.from_str`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid-from_str).
+See [`pytauri.ffi.ipc.JavaScriptChannelId.from_str`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid-from_str).
 
 ### channel_on <Badge type="info" text="method" /> {#pytauri-ipc-javascriptchannelid-channel_on}
 
@@ -485,7 +485,7 @@ See [`pytauri.ffi.ipc.JavaScriptChannelId.from_str`](/reference/python/pytauri#p
 def channel_on(webview: Webview, /) -> Channel[_ModelTypeVar]
 ```
 
-See [`pytauri.ffi.ipc.JavaScriptChannelId.channel_on`](/reference/python/pytauri#pytauri-ffi-ipc-javascriptchannelid-channel_on).
+See [`pytauri.ffi.ipc.JavaScriptChannelId.channel_on`](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-javascriptchannelid-channel_on).
 
 ## ParametersType <Badge type="info" text="class" /> {#pytauri-ipc-parameterstype}
 
@@ -497,9 +497,9 @@ class ParametersType
 
 The parameters of a command.
 
-You can use this with [Invoke.bind_to](/reference/python/pytauri#pytauri-ffi-ipc-invoke-bind_to).
+You can use this with [Invoke.bind_to](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-invoke-bind_to).
 All keys are optional. If a key exists, it will be assigned a value corresponding to
-[ResolvedArgumentsType](/reference/python/pytauri#pytauri-ffi-ipc-resolvedargumentstype).
+[ResolvedArgumentsType](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-resolvedargumentstype).
 
 ### body <Badge type="info" text="attribute" /> {#pytauri-ipc-parameterstype-body}
 
@@ -551,7 +551,7 @@ class ResolvedArgumentsType
 
 The resolved arguments of a invoked command.
 
-It contains the resolved values of the parameters in [ParametersType](/reference/python/pytauri#pytauri-ffi-ipc-parameterstype).
+It contains the resolved values of the parameters in [ParametersType](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-parameterstype).
 
 ### states <Badge type="info" text="attribute" /> {#pytauri-ipc-resolvedargumentstype-states}
 
@@ -559,7 +559,7 @@ It contains the resolved values of the parameters in [ParametersType](/reference
 states: dict[str, Annotated[Any, State()]]
 ```
 
-The value is an instance of the state class in [ParametersType.states](/reference/python/pytauri#pytauri-ffi-ipc-parameterstype-states).
+The value is an instance of the state class in [ParametersType.states](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-parameterstype-states).
 
 ## State <Badge type="info" text="class" /> {#pytauri-ipc-state}
 
@@ -567,7 +567,7 @@ The value is an instance of the state class in [ParametersType.states](/referenc
 class State
 ```
 
-A marker for state in [ArgumentsType](/reference/python/pytauri#pytauri-ffi-ipc-argumentstype).
+A marker for state in [ArgumentsType](/reference/python/pytauri.ffi.ipc#pytauri-ffi-ipc-argumentstype).
 
 **Examples**
 
