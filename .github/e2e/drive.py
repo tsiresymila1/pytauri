@@ -1,8 +1,8 @@
 """Drive an app made by `pytauri-next new` like a user, then report.
 
 Run it with the bundled Python: `<app executable> drive.py <package>`. It types a
-name and submits the form (command), clicks "Count" (channel) and reads the time
-pushed by the background task (event), then prints the checks as JSON.
+name and submits the form (command), reads the time pushed by the background task
+(event), opens the Settings and clicks "Count" (channel), then prints the checks as JSON.
 """
 
 import importlib
@@ -28,9 +28,13 @@ JS = r"""
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await sleep(200);
   document.querySelector("form").requestSubmit();
+  await sleep(1000);
+  const home = document.body.innerText;
+  document.querySelector('nav a[href="#/settings"]').click();
+  await sleep(300);
   [...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("Count")).click();
   await sleep(3500);
-  await window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload: document.body.innerText });
+  await window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "e2e", payload: home + document.body.innerText });
 })();
 """
 
