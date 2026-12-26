@@ -1,0 +1,38 @@
+# App config, shipped inside the Python package.
+productName = "PyTauri Go"
+version = "0.1.0"
+identifier = "com.pytauri.go"
+
+[build]
+frontendDist = "./frontend"
+devUrl = "http://localhost:1430"
+beforeDevCommand = "npm run dev -- --port 1430 --strictPort"
+beforeBuildCommand = "npm run build -- --outDir src-python/pytauri_go/frontend --emptyOutDir"
+
+[[app.windows]]
+title = "PyTauri Go"
+width = 420
+height = 800
+backgroundColor = "#0f172a"
+
+[app.security]
+csp = "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+
+# all of them: an app opened here can only use the Kotlin code that is in this one
+[plugins.background]
+service_type = "dataSync"
+[plugins.biometric]
+[plugins.camera]
+[plugins.clipboard-manager]
+[plugins.deep-link]
+[plugins.device]
+[plugins.dialog]
+[plugins.fs]
+[plugins.location]
+[plugins.notification]
+[plugins.opener]
+[plugins.sensors]
+[plugins.shell]
+
+[bundle]
+icon = ["icons/icon.png", "icons/icon.ico"]

@@ -898,13 +898,31 @@ def adb(env: dict[str, str]) -> str:
     return str(found) if found.is_file() else (shutil.which("adb") or "adb")
 
 
+def find_adb() -> str:
+    """`adb`, which can be installed without the rest of the SDK."""
+    try:
+        return adb(sdk_env())
+    except AndroidError:
+        if found := shutil.which("adb"):
+            return found
+        raise
+
+
+def usb_device() -> str | None:
+    """The serial of the only phone on a cable, whatever the emulators and the Wi-Fi."""
+    result = subprocess.run(
+        [find_adb(), "-d", "get-serialno"], capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() or None if result.returncode == 0 else None
+
+
 class Device:
     """The device or emulator an app is developed on, through `adb`."""
 
     def __init__(self, package: str, serial: str | None = None) -> None:
         """`serial` defaults to `ANDROID_SERIAL`, else to the only device ready; `package` is the Android app."""
         self.package = package
-        self._adb = adb(sdk_env())
+        self._adb = find_adb()
         self.serial = serial or os.environ.get("ANDROID_SERIAL") or self._only_device()
 
     def _only_device(self) -> str:

@@ -48,6 +48,7 @@ from pytauri_next_cli import (
     _android_python,
     _dev,
     _ios_python,
+    _lan,
     android,
     capabilities,
     ios,
@@ -55,6 +56,7 @@ from pytauri_next_cli import (
     update_check,
 )
 from pytauri_next_cli.android import AndroidError
+from pytauri_next_cli.go import PACKAGE, GoPhone
 from pytauri_next_cli.plugin import PluginError
 
 if sys.version_info >= (3, 11):
@@ -1211,6 +1213,38 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("pytest_args", nargs=argparse.REMAINDER, metavar="PYTEST_ARGS")
 
     p = sub.add_parser(
+        "go",
+        help="run on a phone that has PyTauri Go: scan the QR code (no SDK, no cable)",
+    )
+    p.add_argument(
+        "--usb",
+        action="store_true",
+        help="through the cable of an Android phone, with adb, instead of the Wi-Fi",
+    )
+    p.add_argument(
+        "--device",
+        metavar="SERIAL",
+        help="adb device, for --usb (default: the only one)",
+    )
+    p.add_argument(
+        "--host",
+        metavar="ADDRESS",
+        help="address of this computer for the phone (default: the one on the network)",
+    )
+    p.add_argument(
+        "--cold", action="store_true", help="restart the app on every Python change"
+    )
+    p.add_argument(
+        "--wheels",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="directory of Android wheels, besides PyPI and `index-urls`; repeatable",
+    )
+    p.set_defaults(rebuild=False)
+
+    p = sub.add_parser(
         "android", help="Android: generate the Gradle project, build a signed app"
     )
     android_sub = p.add_subparsers(
@@ -1589,6 +1623,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915
             return 0
         if args.command == "gen-ts":
             return gen_ts(project)
+        if args.command == "go":
+            return _go(project, args)
         if args.command == "android":
             return _android_command(project, args)
         if args.command == "ios":
@@ -2020,7 +2056,7 @@ class _IosDev:
         """The dev server, seen from the device."""
         if self.device.slice.simulator:
             return dev_url  # it shares the network of the Mac
-        return ios.share_port(dev_url)
+        return _lan.share_url(dev_url)
 
     def start(
         self,
@@ -2265,10 +2301,31 @@ def _ios_logs(
     return proc
 
 
+def _go(project: Project, args: argparse.Namespace) -> int:
+    """`go`: on the phones that scan the QR code."""
+    if not (project.tauri_dir / "app.toml").is_file():
+        raise CliError("`go` is for the apps without Rust: with app.toml")
+    device = None
+    if args.usb or args.device:
+        device = android.Device(PACKAGE, args.device or android.usb_device())
+    return _phone_dev(
+        project,
+        args,
+        GoPhone(
+            project.root,
+            project.tauri_dir,
+            wheels=args.wheels,
+            log=_log,
+            host=args.host,
+            device=device,
+        ),
+    )
+
+
 def _phone_dev(  # noqa: C901, PLR0912, PLR0915
-    project: Project, args: argparse.Namespace, phone: _AndroidDev | _IosDev
+    project: Project, args: argparse.Namespace, phone: _AndroidDev | _IosDev | GoPhone
 ) -> int:
-    """`android dev`, `ios dev`: hot reload on the device, without building the app again.
+    """`android dev`, `ios dev`, `go`: hot reload on the device, without building the app again.
 
     The page comes from the dev server of this computer, the Python code from a private
     directory of the app, where the sources are copied at each change.

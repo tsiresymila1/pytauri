@@ -13,6 +13,7 @@ dependencies = [
     "watchfiles >= 1",
     "questionary >= 2",  # interactive `new` / `init`
     "pillow >= 11.1",  # `icon`
+    "segno >= 1.6",  # `go`: the QR code in the terminal
     "cryptography >= 42",  # `signer`: Ed25519 update signatures
     "tomli >= 2; python_version < '3.11'",
 ]

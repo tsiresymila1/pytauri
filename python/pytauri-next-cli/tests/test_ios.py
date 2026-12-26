@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-from pytauri_next_cli import _ios_python, ios
+from pytauri_next_cli import _ios_python, _lan, ios
 from pytauri_next_cli._ios_python import SLICES, IosError, Settings
 from pytauri_next_cli.plugin import new_plugin
 
@@ -202,7 +202,7 @@ def test_an_iphone_reaches_the_server_of_the_mac() -> None:
 
     server = http.server.HTTPServer(("127.0.0.1", 0), Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = ios.share_port(f"http://localhost:{server.server_port}/")
+    url = _lan.share_url(f"http://localhost:{server.server_port}/")
     assert "localhost" not in url
     port = url.rpartition(":")[2]  # by this address: a firewall may stop the other
     with urllib.request.urlopen(f"http://127.0.0.1:{port}") as page:

@@ -1,0 +1,33 @@
+[project]
+name = "pytauri-go"
+version = "0.1.0"
+description = "Try your PyTauri apps on a phone: scan the QR code of `pytauri-next go`"
+requires-python = ">=3.10"
+dependencies = [
+    "pytauri-next-wheel >= 0.9.20",  # brings pytauri-next
+    "pydantic >= 2",
+    "anyio >= 4",
+]
+
+[project.gui-scripts]
+pytauri-go = "pytauri_go:main"
+
+[dependency-groups]
+dev = ["pytauri-next-cli >= 0.9.15", "pytest >= 8"]
+
+[tool.pytauri-next]
+app = "pytauri_go:main"
+
+[tool.pytauri-next.android]
+index-urls = ["https://pypi.flet.dev"]
+
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src-python/pytauri_go"]
+
+[tool.hatch.build]
+# the built frontend is not tracked by git, include it explicitly
+artifacts = ["src-python/pytauri_go/frontend/"]

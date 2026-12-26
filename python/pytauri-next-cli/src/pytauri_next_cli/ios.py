@@ -13,16 +13,12 @@ import os
 import plistlib
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import threading
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -764,36 +760,3 @@ def build_fingerprint(
 def is_native(path: Path) -> bool:
     """Whether a file is compiled into the app: Swift, and what describes it."""
     return path.suffix == ".swift" or path.name == "plugin.toml"
-
-
-def share_port(url: str) -> str:
-    """Give the server `url` of this Mac, that only listens to it, to the local network.
-
-    As long as this process runs. Returns the address for an iPhone.
-    """
-    parts = urlsplit(url)
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.connect(("192.0.2.1", 9))  # nothing is sent: which network is used
-        address = probe.getsockname()[0]
-    server = socket.create_server(("", 0))
-
-    def copy(source: socket.socket, target: socket.socket) -> None:
-        with suppress(OSError):
-            while data := source.recv(65536):
-                target.sendall(data)
-        with suppress(OSError):
-            target.shutdown(socket.SHUT_WR)
-
-    def accept() -> None:
-        while True:
-            client, _ = server.accept()
-            try:
-                upstream = socket.create_connection((parts.hostname, parts.port or 80))
-            except OSError:
-                client.close()
-                continue
-            for pair in ((client, upstream), (upstream, client)):
-                threading.Thread(target=copy, args=pair, daemon=True).start()
-
-    threading.Thread(target=accept, daemon=True).start()
-    return f"{parts.scheme}://{address}:{server.getsockname()[1]}{parts.path}"

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PyTauri Go</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/favicon.svg" alt="" width="56" height="56" />
+        <h1>PyTauri Go</h1>
+      </header>
+      <p>
+        On your computer, in the folder of your app:
+        <code>uv run pytauri-next go</code>
+      </p>
+      <button id="scan" class="primary">Scan the QR code</button>
+      <form id="form">
+        <label for="address">Or type the address</label>
+        <div>
+          <input
+            id="address"
+            placeholder="192.168.1.20:50123/abcd2345"
+            autocapitalize="none"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="go"
+            required
+          />
+          <button>Open</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+      <section id="recent" hidden>
+        <h2>Opened before</h2>
+        <ul id="apps"></ul>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

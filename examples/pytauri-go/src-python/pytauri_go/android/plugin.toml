@@ -1,0 +1,6 @@
+name = "pytauri-go"
+class = "pytauri.go.GoPlugin"
+# the scanner is the one of Google Play services: no permission for the camera
+dependencies = ["com.google.android.gms:play-services-code-scanner:16.1.0"]
+# Android 17: to reach the computer on the Wi-Fi
+permissions = ["android.permission.ACCESS_LOCAL_NETWORK"]
