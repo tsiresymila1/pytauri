@@ -56,7 +56,7 @@ _STYLES = {
 """The stylesheet that the page of create-vite imports, in `src/`."""
 _JS_DEPENDENCIES = {
     # pyInvoke, Channel, events, windows and the built-in plugins' APIs
-    "pytauri-next": "^0.1.0",
+    "pytauri-next": "^0.4.0",
 }
 _GITIGNORE = "\n# pytauri-next\n.venv/\n__pycache__/\ntarget/\n{frontend}"
 _ARTIFACTS = (
