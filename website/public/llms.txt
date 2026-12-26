@@ -33,6 +33,7 @@ Key facts:
 - [Multiple Windows](https://pytauri-next.vercel.app/guide/multi-window): `[[app.windows]]`, `WebviewWindowBuilder.build`, capabilities per window, `emit_to`
 - [Files & Assets](https://pytauri-next.vercel.app/guide/files-assets): frontend assets, data files of the Python package, `convertFileSrc()` with `[app.security.assetProtocol]`
 - [Android](https://pytauri-next.vercel.app/guide/android): experimental; `pytauri-next android dev|run|build`, Android wheels, Kotlin plugins with `AndroidPlugin`
+- [PyTauri Go](https://pytauri-next.vercel.app/guide/android-go): `pytauri-next go`, a project on an Android phone by a QR code, without Android Studio
 - [Android tools](https://pytauri-next.vercel.app/guide/android-install): Android Studio (SDK and Java), a phone or an emulator, `pytauri-next info`
 - [First Android app](https://pytauri-next.vercel.app/guide/android-first-app): a complete tutorial
 - [Android dev mode](https://pytauri-next.vercel.app/guide/android-dev): what each change does, the keys `r` `b` `q`, logs, `chrome://inspect`

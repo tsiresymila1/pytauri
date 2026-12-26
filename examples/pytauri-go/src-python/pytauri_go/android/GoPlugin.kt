@@ -1,5 +1,6 @@
 package pytauri.go
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import pytauri.Call
@@ -46,11 +47,14 @@ class GoPlugin : Plugin() {
     }
   }
 
-  /** The error screen of `android dev`, without the end of Python. */
+  /** The error screen of `android dev`, here in the release of PyTauri Go too. */
   @Command
   fun fail(call: Call) {
+    val activity = activity
+    val message = call.string("message")
     // internal to the host of PyTauri: not visible from here in Kotlin
-    Class.forName("pytauri.Bridge").getMethod("fail", String::class.java)
-      .invoke(null, call.string("message"))
+    val show = Class.forName("pytauri.RedScreenKt")
+      .getMethod("showRedScreen", Activity::class.java, String::class.java)
+    activity.runOnUiThread { show.invoke(null, activity, message) }
   }
 }

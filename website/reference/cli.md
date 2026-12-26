@@ -237,6 +237,16 @@ pytauri-next test [PYTEST_ARGS]...
 Runs the app's pytest suite in the project's environment (`uv run --with pytest`); the
 arguments go to pytest. See [Testing](../guide/testing.md).
 
+## `go` (experimental)
+
+```text
+pytauri-next go [--usb] [--device SERIAL] [--host ADDRESS] [--cold] [--wheels DIR]
+```
+
+Runs the app on an Android phone that has PyTauri Go ([guide](../guide/android-go.md)): scan the QR
+code, on the same Wi-Fi. No Android SDK, no build; the changes appear as you save. `--usb`
+goes through the cable and `adb` instead. An app with its own Kotlin code needs `android dev`.
+
 ## `android` (experimental) { #android }
 
 ```text

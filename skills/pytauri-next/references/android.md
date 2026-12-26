@@ -34,6 +34,7 @@ Android app: <https://pytauri-next.vercel.app/guide/android>.
 
 ```bash
 uv run pytauri-next info                         # its Android part: SDK, Java, devices. Run it first
+uv run pytauri-next go                           # in the app PyTauri Go: QR code, no SDK (a human scans it)
 uv run pytauri-next android dev                  # hot reload on the device; see dev.md
 uv run pytauri-next android run [--release] [--no-logs]   # the app alone on the device
 uv run pytauri-next android keystore             # once: ~/.pytauri-next/<package>.keystore and .env

@@ -19,6 +19,7 @@ project (it finds the `pyproject.toml` with `[tool.pytauri-next]`).
 | `permission` | `permission grant CAP PERM` / `permission revoke CAP PERM` | e.g. `permission grant default dialog:default` |
 | `plugin new` | `plugin new NAME [--directory DIR] [--mobile] [--force]` | Python plugin project `pytauri-NAME/` (entry point, test, README) |
 | `test` | `test [PYTEST_ARGS]...` | pytest in the project env (`uv run --with pytest`); see python-api.md "Testing" |
+| `go` | `go [--usb] [--host ADDRESS] [--cold]` | the app on a phone that has PyTauri Go, by a QR code; no Android Studio, no own Kotlin. CLI >= 0.9.16 |
 | `android` | `android dev [--device SERIAL] [--cold] [--rebuild]` / `android run [--release] [--no-logs]` / `android build [--apk] [--target aarch64\|x86_64]` / `android keystore [PATH]` / `android wheel NAME==VERSION` | needs Android Studio (SDK, Java); no Rust, no NDK. See android.md |
 | `ios` | `ios dev [--device NAME] [--cold] [--rebuild]` / `ios run [--release] [--no-logs]` / `ios build [--simulator] [--method M]` / `ios init` | Mac + Xcode ≥ 16. Simulator by default; an iPhone needs a `team`. See `ios.md` |
 | `completions` | `completions bash\|zsh\|fish` | shell completion script |

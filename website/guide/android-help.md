@@ -97,6 +97,25 @@ You use a [feature](phone.md) that is not turned on. Add the line, and wait for 
 - Your computer is not `localhost` for the phone. To call a server of yours, use its address on the network, like
   `http://192.168.1.20:8000`, from Python.
 
+**It does not reach a device of my Wi-Fi (Android 17)**
+
+Since Android 17, an app has to ask before it speaks to the local network: a printer, a server on your computer. The
+requests wait, then fail. Add the permission in `src-android/app/src/main/AndroidManifest.xml`, next to `INTERNET`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+```
+
+and ask for it before the first request (here with `[plugins.device]` in `app.toml`). Older phones do not have this
+permission: go on whatever the answer is.
+
+```python
+from pytauri_wheel.android import IS_ANDROID, AndroidPlugin
+
+if IS_ANDROID:
+    await AndroidPlugin("pytauri-device").request_permission("android.permission.ACCESS_LOCAL_NETWORK")
+```
+
 **My change does not appear**
 
 Press `r` in the terminal. Still not? Press `b`.

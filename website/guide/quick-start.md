@@ -71,7 +71,7 @@ uv run pytauri-next dev
 ```
 
 This starts the Vite dev server, waits for it, then opens your app window. The same project runs on a
-[phone](android.md): `uv run pytauri-next android dev`, or [`ios dev`](ios.md) on a Mac.
+[phone](android.md): `uv run pytauri-next go` with [PyTauri Go](android-go.md), `android dev`, or [`ios dev`](ios.md) on a Mac.
 
 ![The new app: a sidebar on a computer, tabs at the bottom on an iPhone](/new-app.png)
 

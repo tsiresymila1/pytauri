@@ -1,7 +1,9 @@
-# PyTauri Go (prototype)
+# PyTauri Go
 
 An app to install once on an Android phone, to try your PyTauri apps there without the Android
 SDK, a cable or a build.
+
+[Download the APK](https://github.com/tsiresymila1/pytauri/releases/download/demo/pytauri-go/v0.1.0/PyTauri.Go_0.1.0_aarch64.apk), or read the [guide](https://pytauri-next.vercel.app/guide/android-go).
 
 ```sh
 uv run pytauri-next go   # in the folder of your app

@@ -37,6 +37,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     text: "Android",
     items: [
       { text: "Start Here", link: "/guide/android" },
+      { text: "Try It with PyTauri Go", link: "/guide/android-go" },
       { text: "Install the Tools", link: "/guide/android-install" },
       { text: "Your First App", link: "/guide/android-first-app" },
       { text: "Work on Your App", link: "/guide/android-dev" },

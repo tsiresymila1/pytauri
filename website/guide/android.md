@@ -11,6 +11,11 @@ my-app/
 └── src-android/          made for you: the Android project
 ```
 
+## The fastest way: PyTauri Go
+
+Nothing to install but an app on the phone: scan a code, and your project opens. See
+**[Try it with PyTauri Go](android-go.md)**. To make your own app, follow the steps below.
+
 ## Never made an Android app? Follow these steps
 
 1. **[Install the tools](android-install.md)**: Android Studio, and a phone or an emulator. 30 minutes, once.
@@ -23,12 +28,13 @@ my-app/
 
 Something does not work? **[Help with Android](android-help.md)** has the usual errors, with the solution.
 
-## The four commands
+## The commands
 
 Run them in the folder of your project. That is all there is:
 
 | Command | What for |
 | --- | --- |
+| `uv run pytauri-next go` | without Android Studio: the app in [PyTauri Go](android-go.md) |
 | `uv run pytauri-next android dev` | every day: the app on the phone, updated when you save a file |
 | `uv run pytauri-next android run` | the app alone on the phone, without your computer |
 | `uv run pytauri-next android keystore` | once: the key that signs your app |
