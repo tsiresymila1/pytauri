@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
+import Helio from "./Helio.vue";
+import { minute } from "./helio";
 import type { Platform } from "./scene";
 
 const CREATE = "uvx pytauri-next-cli new my-app";
@@ -41,20 +43,31 @@ const platforms: { id: Platform; name: string; link: string }[] = [
   { id: "android", name: "Android", link: "/guide/android" },
   { id: "ios", name: "iPhone", link: "/guide/ios" },
 ];
-let hero: Awaited<ReturnType<typeof import("./scene").mount>> | undefined;
-let gone = false;
+const laptop = ref<HTMLElement>(), android = ref<HTMLElement>(), iphone = ref<HTMLElement>();
+const os = ref("macos"); // the buttons of the window
+const open = ref(false); // the apps have started
+let hero: ReturnType<typeof import("./scene").mount> | undefined;
+let gone = false, clock = 0;
+
+function show(p: Platform | null) {
+  if (p === "macos" || p === "windows" || p === "linux") os.value = p;
+  hero?.show(p);
+}
 
 onMounted(async () => {
   try {
     const { mount } = await import("./scene"); // three.js: not in the way of the page
-    const mounted = await mount(canvas.value!, () => (state.value = "ready"));
-    if (gone) mounted.stop();
-    else hero = mounted;
+    await nextTick();
+    if (gone) return;
+    const screens = { computer: laptop.value!, android: android.value!, iphone: iphone.value! };
+    hero = mount(canvas.value!, screens, () => (state.value = "ready"));
+    setTimeout(() => (open.value = true), 1100);
+    clock = window.setInterval(() => document.hidden || minute(), 1000);
   } catch {
     state.value = "no3d"; // no WebGL: a picture
   }
 });
-onBeforeUnmount(() => { gone = true; hero?.stop(); });
+onBeforeUnmount(() => { gone = true; clearInterval(clock); hero?.stop(); });
 </script>
 
 <template>
@@ -77,11 +90,16 @@ onBeforeUnmount(() => { gone = true; hero?.stop(); });
       <div class="stage" :class="state">
         <canvas v-show="state !== 'no3d'" ref="canvas" role="img"
           aria-label="Helio, an example app for a solar house: on a laptop with a sidebar, on an Android phone and an iPhone with tabs" />
+        <div v-show="state !== 'no3d'" class="screens" aria-hidden="true">
+          <div ref="laptop"><Helio device="desktop" :os="os" :open="open" /></div>
+          <div ref="android"><Helio device="android" :open="open" /></div>
+          <div ref="iphone"><Helio device="ios" :open="open" /></div>
+        </div>
         <img v-if="state === 'no3d'" :src="withBase('/hero.jpg')" alt="Helio, an example app for a solar house, on a laptop, an Android phone and an iPhone" />
       </div>
-      <nav class="platforms" aria-label="Guides by platform" @pointerleave="hero?.show(null)">
+      <nav class="platforms" aria-label="Guides by platform" @pointerleave="show(null)">
         <a v-for="p in platforms" :key="p.id" :href="withBase(p.link)"
-          @pointerenter="hero?.show(p.id)" @focus="hero?.show(p.id)" @blur="hero?.show(null)">{{ p.name }}</a>
+          @pointerenter="show(p.id)" @focus="show(p.id)" @blur="show(null)">{{ p.name }}</a>
       </nav>
     </section>
 
@@ -214,7 +232,9 @@ section { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 .headline { margin: 0; border: 0; padding: 0; font-size: clamp(34px, 5vw, 62px); line-height: 1.04; font-weight: 650; letter-spacing: -0.04em; color: var(--fg); text-wrap: balance; }
 .stage { position: relative; height: clamp(250px, min(44vw, 100svh - 490px), 560px); margin-top: 4px; }
 .stage canvas { position: absolute; inset: 0 auto auto 50%; width: min(100vw, 1440px); height: 100%; transform: translateX(-50%); opacity: 0; transition: opacity .4s; }
-.stage.ready canvas { opacity: 1; }
+.stage .screens { position: absolute; top: 0; left: 50%; margin-left: calc(min(100vw, 1440px) / -2); width: min(100vw, 1440px); height: 100%; overflow: hidden; opacity: 0; transition: opacity .4s; }
+.stage .screens > div { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+.stage.ready canvas, .stage.ready .screens { opacity: 1; }
 .stage img { height: 100%; max-width: 100%; margin: 0 auto; object-fit: contain; }
 .platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 @media (max-width: 640px) { .platforms { gap: 0; margin: 0 -16px; } }
