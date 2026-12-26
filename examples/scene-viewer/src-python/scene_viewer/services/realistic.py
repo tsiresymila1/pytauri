@@ -14,7 +14,9 @@ from pydantic import BaseModel
 
 from scene_viewer.errors import SceneError
 
-SCRIPT = Path(__file__).with_name("blender_scene.py")
+SCRIPT = Path(__file__).with_name("blender_scene.txt")
+"""Python, for the one of Blender. Not named .py: an app that is built only keeps its modules
+compiled, for another version of Python than the one of Blender."""
 MISSING = (
     "Blender is not on this computer. It is free: https://www.blender.org/download. "
     "Version 4.2 or later"

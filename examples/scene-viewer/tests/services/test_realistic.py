@@ -65,6 +65,11 @@ def test_it_can_be_stopped() -> None:
         rendering.run(*realistic.parts(body()))
 
 
+def test_a_built_app_keeps_the_script_of_blender() -> None:
+    assert realistic.SCRIPT.suffix != ".py"  # only compiled there
+    compile(realistic.SCRIPT.read_text("utf-8"), "blender_scene", "exec")
+
+
 def test_what_is_not_a_scene_is_refused() -> None:
     for wrong in (b"", b"\x02\0\0\0{}glTF", b"\xff\xff\xff\xffglTF"):
         with pytest.raises(SceneError):

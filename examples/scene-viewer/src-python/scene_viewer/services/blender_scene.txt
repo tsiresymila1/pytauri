@@ -1,10 +1,9 @@
-"""Run by Blender, not by the app: `blender -b --python blender_scene.py -- job.json`.
+"""Run by Blender, not by the app: `blender -b --python blender_scene.txt -- job.json`.
 
 Makes a realistic picture of what the page sent: a .glb with the building and all that is
 around it, and in the job the camera, the sun, the lamps. Only Blender's own Python is there.
 """
 
-# ruff: noqa: ANN001, ANN201 - the types of Blender are not installed here
 import json
 import math
 import sys

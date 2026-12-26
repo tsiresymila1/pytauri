@@ -255,7 +255,7 @@ async function ofFinish(finish: Finish): Promise<Made> {
   return { material, metres: photo ? metres : null };
 }
 
-/** What Blender reads is in `userData`: see `real` in blender_scene.py. */
+/** What Blender reads is in `userData`: see `real` in blender_scene.txt. */
 function plain({
   look,
   own,

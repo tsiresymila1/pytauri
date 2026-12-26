@@ -198,7 +198,7 @@ src-python/scene_viewer/
 │   ├── board.py            # the PDF
 │   ├── merged.py           # one mesh per material
 │   ├── checks.py           # what an architect should look at
-│   ├── realistic.py        # pictures by Blender, that runs blender_scene.py
+│   ├── realistic.py        # pictures by Blender, that runs blender_scene.txt
 │   ├── quantities.py       # areas, schedule, CSV
 │   ├── solids.py           # volumes: is a shape closed?
 │   ├── sun.py              # position of the sun
